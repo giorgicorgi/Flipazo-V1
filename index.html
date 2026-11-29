@@ -2334,8 +2334,9 @@
       display: block; padding: 9px 16px; border-radius: 12px; border: none;
       font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--ink);
       cursor: pointer; white-space: nowrap; text-align: left;
-      /* ancho fijo (antes min-width): las columnas salían de 116 y 136px */
-      width: 136px; overflow: hidden; text-overflow: ellipsis;
+      /* ancho fijo (antes min-width): las columnas salían de 116 y 136px.
+         172px desde los nombres de Amazon (29-nov): "Deportes y aire libre" cabe entero */
+      width: 172px; padding: 9px 14px; overflow: hidden; text-overflow: ellipsis;
       transition: opacity 150ms;
     }
     .cgrid__pill:active { opacity: 0.72; }
@@ -2471,7 +2472,7 @@
       .mhome--desktop .whero__hook { font-size: 15px; }
       .mhome--desktop .whero__now { font-size: 17px; }
       .mhome--desktop .cgrid { padding: 4px 0 12px; }
-      .mhome--desktop .cgrid__pill { font-size: 14px; padding: 10px 20px; min-width: 136px; }
+      .mhome--desktop .cgrid__pill { font-size: 14px; padding: 10px 20px; width: auto; min-width: 136px; }
       .mhome--desktop .scard { min-width: 80px; }
       .mhome--desktop .scard__logo { width: 72px; height: 72px; }
     }
@@ -3693,12 +3694,58 @@
       .bf__tile--hero::after { display: none; }
       .bf__th { transition: none; }
     }
+
+    /* ══ Navidad: juguetes para regalar (misma estructura que Black Friday) ══ */
+    .bf--nav { padding-top: 12px; }
+    .bf--nav .bf__tile { background: #133B2E; }
+    .bf--nav .bf__tile--red { background: linear-gradient(160deg, #D7263D 0%, #C1121F 60%, #A50E1A 100%); }
+    .bf--nav .bf__tile--oro { background: linear-gradient(160deg, #F4B942 0%, #E39B17 100%); color: #2A1A00; }
+    .bf--nav .bf__tile--oro .bf__more { color: #2A1A00; }
+    .bf--nav .bf__tile--oro .bf__upto { background: rgba(0,0,0,.12); }
+    .bf--nav .bf__tile--hero { background: #0B2A20; }
+    .bf--nav .bf__glow {
+      background: radial-gradient(circle at 20% 15%, rgba(244,185,66,.30), transparent 55%),
+                  radial-gradient(circle at 95% 95%, rgba(215,38,61,.35), transparent 55%);
+    }
+    .bf--nav .bf__title span + span { color: #F4B942; }
+    .bf--nav .bf__dot, .bf--nav .bf__dot::after { background: #F4B942; }
+    .bf--nav .bf__badge { background: #C1121F; }
+    .bf--nav .bf__cta { color: #0B2A20; }
+    @media (hover: hover) { .bf--nav .bf__cta:hover { background: #FFF4DA; } }
+    .nav__cuenta { display: flex; gap: 6px; margin-top: 18px; align-items: flex-end; }
+    .nav__cuenta-txt { font: 700 12.5px/1.3 var(--sans); color: rgba(255,255,255,.75); margin-left: 4px; padding-bottom: 4px; max-width: 120px; }
+    /* Nieve: copos que solo se DESPLAZAN (transform), como el resto del banner */
+    .nav__nieve { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .nav__nieve i {
+      position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s);
+      border-radius: 50%; background: #fff; opacity: .55;
+      animation: navNieve var(--t) linear infinite; animation-delay: var(--d); will-change: transform;
+    }
+    @keyframes navNieve { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--dx), 440px, 0); } }
+    .bf--nav .bf__tile--hero > *:not(.bf__glow):not(.nav__nieve) { position: relative; }
+    @media (max-width: 767px) {
+      .bf--nav { padding-top: 6px; }
+      /* "de Navidad" ocupa todo el ancho: los juguetes flotando no caben al lado
+         del título como en Black Friday y empujaban el botón fuera de la tarjeta */
+      .bf--nav .bf__tile--hero > .bf__stack { display: none; }
+      .bf--nav .bf__title { font-size: 40px; }
+      .nav__cuenta { margin-top: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { .nav__nieve { display: none; } }
   </style>
   <section class="bf" id="js-bf" hidden aria-label="Black Friday en Flipazo">
     <div class="bf__wrap">
       <button class="bf__arrow bf__arrow--prev" type="button" aria-label="Anterior" hidden onclick="_bfScroll(-1)">‹</button>
       <div class="bf__track" id="js-bf-track"></div>
       <button class="bf__arrow bf__arrow--next" type="button" aria-label="Siguiente" onclick="_bfScroll(1)">›</button>
+    </div>
+  </section>
+
+  <section class="bf bf--nav" id="js-nav" hidden aria-label="Juguetes para regalar en Navidad">
+    <div class="bf__wrap">
+      <button class="bf__arrow bf__arrow--prev" type="button" aria-label="Anterior" hidden onclick="_navScroll(-1)">‹</button>
+      <div class="bf__track" id="js-nav-track"></div>
+      <button class="bf__arrow bf__arrow--next" type="button" aria-label="Siguiente" onclick="_navScroll(1)">›</button>
     </div>
   </section>
 
@@ -4114,7 +4161,7 @@
       && !/altavoz|speaker|disco|ssd|cargador|funda|earbuds|auricular|cascos|aspirador|impresora|estufa|ventilador|nevera|calentador|patinete|silla|mesa|cafetera|micr[oó]fono|webcam|powerbank|power\s*bank|bater[ií]a|consola|nintendo|switch\b|monitor|proyector|projector|telefon|tel[eé]fono|m[oó]vil|rasuradora|depiladora|afeitad|epilad|cortapelos|recortadora|secador|espejo|maquillaje|plancha|batidora|exprimidor/i.test(t);
   }
   const TECH_SUBCATS = [
-    { id: "todas",      label: "Todo Tech" },
+    { id: "todas",      label: "Toda la electrónica" },
     { id: "audio",      label: "Audio",        test: d => /auricular|cascos|airpods|wh-?1000|bose\b|jabra|sennheiser|hyperx|altavoz|speaker|earbuds|soundbar|barra de sonido|sonos\b|jbl\b/i.test(d.titulo) },
     { id: "gaming",     label: "Videojuegos",  test: d => /gaming|\bps[345]\b|playstation|xbox|nintendo|switch\b|\bmando\b|consola\b|steam\b|gamepad|joystick|razer|corsair|steelseries/i.test(d.titulo) },
     { id: "moviles",    label: "Móviles",
@@ -4181,13 +4228,17 @@
 
   const CATEGORIAS = [
     { id: "todas",        label: "Todas" },
-    { id: "tecnologia",   label: "Tecnología",    test: d => !_RX.belleza.test(d.titulo) && (_scat(d,"tecnologia") || _RX.tecnologia.test(d.titulo) || d.tienda === "PcComponentes") },
-    { id: "herramientas", label: "Herramientas",  hidden: true, test: d => _scat(d,"herramientas") || _RX.herramientas.test(d.titulo) },
-    { id: "deportes",     label: "Deportes",      test: d => !_esCalzadoModa(d) && (_esCalzadoDeportivo(d) || _scat(d,"deportes") || _RX.deportes.test(d.titulo) || _DEPORTE_STORES.has(d.tienda)) },
-    { id: "hogar",        label: "Hogar",         test: d => !_RX_APPAREL.test(d.titulo) && !_RX_PELO.test(d.titulo) && !_DEPORTE_STORES.has(d.tienda) && (_scat(d,"hogar") || _RX.hogar.test(d.titulo)) },
-    { id: "belleza",      label: "Cuidado Personal", test: d => !_RX_APPAREL.test(d.titulo) && !_RX_KITCHEN.test(d.titulo) && !_RX_FOOTWEAR.test(d.titulo) && (d.tienda === "Paco Perfumerias" || _scat(d,"belleza") || _RX.belleza.test(d.titulo)) },
-    { id: "juguetes",     label: "Juguetes",      test: d => !_RX_CONSOLE.test(d.titulo) && !_RX_MUNECA_CUERPO.test(d.titulo) && (_scat(d,"juguetes") || _RX.juguetes.test(d.titulo)) },
-    { id: "mascotas",     label: "Mascotas",      test: d => _scat(d,"mascotas") || _RX.mascotas.test(d.titulo) || d.tienda === "Tiendanimal" },
+    { id: "tecnologia",   label: "Electrónica",   test: d => !_RX.belleza.test(d.titulo) && (_scat(d,"tecnologia") || _RX.tecnologia.test(d.titulo) || d.tienda === "PcComponentes") },
+    { id: "herramientas", label: "Bricolaje y herramientas", hidden: true, test: d => _scat(d,"herramientas") || _RX.herramientas.test(d.titulo) },
+    { id: "deportes",     label: "Deportes y aire libre", test: d => !_esCalzadoModa(d) && (_esCalzadoDeportivo(d) || _scat(d,"deportes") || _RX.deportes.test(d.titulo) || _DEPORTE_STORES.has(d.tienda)) },
+    { id: "hogar",        label: "Hogar y cocina", test: d => !_RX_APPAREL.test(d.titulo) && !_RX_PELO.test(d.titulo) && !_DEPORTE_STORES.has(d.tienda) && (_scat(d,"hogar") || _RX.hogar.test(d.titulo)) },
+    { id: "belleza",      label: "Belleza",       test: d => !_RX_APPAREL.test(d.titulo) && !_RX_KITCHEN.test(d.titulo) && !_RX_FOOTWEAR.test(d.titulo) && (d.tienda === "Paco Perfumerias" || _scat(d,"belleza") || _RX.belleza.test(d.titulo)) },
+    { id: "juguetes",     label: "Juguetes y juegos", test: d => !_RX_CONSOLE.test(d.titulo) && !_RX_MUNECA_CUERPO.test(d.titulo) && (_scat(d,"juguetes") || _RX.juguetes.test(d.titulo)) },
+    // Oculta mientras no haya ofertas (29-nov: 1 sola, y era un juguete). Vuelve sola
+    // quitando `hidden` cuando Tiendanimal publique. "… de juguete" es un juguete con
+    // forma de animal (Play-Doh Kit Veterinario, "Cachorro de Juguete"), no un producto
+    // para mascotas; "juguete para perro" sí lo es y sigue entrando.
+    { id: "mascotas",     label: "Productos para mascotas", hidden: true, test: d => !/play-?doh|\bhasbro\b|\blego\b|playmobil|mattel|\bde juguete\b/i.test(d.titulo) && (_scat(d,"mascotas") || _RX.mascotas.test(d.titulo) || d.tienda === "Tiendanimal") },
     { id: "moda",         label: "Moda",          test: d => {
         if (_esCalzadoDeportivo(d)) return false;          // calzado deportivo → Deportes
         if (_esCalzadoModa(d)) return true;                // calzado de moda → Moda
@@ -4197,7 +4248,7 @@
 
   // ── Moda sub-categories (contenedor; se divide más adelante) ──
   const MODA_SUBCATS = [
-    { id: "todas",      label: "Todo Moda" },
+    { id: "todas",      label: "Toda la moda" },
     { id: "ropa",       label: "Ropa",       test: d => _RX_APPAREL.test(d.titulo) && !_RX.calzado.test(d.titulo) },
     { id: "calzado",    label: "Calzado",    test: d => _esCalzadoModa(d) },
     { id: "accesorios", label: "Accesorios", test: d => /\bbolso[s]?\b|carteras?\b|monedero[s]?\b|mochila[s]?\b|maleta[s]?\b|neceser|\bcintur[oó]n|\bcorbata|\bbufanda|\bpa[ñn]uelo|\bgorra|\bgafas\b|\bguantes?\b/i.test(d.titulo) },
@@ -4207,7 +4258,7 @@
 
   // ── Deportes sub-categories ──────────────────────────────────
   const DEPORTE_SUBCATS = [
-    { id: "todas",    label: "Todo Deporte" },
+    { id: "todas",    label: "Todo deportes" },
     { id: "padel",    label: "Pádel",    test: d => d.tienda === "Padel Market" || /p[aá]del|bullpadel|starvie|star\s*vie|\bsiux\b|\bnox\b|babolat/i.test(d.titulo) },
     { id: "ciclismo", label: "Ciclismo", test: d => d.tienda === "Mammoth Bikes" || /ciclismo|bicicleta|\bbici\b|\bmtb\b|mountain\s*bike|gravel\b|sill[ií]n|maillot|culotte|shimano|\bbielas?\b|cuadro.*carbono|\bpedales?\b|zapatillas?\s+ciclismo/i.test(d.titulo) },
     { id: "montana",  label: "Montaña",  test: d => d.tienda === "Barrabes" || /monta[ñn]a|monta[ñn]ismo|senderismo|trekking|escalada|alpinismo|esqu[ií]\b|esqu[ií]s\b|snowboard|crampones|piolet|\barn[eé]s\b|\bvivac\b|saco de dormir|tienda de campa[ñn]a|gore-?tex|softshell|\bfrontal\b|mochila.*(?:monta|trekking|senderis)/i.test(d.titulo) },
@@ -4221,7 +4272,7 @@
 
   // ── Cuidado Personal sub-categories ──────────────────────────
   const BELLEZA_SUBCATS = [
-    { id: "todas",      label: "Todo Cuidado" },
+    { id: "todas",      label: "Toda la belleza" },
     { id: "cosmetica",  label: "Cosmética",   test: d => d.tienda === "OneBioShop" || /maquillaje|labial|m[aá]scara de pesta|colorete|base de maquillaje|corrector|sombra de ojos|eyeliner|crema.*(?:facial|hidratante|corporal|anti|manos)|s[eé]rum|mascarilla facial|contorno|t[oó]nico facial|exfoliante|limpiador facial|protector solar|fotoprotector|cerave|la roche|isdin|av[eè]ne|bioderma|eucerin|vichy|sesderma|filorga|caudalie|\btinte\b|colorante/i.test(d.titulo) },
     { id: "perfumeria", label: "Perfumería",  test: d => d.tienda === "Paco Perfumerias" || /perfume\b|parfum\b|\beau de\b|\bcolonia\b|cologne\b|fragancia|\bedp\b|\bedt\b|\bedc\b|guerlain|sisley|cacharel|paco rabanne|carolina herrera|jean paul gaultier|\bdior\b|chanel|lanc[oô]me|hugo boss|versace|givenchy|azzaro|montblanc|bvlgari|bulgari|\bkenzo\b|\bloewe\b|mugler|issey miyake|jimmy choo|calvin klein/i.test(d.titulo) },
     { id: "cabello",    label: "Cabello",     test: d => /\bsecador\b|plancha.*(?:pelo|cabello)|\brizador\b|\bmoldeador\b|\balisador\b|champ[uú]|acondicionador|mascarilla.*(?:pelo|cabello)|\bcortapelos\b/i.test(d.titulo) },
@@ -4231,7 +4282,7 @@
 
   // ── Hogar sub-categories ─────────────────────────────────────
   const HOGAR_SUBCATS = [
-    { id: "todas",    label: "Todo Hogar" },
+    { id: "todas",    label: "Todo hogar y cocina" },
     { id: "cocina",   label: "Cocina",            test: d => /cafetera|nespresso|dolce.?gusto|c[aá]psulas?|espresso|delonghi|krups|freidora|air.?fryer|airfryer|batidora|licuadora|exprimidor|tostadora|hervidor|sandwichera|gofrera|molinillo|thermomix|robot.*cocina|kenwood|magimix|\bolla\b|microondas|picadora|amasadora|yogurtera|heladera|vaporera|arrocera/i.test(d.titulo) },
     { id: "electro",  label: "Electrodomésticos", test: d => /lavadora|lavavajillas|secadora\b|lavasecadora|\bhorno\b|vitrocer|inducci[oó]n|frigor|nevera|congelador|campana|encimera/i.test(d.titulo) },
     { id: "limpieza", label: "Limpieza",          test: d => /aspirador|roomba|irobot|roborock|dreame|ecovacs|eufy|lefant|dyson|shark|bissell|\bmopa\b|friegasuelos|limpiacristales|vaporeta|escoba.*vapor|mopa.*vapor|plancha\b(?!.*(?:pelo|cabello|alisad))|centro.*planchado/i.test(d.titulo) },
@@ -7414,14 +7465,13 @@
   // ── Categorías y tiendas ──────────────────────────────────────
 
   const _MH_CATS = [
-    { id: "tecnologia",   label: "Tecnología",       light: "#EEF4FF", dark: "#1E40AF" },
-    { id: "deportes",     label: "Deportes",         light: "#EDFAEF", dark: "#15803D" },
+    { id: "tecnologia",   label: "Electrónica",      light: "#EEF4FF", dark: "#1E40AF" },
+    { id: "deportes",     label: "Deportes y aire libre", light: "#EDFAEF", dark: "#15803D" },
     { id: "moda",         label: "Moda",             light: "#FFF0F6", dark: "#BE185D" },
-    { id: "hogar",        label: "Hogar",            light: "#FFF8EE", dark: "#B45309" },
-    { id: "belleza",      label: "Cuidado Personal", light: "#FFEDED", dark: "#B91C1C" },
-    { id: "juguetes",     label: "Juguetes",         light: "#FFFADF", dark: "#A16207" },
-    { id: "mascotas",     label: "Mascotas",         light: "#EAF7F5", dark: "#0F766E" },
-    { id: "herramientas", label: "Herramientas",     light: "#F0F0F0", dark: "#4B5563" },
+    { id: "hogar",        label: "Hogar y cocina",   light: "#FFF8EE", dark: "#B45309" },
+    { id: "belleza",      label: "Belleza",          light: "#FFEDED", dark: "#B91C1C" },
+    { id: "juguetes",     label: "Juguetes y juegos", light: "#FFFADF", dark: "#A16207" },
+    // Mascotas y Bricolaje fuera mientras no tengan ofertas (1 y 4 el 29-nov).
   ];
 
   function _renderCategoryGrid() {
@@ -7546,15 +7596,15 @@
   var _bfReduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   var _BF_TEMAS = [
-    { id: "tecnologia", h: "Tecnología",        test: d => dealInCategory(d, "tecnologia"), go: "mhomeCat('tecnologia')" },
+    { id: "tecnologia", h: "Electrónica",       test: d => dealInCategory(d, "tecnologia"), go: "mhomeCat('tecnologia')" },
     { id: "zapas",      h: "Zapatillas",        test: d => _esCalzadoDeportivo(d),          go: "mhomeSubcat('deportes','calzado')" },
     { id: "hogar",      h: "Hogar y cocina",    test: d => dealInCategory(d, "hogar"),      go: "mhomeCat('hogar')" },
     { id: "amazon",     h: "Lo mejor de Amazon", test: d => d.tienda === "Amazon",          go: "mhomeStore('Amazon')" },
     { id: "moda",       h: "Moda",              test: d => dealInCategory(d, "moda"),       go: "mhomeCat('moda')" },
-    { id: "deportes",   h: "Deporte",           test: d => dealInCategory(d, "deportes") && !_esCalzadoDeportivo(d), go: "mhomeCat('deportes')" },
+    { id: "deportes",   h: "Deportes y aire libre", test: d => dealInCategory(d, "deportes") && !_esCalzadoDeportivo(d), go: "mhomeCat('deportes')" },
     { id: "low",        h: "Por menos de 25 €", test: d => (d.precio_actual || 0) > 0 && d.precio_actual < 25, go: "_toggleLowCost(true,25)" },
-    { id: "belleza",    h: "Cuidado personal",  test: d => dealInCategory(d, "belleza"),    go: "mhomeCat('belleza')" },
-    { id: "juguetes",   h: "Juguetes",          test: d => dealInCategory(d, "juguetes"),   go: "mhomeCat('juguetes')" },
+    { id: "belleza",    h: "Belleza",           test: d => dealInCategory(d, "belleza"),    go: "mhomeCat('belleza')" },
+    { id: "juguetes",   h: "Juguetes y juegos", test: d => dealInCategory(d, "juguetes"),   go: "mhomeCat('juguetes')" },
     { id: "mascotas",   h: "Mascotas",          test: d => dealInCategory(d, "mascotas"),   go: "mhomeCat('mascotas')" },
   ];
 
@@ -7727,6 +7777,7 @@
   }
 
   function _bfUpdate() {
+    _navUpdate();   // el de Navidad se enseña en los mismos sitios y momentos
     const el = document.getElementById("js-bf");
     if (!el) return;
     if (!_bfDebeVerse()) { el.hidden = true; return; }
@@ -7786,7 +7837,7 @@
   }
 
   function _bfSiguiente(temaId, tile) {
-    const p = _bfPools[temaId];
+    const p = _bfPools[temaId] || _navPools[temaId];
     if (!p || !p.cola.length) return null;
     const enPantalla = new Set([...tile.querySelectorAll(".bf__th")].map(a => a.dataset.id));
     for (let k = 0; k < p.cola.length; k++) {
@@ -7836,7 +7887,10 @@
 
   function _bfRotarTema() {
     if (!_bfVisible || document.hidden) return;
-    const track = document.getElementById("js-bf-track");
+    _bfRotarEn(document.getElementById("js-bf-track"));
+  }
+  // Cambia una miniatura de una tarjeta visible. La comparten Black Friday y Navidad.
+  function _bfRotarEn(track) {
     if (!track) return;
     // Solo las tarjetas que se ven en pantalla (en móvil el carril es horizontal).
     const r0 = track.getBoundingClientRect();
@@ -7879,7 +7933,169 @@
   function _bfFlechas() {
     const t = document.getElementById("js-bf-track");
     if (!t) return;
-    const prev = document.querySelector(".bf__arrow--prev"), next = document.querySelector(".bf__arrow--next");
+    const sec = document.getElementById("js-bf");
+    const prev = sec && sec.querySelector(".bf__arrow--prev"), next = sec && sec.querySelector(".bf__arrow--next");
+    if (prev) prev.hidden = t.scrollLeft < 8;
+    if (next) next.hidden = t.scrollLeft + t.clientWidth >= t.scrollWidth - 8;
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // NAVIDAD — juguetes y videojuegos para regalar (29-nov → Reyes)
+  // Mismas tarjetas y rotación que Black Friday; los productos salen de
+  // /api/deals/navidad (vivas, ≥40%, con foto, juguete o videojuego por marca o
+  // tipo de producto), porque en la home apenas hay juguetes.
+  // ════════════════════════════════════════════════════════════════
+  var _NAV_INI = Date.parse("2026-11-29T00:00:00+01:00");
+  var _NAV_FIN = Date.parse("2027-01-07T00:00:00+01:00");   // Reyes incluido
+  var _NAV_NOCHEBUENA = Date.parse("2026-12-24T00:00:00+01:00");
+  var _navDeals = null, _navPidiendo = false, _navRendered = false, _navPools = {};
+  var _navVisible = false, _navObs = null, _navTimer = 0;
+
+  var _NAV_TEMAS = [
+    { id: "nav_lego",  h: "LEGO y Playmobil",       test: d => d.regalo === "juguete" && /\blego\b|playmobil/i.test(d.titulo) },
+    { id: "nav_mesa",  h: "Juegos de mesa y puzzles", test: d => d.regalo === "juguete" && /juego de mesa|juego de dados|juego de cartas|juego para \d|juego electr[oó]nico|monopoly|cluedo|jenga|puzzle|puzle|\d\s*jugadores/i.test(d.titulo) },
+    { id: "nav_video", h: "Videojuegos",            test: d => d.regalo === "videojuego" },
+    { id: "nav_munec", h: "Muñecas y peluches",     test: d => d.regalo === "juguete" && /barbie|mu[ñn]eca|peluche|nenuco|pinypon|fuzzy|casa de mu/i.test(d.titulo) },
+    { id: "nav_figur", h: "Figuras y coches",       test: d => d.regalo === "juguete" && /funko|figura|hot wheels|jurassic|bandai|coche|veh[ií]culo|cami[oó]n/i.test(d.titulo) },
+    { id: "nav_peque", h: "Para los más peques",    test: d => d.regalo === "juguete" && /fisher|vtech|clementoni|play-?doh|beb[eé]|\bmeses\b|baby/i.test(d.titulo) },
+    { id: "nav_aire",  h: "Nerf y al aire libre",   test: d => d.regalo === "juguete" && /nerf|super soaker|lanzador|teledirigid|radiocontrol/i.test(d.titulo) },
+    { id: "nav_15",    h: "Detalles de menos de 15 €", test: d => (d.precio_actual || 0) < 15 },
+  ];
+
+  function _navDebeVerse() {
+    const n = Date.now();
+    return n >= _NAV_INI && n < _NAV_FIN && shouldShowHero() && !_paraTiView;
+  }
+
+  function _navUpdate() {
+    const el = document.getElementById("js-nav");
+    if (!el) return;
+    if (!_navDebeVerse()) { el.hidden = true; return; }
+    if (!_navDeals) {
+      if (!_navPidiendo && !USE_MOCK) {
+        _navPidiendo = true;
+        fetch(API_BASE + "/api/deals/navidad")
+          .then(r => r.ok ? r.json() : [])
+          .then(d => { _navDeals = Array.isArray(d) ? d : []; _navUpdate(); })
+          .catch(() => { _navDeals = []; });
+      }
+      return;
+    }
+    if (_navDeals.length < 8) { el.hidden = true; return; }
+    const arriba = el.getBoundingClientRect().top < 0;
+    const antes = document.documentElement.scrollHeight;
+    if (!_navRendered) _navRender(_navDeals);
+    if (el.hidden) el.hidden = false;
+    _navArrancar();
+    const delta = document.documentElement.scrollHeight - antes;
+    if (arriba && delta) window.scrollBy({ top: delta, behavior: "instant" });
+  }
+
+  function _navCuenta() {
+    const ahora = Date.now();
+    const meta = ahora < _NAV_NOCHEBUENA ? _NAV_NOCHEBUENA : _NAV_FIN - 864e5;
+    const que  = ahora < _NAV_NOCHEBUENA ? "Nochebuena" : "Reyes";
+    const s = Math.max(0, Math.floor((meta - ahora) / 1000));
+    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600);
+    if (!d && !h) return `<span class="nav__cuenta-txt" style="display:block;max-width:none">¡Hoy es ${que}!</span>`;
+    return `<span class="bf__cbox"><b>${String(d).padStart(2, "0")}</b><small>días</small></span>` +
+           `<span class="bf__cbox"><b>${String(h).padStart(2, "0")}</b><small>horas</small></span>` +
+           `<span class="nav__cuenta-txt">para ${que}</span>`;
+  }
+
+  function _navNieve() {
+    // 14 copos con posición, tamaño y ritmo fijos (no aleatorios: igual en cada visita)
+    const c = [[6,4,9,0,18],[14,3,12,-3,-10],[23,5,10,-6,12],[31,3,13,-1,-14],[40,4,11,-8,8],[48,3,14,-4,-6],[57,5,9,-2,14],
+               [65,3,12,-7,-12],[72,4,10,-5,10],[80,3,13,-9,-8],[88,5,11,-3,6],[94,3,12,-6,-10],[36,2,15,-11,4],[76,2,16,-12,-4]];
+    return `<div class="nav__nieve" aria-hidden="true">${c.map(([x, sz, t, d, dx]) =>
+      `<i style="--x:${x}%;--s:${sz}px;--t:${t}s;--d:${d}s;--dx:${dx}px"></i>`).join("")}</div>`;
+  }
+
+  function _navRender(deals) {
+    const track = document.getElementById("js-nav-track");
+    if (!track) return;
+    const orden = _bfOrdenar(deals);
+    const usados = new Set();
+    _navPools = {};
+
+    // Tres juguetes flotando (de tiendas distintas si se puede), los de más %
+    const top = orden.filter(d => d.regalo === "juguete" && d.precio_actual >= 10)
+      .sort((a, b) => (b.descuento_pct || 0) - (a.descuento_pct || 0));
+    const floats = [], tiendas = new Set();
+    for (const d of top) { if (floats.length < 3 && !tiendas.has(d.tienda)) { floats.push(d); tiendas.add(d.tienda); } }
+    for (const d of top) { if (floats.length < 3 && !floats.includes(d)) floats.push(d); }
+    floats.forEach(d => usados.add(d.id));
+
+    let i = 0;
+    const tiles = [`<div class="bf__tile bf__tile--hero" style="--i:${i++}">
+      <div class="bf__glow" aria-hidden="true"></div>
+      ${_bfReduce ? "" : _navNieve()}
+      <span class="bf__eyebrow"><i class="bf__dot" aria-hidden="true"></i>Juguetes para regalar</span>
+      <h2 class="bf__title"><span>Regalos</span><span>de Navidad</span></h2>
+      <p class="bf__lead">Juguetes y videojuegos <b>a −40% o más</b>, con el descuento contrastado con su historial.</p>
+      <div class="nav__cuenta" id="js-nav-cuenta">${_navCuenta()}</div>
+      <div class="bf__stack" aria-hidden="true">${floats.map((d, k) =>
+        `<a class="bf__float" style="--d:${k * -1.6}s" href="${esc(d.url_affiliate)}" data-track="${esc(d.id)}" target="_blank" rel="noopener sponsored" tabindex="-1">
+          ${_bfImgTag(d, true, `alt="" onerror="_bfImgFallo(this)"`)}<span class="bf__badge">−${d.descuento_pct}%</span></a>`).join("")}</div>
+      <button class="bf__cta" type="button" onclick="mhomeCat('juguetes')">Ver todos los juguetes <span aria-hidden="true">→</span></button>
+    </div>`];
+
+    let n = 0;
+    for (const t of _NAV_TEMAS) {
+      const pool = orden.filter(t.test);
+      const salida = pool.filter(d => !usados.has(d.id)).slice(0, 4);
+      if (salida.length < 4) continue;
+      salida.forEach(d => usados.add(d.id));
+      _navPools[t.id] = { cola: pool.filter(d => !salida.includes(d)).concat(salida), ptr: 0 };
+      const maxPct = Math.max(...pool.map(d => d.descuento_pct || 0));
+      const tono = ["", " bf__tile--red", "", " bf__tile--oro"][n++ % 4];
+      const go = t.id === "nav_video" ? "mhomeSubcat('tecnologia','gaming')" : "mhomeCat('juguetes')";
+      tiles.push(`<div class="bf__tile${tono}" style="--i:${i++}" data-tema="${t.id}">
+        <a class="bf__head" href="#" onclick="event.preventDefault();${go}">
+          <h3 class="bf__h">${t.h}</h3><span class="bf__upto">hasta −${maxPct}%</span>
+        </a>
+        <div class="bf__grid">${salida.map(_bfThumb).join("")}</div>
+        <a class="bf__more" href="#" onclick="event.preventDefault();${go}">Ver todo ›</a>
+      </div>`);
+    }
+    track.innerHTML = tiles.join("");
+    _navRendered = true;
+    _navFlechas();
+  }
+
+  function _navArrancar() {
+    const el = document.getElementById("js-nav");
+    if (!_navObs && "IntersectionObserver" in window) {
+      _navObs = new IntersectionObserver(es => es.forEach(e => {
+        _navVisible = e.isIntersecting;
+        el.classList.toggle("bf--pausa", !e.isIntersecting);
+        if (e.isIntersecting) el.classList.add("bf--in");
+      }), { threshold: 0.01 });
+      _navObs.observe(el);
+      document.getElementById("js-nav-track").addEventListener("scroll", _navFlechas, { passive: true });
+      window.addEventListener("resize", _navFlechas, { passive: true });
+    } else if (!_navObs) { el.classList.add("bf--in"); _navVisible = true; }
+    if (_navTimer) return;
+    // Cuenta atrás en días/horas: basta con refrescarla cada minuto
+    _navTimer = setInterval(() => {
+      const c = document.getElementById("js-nav-cuenta");
+      if (c && _navVisible && !document.hidden) c.innerHTML = _navCuenta();
+    }, 60000);
+    if (_bfReduce) return;
+    // Desfasado del de Black Friday para que no cambien los dos a la vez
+    setTimeout(() => setInterval(() => {
+      if (_navVisible && !document.hidden) _bfRotarEn(document.getElementById("js-nav-track"));
+    }, 2600), 1300);
+  }
+
+  function _navScroll(dir) {
+    const t = document.getElementById("js-nav-track");
+    if (t) t.scrollBy({ left: dir * Math.max(260, t.clientWidth * 0.8), behavior: "smooth" });
+  }
+  function _navFlechas() {
+    const t = document.getElementById("js-nav-track"), sec = document.getElementById("js-nav");
+    if (!t || !sec) return;
+    const prev = sec.querySelector(".bf__arrow--prev"), next = sec.querySelector(".bf__arrow--next");
     if (prev) prev.hidden = t.scrollLeft < 8;
     if (next) next.hidden = t.scrollLeft + t.clientWidth >= t.scrollWidth - 8;
   }
@@ -7951,9 +8167,9 @@
       lowcostSection,
       storeSection,
       ..._mhSubcatSections(deals),
-      _mhSection("Hogar",            hogarDeals.map(renderHCard).join(""),    "mhomeCat('hogar')"),
-      _mhSection("Cuidado Personal", bellezaDeals.map(renderHCard).join(""),  "mhomeCat('belleza')"),
-      _mhSection("Juguetes",         juguetesDeals.map(renderHCard).join(""), "mhomeCat('juguetes')"),
+      _mhSection("Hogar y cocina",   hogarDeals.map(renderHCard).join(""),    "mhomeCat('hogar')"),
+      _mhSection("Belleza",          bellezaDeals.map(renderHCard).join(""),  "mhomeCat('belleza')"),
+      _mhSection("Juguetes y juegos", juguetesDeals.map(renderHCard).join(""), "mhomeCat('juguetes')"),
     ].filter(s => s && s.trim());
     // Cupones y códigos → 6ª fila (24-nov: antes iban arriba del todo y el usuario
     // los quería más abajo). Solo en móvil: en desktop van junto al hero.
