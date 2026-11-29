@@ -40,6 +40,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from publicar_hilo import COLA, credenciales, log  # noqa: E402
 
 UMBRAL_VISTAS = 300_000
+VISTAS_D      = 45     # se apuntan las vistas de las historias de este plazo
+VISTAS_CADA_H = 6      # cada cuánto se refrescan (las usa /historia/<slug>)
 ESPERA_MIN_H  = 20     # horas desde la publicación antes de enlazar
 VENTANA_D     = 7      # pasado esto, la historia ya casi no tiene lectores nuevos
 GRAPH         = "https://graph.threads.net/v1.0"
@@ -96,6 +98,34 @@ def responder(token: str, uid: str, reply_to: str, texto: str, url: str) -> str 
     return pid
 
 
+def apuntar_vistas(cola: list, token: str, ahora: datetime) -> None:
+    """Guarda `vistas` en cada historia reciente: la web enseña "1,6 M lecturas"
+    y ordena "Otra historia" por las más leídas (api.py::_historias)."""
+    nuevas = {}
+    for h in cola:
+        if not h.get("post_ids") or not h.get("publicado_en"):
+            continue
+        if ahora - datetime.fromisoformat(h["publicado_en"]) > timedelta(days=VISTAS_D):
+            continue
+        ts = h.get("vistas_ts")
+        if ts and ahora - datetime.fromisoformat(ts) < timedelta(hours=VISTAS_CADA_H):
+            continue
+        v = vistas(h["post_ids"][0], token)
+        if v is not None:
+            nuevas[h["post_ids"][0]] = v
+    if not nuevas:
+        return
+    # Releer antes de escribir: publicar_hilo.py comparte este JSON.
+    cola = json.load(open(COLA, encoding="utf-8"))
+    for h in cola:
+        pid = (h.get("post_ids") or [None])[0]
+        if pid in nuevas:
+            h["vistas"] = nuevas[pid]
+            h["vistas_ts"] = ahora.isoformat(timespec="seconds")
+    json.dump(cola, open(COLA, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    log(f"📊 vistas apuntadas en {len(nuevas)} historias")
+
+
 def main() -> int:
     dry = os.getenv("RESPONDER_DRY") == "1"
     token, uid = credenciales()
@@ -105,10 +135,15 @@ def main() -> int:
     ahora = datetime.now()
     cola = json.load(open(COLA, encoding="utf-8"))
     ya_enlazadas = sum(1 for h in cola if h.get("enlace_id"))
+    if not dry:
+        apuntar_vistas(cola, token, ahora)
+        cola = json.load(open(COLA, encoding="utf-8"))
 
     for h in cola:
         if h.get("enlace_id") or not h.get("post_ids") or not h.get("publicado_en"):
             continue
+        if h.get("enlace_post"):
+            continue  # ya lleva el enlace dentro del hilo (final en la web)
         edad = ahora - datetime.fromisoformat(h["publicado_en"])
         if not (timedelta(hours=ESPERA_MIN_H) <= edad <= timedelta(days=VENTANA_D)):
             continue

@@ -1,0 +1,99 @@
+{
+ "slug": "la-carta-del-97",
+ "titulo": "La carta del 97",
+ "formato": "final",
+ "fecha": "2026-12-03",
+ "og_titulo": "La carta del 97: el final",
+ "og_descripcion": "La carta entera, con los precios que mi madre apuntó a lápiz en el margen. Y la frase que subrayó dos veces.",
+ "etiqueta": "El final",
+ "hilo": [
+  "Llevo casi treinta años contando cada Nochebuena lo de los Reyes rácanos del 97: pedí una bici y me trajeron calcetines. Mi madre siempre es la primera en reírse.\n\nEl domingo, en el trastero, encontré mi carta de ese año. Con notas suyas a lápiz.",
+  "La escribí con siete años, con rotulador verde. Una bici BH roja, una Game Boy, un balón de reglamento y \"un perro si puede ser\". Al final, por si acaso, ponía: \"Me he portado bastante bien\".",
+  "Los Reyes trajeron unos calcetines de rayas, un pijama y una caja de lápices Alpino. Yo lloré en el pasillo. Lo de \"los Reyes rácanos\" lo dijo mi tío esa misma mañana, y se quedó para siempre.",
+  "Ese otoño a mi padre le habían cerrado el taller. Eso lo he sabido siempre, en casa se ha hablado mil veces. Lo que nunca había juntado es una cosa con la otra. Yo tenía siete años, y para mí los Reyes eran los Reyes.",
+  "En el margen, a lápiz, mi madre había apuntado el precio de cada cosa que pedí. La bici, 18.900 pesetas. La Game Boy, 9.990. El balón, 2.500.\n\nAl lado del perro solo pone: \"Ni hablar\".",
+  "Debajo hay una cuenta, con lo que costó lo que sí trajeron. Y debajo de la cuenta, una frase de mi madre, subrayada dos veces.\n\nHe copiado la carta entera aquí, con sus números y con esa frase, porque en un post no cabe:\nhttps://www.flipazo.es/historia/la-carta-del-97"
+ ],
+ "bloques": [
+  {
+   "t": "p",
+   "texto": "Esta es la carta. Lo grande, en rotulador verde, es mío. Lo pequeño, a lápiz, es de mi madre."
+  },
+  {
+   "t": "carta",
+   "lineas": [
+    {
+     "txt": "Queridos Reyes Magos:",
+     "saludo": true
+    },
+    {
+     "txt": "Este año quiero:"
+    },
+    {
+     "txt": "Una bici BH roja",
+     "nota": "18.900",
+     "tachado": true
+    },
+    {
+     "txt": "Una Game Boy",
+     "nota": "9.990",
+     "tachado": true
+    },
+    {
+     "txt": "Un balón de reglamento",
+     "nota": "2.500",
+     "tachado": true
+    },
+    {
+     "txt": "Un perro si puede ser",
+     "nota": "Ni hablar"
+    },
+    {
+     "txt": "Me he portado bastante bien.",
+     "nota": "Es verdad"
+    }
+   ],
+   "firma": "Dani, 7 años",
+   "cuenta": [
+    [
+     "Calcetines",
+     "495"
+    ],
+    [
+     "Pijama",
+     "1.995"
+    ],
+    [
+     "Lápices Alpino",
+     "350"
+    ]
+   ],
+   "total": "2.840",
+   "frase": "Que de mayor se ría de esto. Que sea lo peor que le pase."
+  },
+  {
+   "t": "p",
+   "texto": "Mi padre llevaba desde septiembre sin trabajo. Con 2.840 pesetas hicieron unos Reyes. Y mi madre decidió, con un lápiz, en qué se iban a convertir: en un chiste."
+  },
+  {
+   "t": "p",
+   "texto": "Por eso se ríe la primera. Cada Nochebuena, cuando cuento lo de los calcetines y se ríe todo el mundo, ella está comprobando que le salió bien."
+  },
+  {
+   "t": "p",
+   "texto": "Al año siguiente vino la bici. Roja, aunque no era BH. Nunca me importó."
+  },
+  {
+   "t": "p",
+   "texto": "La he llamado para preguntarle si se acordaba de la carta. Me ha dicho que no, y ha cambiado de tema enseguida. Se acuerda."
+  },
+  {
+   "t": "p",
+   "texto": "Esta Nochebuena lo voy a volver a contar, como siempre. Y ella se va a reír la primera. Ahora sé de qué se ríe."
+  }
+ ],
+ "puente": {
+  "titulo": "Las cartas de este año, sin pagar de más.",
+  "texto": "Mi madre apuntaba el precio de cada cosa en el margen. En Flipazo hacemos lo mismo con más de un millón de productos: apuntamos lo que cuestan cada día y solo enseñamos los que hoy están de verdad en su precio más bajo."
+ }
+}

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, follow" />
+  <meta name="color-scheme" content="light" />
+  <!--META-->
+  <title>Historias — Flipazo</title>
+  <meta name="description" content="Historias de @flipazo.es: lo que valen las cosas de verdad." />
+  <meta property="og:title" content="Historias de Flipazo" />
+  <meta property="og:description" content="Lo que valen las cosas de verdad, contado en historias." />
+  <meta property="og:url" content="https://www.flipazo.es/historia" />
+  <!--/META-->
+  <meta property="og:type" content="article" />
+  <meta property="og:image" content="https://www.flipazo.es/og-image.png" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:site_name" content="Flipazo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/flipazo-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Nunito:wght@500;600;700;800;900&family=Caveat:wght@500;700&family=Gochi+Hand&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: light;
+      --brand: #F52834; --brand-dark: #D91E2A; --brand-soft: #FFECEE;
+      --page: #FBF8F1; --card: #FFFFFF; --border: #EAE5DA; --surface: #F3EFE6;
+      --ink: #15171C; --mid: #4B5260; --dim: #8C909A; --blue: #0581FC;
+      --save: #078A4C; --save-soft: #E6F7EE;
+      --paper: #FFFDF6; --pencil: #5B5B66; --marker: #1E8E4E;
+      --chat-bg: #EFE7DD; --chat-me: #D9FDD3; --chat-her: #FFFFFF;
+      --serif: 'Playfair Display', Georgia, serif; --sans: 'Nunito', system-ui, sans-serif;
+      --hand-kid: 'Gochi Hand', 'Comic Sans MS', cursive; --hand: 'Caveat', 'Bradley Hand', cursive;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: inherit; }
+    button { font: inherit; cursor: pointer; }
+
+    .progress { position: fixed; top: 0; left: 0; height: 3px; width: 100%; background: var(--brand); transform-origin: 0 50%; transform: scaleX(0); z-index: 40; }
+
+    .top { display: flex; align-items: center; justify-content: space-between; max-width: 680px; margin: 0 auto; padding: 18px 16px 0; }
+    .top img { height: 38px; width: auto; display: block; }
+    .top__tag { font-size: 12px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+
+    .wrap { max-width: 680px; margin: 0 auto; padding: 0 16px 120px; }
+
+    /* ── Cabecera de la historia ─────────────────────── */
+    .hero { padding: 34px 0 18px; }
+    .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); background: var(--brand-soft); padding: 6px 12px; border-radius: 999px; }
+    .hero h1 { font-family: var(--serif); font-weight: 900; font-size: clamp(36px, 8vw, 56px); line-height: 1.02; letter-spacing: -0.02em; margin: 16px 0 12px; }
+    .hero__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 700; color: var(--mid); }
+    .hero__meta b { color: var(--ink); }
+
+    /* ── Hilo (posts) ────────────────────────────────── */
+    .thread { position: relative; margin: 10px 0 0; }
+    .post { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 14px 0 6px; }
+    .post::before { content: ""; position: absolute; left: 19px; top: 58px; bottom: -14px; width: 2px; background: var(--border); }
+    .post:last-child::before { display: none; }
+    .post__av { width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 19px; box-shadow: 0 0 0 3px var(--page); position: relative; z-index: 1; }
+    .post__head { font-size: 14px; font-weight: 800; color: var(--ink); margin-bottom: 4px; }
+    .post__head span { color: var(--dim); font-weight: 700; }
+    .post p { margin: 0 0 10px; font-size: 17.5px; line-height: 1.55; color: var(--ink); }
+
+    .recap { position: relative; border: 1px solid var(--border); background: var(--card); border-radius: 22px; padding: 6px 18px 16px; margin-top: 8px; }
+    .recap__label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 4px; font-size: 13px; font-weight: 900; color: var(--dim); letter-spacing: .06em; text-transform: uppercase; }
+    .recap.is-closed .thread { max-height: 290px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    .recap__btn { display: none; margin: 6px auto 0; background: var(--surface); border: 0; border-radius: 999px; padding: 11px 18px; font-weight: 900; font-size: 14.5px; color: var(--ink); }
+    .recap.is-closed .recap__btn { display: block; }
+
+    /* ── Separador "Solo aquí" ───────────────────────── */
+    .solo { margin: 44px 0 6px; text-align: center; }
+    .solo__badge { display: inline-block; font-size: 11.5px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: #fff; background: var(--ink); padding: 6px 12px; border-radius: 999px; }
+    .solo h2 { font-family: var(--serif); font-style: italic; font-weight: 700; font-size: clamp(30px, 6.5vw, 40px); margin: 14px 0 0; }
+    .solo__line { width: 0; height: 3px; background: var(--brand); margin: 16px auto 0; border-radius: 3px; transition: width 1s cubic-bezier(.3,.7,.2,1); }
+    .solo.is-in .solo__line { width: 84px; }
+
+    .final .post p { font-size: 18.5px; }
+    .rv { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+    .rv.is-in { opacity: 1; transform: none; }
+
+    /* ── Carta ───────────────────────────────────────── */
+    .carta { margin: 18px 0 18px; perspective: 900px; }
+    .carta__papel {
+      position: relative; background: var(--paper); border-radius: 6px; padding: 26px 22px 24px 46px;
+      background-image: repeating-linear-gradient(transparent 0 33px, #DCE6F2 33px 34px), linear-gradient(90deg, transparent 32px, #F4B9BE 32px 33.5px, transparent 33.5px);
+      background-position: 0 14px, 0 0;
+      box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 22px 44px -18px rgba(60,40,10,.35);
+      transform: rotate(-1.2deg);
+    }
+    .carta__papel::after { content: ""; position: absolute; top: -12px; left: 50%; width: 90px; height: 26px; margin-left: -45px; background: rgba(245, 214, 140, .55); transform: rotate(2deg); }
+    .cl { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 34px; }
+    .cl__txt { font-family: var(--hand-kid); color: var(--marker); font-size: 23px; line-height: 34px; }
+    .cl--saludo .cl__txt { font-size: 26px; }
+    .cl__nota { position: relative; flex-shrink: 0; font-family: var(--hand); font-weight: 700; color: var(--pencil); font-size: 24px; transform: rotate(-3deg); opacity: 0; transition: opacity .5s ease; }
+    .cl__nota::after { content: ""; position: absolute; left: -4px; right: -4px; top: 55%; height: 2px; background: var(--pencil); border-radius: 2px; transform: scaleX(0); transform-origin: 0 50%; transition: transform .45s ease calc(var(--dl, 0s) + .45s); }
+    .carta.is-in .cl__nota { opacity: 1; }
+    .carta.is-in .cl--tachado .cl__nota::after { transform: scaleX(1); }
+    .carta__firma { font-family: var(--hand-kid); color: var(--marker); font-size: 22px; text-align: right; margin-top: 4px; }
+    .cuenta { margin-top: 20px; padding-top: 6px; font-family: var(--hand); color: var(--pencil); font-size: 25px; }
+    .cuenta__row { display: flex; justify-content: space-between; max-width: 270px; line-height: 34px; opacity: 0; transition: opacity .4s ease; }
+    .cuenta__row--total { border-top: 2px solid var(--pencil); font-weight: 700; }
+    .carta.is-in .cuenta__row { opacity: 1; }
+    .frase { position: relative; display: inline; font-family: var(--hand); font-weight: 700; font-size: 29px; line-height: 1.25; color: #2E2E38; opacity: 0; transition: opacity .7s ease; }
+    .frase-wrap { margin-top: 16px; }
+    .frase u { text-decoration: none; background-image: linear-gradient(var(--pencil), var(--pencil)), linear-gradient(var(--pencil), var(--pencil)); background-repeat: no-repeat; background-size: 0% 2px, 0% 2px; background-position: 0 92%, 0 100%; transition: background-size 1.1s ease; padding-bottom: 6px; }
+    .carta.is-done .frase { opacity: 1; }
+    .carta.is-done .frase u { background-size: 100% 2px, 100% 2px; }
+    .carta figcaption { font-size: 13px; color: var(--dim); font-weight: 700; text-align: center; margin-top: 14px; }
+
+    /* ── Chat ────────────────────────────────────────── */
+    .chat { margin: 18px 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 20px 40px -22px rgba(0,0,0,.35); }
+    .chat__head { display: flex; align-items: center; gap: 10px; background: #F7F5F2; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    .chat__av { width: 34px; height: 34px; border-radius: 50%; background: #C9B8E8; color: #fff; display: grid; place-items: center; font-weight: 900; }
+    .chat__name { font-weight: 900; font-size: 15px; }
+    .chat__st { font-size: 12px; color: var(--dim); font-weight: 700; }
+    .chat__body { background: var(--chat-bg); padding: 14px 12px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+    .msg { max-width: 82%; padding: 7px 10px 6px; border-radius: 12px; font-size: 15.5px; line-height: 1.38; box-shadow: 0 1px 1px rgba(0,0,0,.08); display: none; }
+    .msg.is-on { display: block; animation: pop .25s ease; }
+    .msg--yo { align-self: flex-end; background: var(--chat-me); border-top-right-radius: 4px; }
+    .msg--ella { align-self: flex-start; background: var(--chat-her); border-top-left-radius: 4px; }
+    .msg time { float: right; font-size: 11px; color: #7C8A80; margin: 6px 0 -2px 10px; }
+    .typing { align-self: flex-start; background: #fff; border-radius: 12px; padding: 10px 12px; display: none; gap: 4px; }
+    .typing.is-on { display: flex; }
+    .typing i { width: 7px; height: 7px; border-radius: 50%; background: #9AA3A0; animation: blink 1s infinite; }
+    .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+    @keyframes blink { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+    @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+
+    /* ── Fin + compartir ─────────────────────────────── */
+    .fin { text-align: center; margin: 40px 0 10px; }
+    .fin__mark { font-family: var(--serif); font-style: italic; font-size: 26px; color: var(--dim); }
+    .share { margin: 22px 0 0; background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 22px 18px; text-align: center; }
+    .share h3 { font-size: 19px; font-weight: 900; margin: 0 0 4px; }
+    .share p { margin: 0 0 16px; color: var(--mid); font-size: 15px; }
+    .share__row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px; padding: 13px 20px; font-weight: 900; font-size: 15.5px; text-decoration: none; }
+    .btn--wa { background: #25D366; color: #fff; }
+    .btn--soft { background: var(--surface); color: var(--ink); }
+    .btn--brand { background: var(--brand); color: #fff; box-shadow: 0 8px 20px rgba(245,40,52,.3); }
+    .btn--brand:hover { background: var(--brand-dark); }
+    .btn--ghost { background: transparent; color: var(--ink); border: 2px solid var(--ink); }
+
+    /* ── Más historias ───────────────────────────────── */
+    .sec { margin-top: 52px; }
+    .sec__k { font-size: 12px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); }
+    .sec h2, .puente h2 { font-family: var(--serif); font-weight: 900; font-size: clamp(26px, 5.6vw, 34px); line-height: 1.1; margin: 6px 0 16px; }
+    .next { display: block; width: 100%; text-align: left; border: 0; background: var(--ink); color: #fff; border-radius: 24px; padding: 24px 22px 22px; position: relative; overflow: hidden; }
+    .next::after { content: "”"; position: absolute; right: 14px; top: -30px; font-family: var(--serif); font-size: 190px; color: rgba(255,255,255,.07); line-height: 1; }
+    .next__t { font-family: var(--serif); font-size: 26px; font-weight: 900; margin: 0 0 10px; }
+    .next__q { font-size: 16.5px; line-height: 1.5; color: #D9DBE0; margin: 0 0 18px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .next__go { display: inline-flex; gap: 8px; align-items: center; background: #fff; color: var(--ink); font-weight: 900; padding: 11px 18px; border-radius: 999px; font-size: 15px; }
+    .next__v { position: absolute; right: 20px; bottom: 26px; font-size: 13px; font-weight: 800; color: #A9ADB6; }
+    .rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 72%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; padding: 14px 16px 8px; margin: 0 -16px; scrollbar-width: none; }
+    .rail::-webkit-scrollbar { display: none; }
+    @media (min-width: 640px) { .rail { grid-auto-columns: minmax(230px, 40%); } }
+    .mini { scroll-snap-align: start; text-align: left; border: 1px solid var(--border); background: var(--card); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .mini b { font-family: var(--serif); font-size: 19px; }
+    .mini span { font-size: 14px; color: var(--mid); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .mini small { margin-top: auto; font-size: 12.5px; font-weight: 800; color: var(--dim); }
+
+    /* ── Puente a las ofertas ────────────────────────── */
+    .puente { margin-top: 56px; background: var(--card); border: 2px solid var(--brand); border-radius: 26px; padding: 26px 18px 22px; box-shadow: 0 22px 44px -26px rgba(245,40,52,.45); }
+    .puente h2 { margin-top: 6px; }
+    .puente__lead { font-size: 16.5px; line-height: 1.55; color: var(--mid); margin: -6px 0 18px; }
+    .deals { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 64%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 18px; margin: 0 -18px; padding: 4px 18px 10px; scrollbar-width: none; }
+    .deals::-webkit-scrollbar { display: none; }
+    @media (min-width: 640px) { .deals { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 4px 0 10px; } }
+    .deal { scroll-snap-align: start; display: flex; flex-direction: column; text-decoration: none; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: #fff; transition: transform .15s ease; }
+    .deal:hover { transform: translateY(-2px); }
+    .deal__img { position: relative; aspect-ratio: 1 / 1; display: grid; place-items: center; padding: 14px; border-bottom: 1px solid var(--border); background: #fff; }
+    .deal__img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .deal__pct { position: absolute; top: 10px; left: 10px; background: var(--brand); color: #fff; font-weight: 900; font-size: 13.5px; padding: 4px 9px; border-radius: 999px; }
+    .deal__b { padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .deal__s { font-size: 11px; font-weight: 900; color: var(--dim); letter-spacing: .06em; text-transform: uppercase; }
+    .deal__t { font-size: 14px; font-weight: 800; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .deal__p { display: flex; gap: 8px; align-items: baseline; margin-top: auto; }
+    .deal__old { font-size: 13.5px; color: var(--dim); text-decoration: line-through; font-weight: 700; }
+    .deal__now { font-family: var(--serif); font-weight: 900; color: var(--blue); font-size: 23px; }
+    .deal__min { font-size: 12px; font-weight: 800; color: var(--save); }
+    .puente__ctas { display: grid; gap: 10px; margin-top: 16px; }
+    .puente__ctas .btn { width: 100%; padding: 16px 20px; font-size: 16.5px; }
+    .puente__note { font-size: 13px; color: var(--dim); text-align: center; margin: 12px 0 0; font-weight: 700; }
+
+    /* ── Barra fija ──────────────────────────────────── */
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--border); transform: translateY(110%); transition: transform .3s ease; }
+    .bar.is-on { transform: none; }
+    .bar__row { display: flex; align-items: center; gap: 12px; max-width: 680px; margin: 0 auto; }
+    .bar__txt { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--mid); line-height: 1.25; }
+    .bar__txt b { display: block; color: var(--ink); font-size: 14.5px; }
+    .bar .btn { padding: 12px 16px; font-size: 14.5px; flex-shrink: 0; }
+
+    .empty { text-align: center; color: var(--mid); padding: 80px 0; font-size: 16px; }
+    .empty a { font-weight: 900; color: var(--brand); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rv, .cl__nota, .cuenta__row, .frase { opacity: 1 !important; transform: none !important; transition: none !important; }
+      .cl--tachado .cl__nota::after { transform: scaleX(1) !important; }
+      .frase u { background-size: 100% 2px, 100% 2px !important; }
+      .msg { display: block !important; animation: none !important; }
+      .solo__line { width: 84px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress" id="js-progress"></div>
+  <header class="top">
+    <a id="js-logo" href="https://www.flipazo.es/" aria-label="Flipazo"><img src="/flipazo-logo.png" alt="Flipazo" width="91" height="38" /></a>
+    <span class="top__tag">Historias</span>
+  </header>
+
+  <main class="wrap" id="js-main">
+    <div class="empty">Cargando la historia…</div>
+  </main>
+
+  <div class="bar" id="js-bar">
+    <div class="bar__row">
+      <div class="bar__txt"><b>Lo barato, comprobado</b>Ofertas de hoy en su precio más bajo</div>
+      <a class="btn btn--brand" id="js-bar-cta" href="https://www.flipazo.es/">Ver ofertas →</a>
+    </div>
+  </div>
+
+  <!--DATA-->
+
+  <script>
+  (() => {
+    const API = 'https://api.flipazo.es';
+    const SITE = 'https://www.flipazo.es';
+    const $ = s => document.querySelector(s);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const sinUrls = t => String(t || '').replace(/\s*https?:\/\/\S+/g, '').trim();
+    const parrafos = t => sinUrls(t).split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    const fmtVistas = n => !n ? '' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' M'
+                         : n >= 1000 ? Math.round(n / 1000) + ' mil' : String(n);
+    const fmtEUR = n => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' €';
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const decode = s => { const t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; };
+
+    // Origen de la visita: de Threads (enlace del hilo o respuesta) o de otro sitio.
+    const qs = new URLSearchParams(location.search);
+    const ref = document.referrer || '';
+    let ORIGEN = (qs.get('utm_source') === 'threads' || /threads\.(net|com)|instagram\.com|l\.facebook/.test(ref)) ? 'threads'
+               : ref.includes('flipazo.es') ? 'web' : (ref ? 'otro' : 'directo');
+
+    let SLUG = (location.pathname.match(/\/historia\/([a-z0-9-]{2,40})/) || [])[1] || '';
+    const INLINE = (() => { try { return JSON.parse($('#historia-data').textContent); } catch (e) { return null; } })();
+
+    // Embudo: cada paso queda apuntado (sendBeacon no bloquea ni necesita CORS).
+    const enviados = new Set();
+    function ev(e, unaVez = true) {
+      const k = SLUG + ':' + e;
+      if (unaVez && enviados.has(k)) return;
+      enviados.add(k);
+      try {
+        const body = new Blob([JSON.stringify({ s: SLUG, e, o: ORIGEN })], { type: 'text/plain' });
+        navigator.sendBeacon(API + '/api/historias/evento', body);
+      } catch (_) {}
+    }
+
+    const campaign = () => `utm_source=threads&utm_medium=historia&utm_campaign=${encodeURIComponent(SLUG)}`;
+    const urlHome = () => `${SITE}/?${campaign()}`;
+
+    // ── Bloques del final ────────────────────────────
+    function post(texto, i, total) {
+      return `<article class="post rv"><div class="post__av" aria-hidden="true">F</div><div>
+        <div class="post__head">flipazo.es ${total ? `<span>· ${i}/${total}</span>` : ''}</div>${parrafos(texto)}</div></article>`;
+    }
+    function carta(b) {
+      const lineas = b.lineas.map(l => `<div class="cl${l.saludo ? ' cl--saludo' : ''}${l.tachado ? ' cl--tachado' : ''}">
+          <span class="cl__txt">${esc(l.txt)}</span>${l.nota ? `<span class="cl__nota">${esc(l.nota)}</span>` : ''}</div>`).join('');
+      const cuenta = (b.cuenta || []).map(([k, v]) => `<div class="cuenta__row"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')
+        + (b.total ? `<div class="cuenta__row cuenta__row--total"><span>Total</span><span>${esc(b.total)}</span></div>` : '');
+      return `<figure class="carta" data-carta>
+        <div class="carta__papel">${lineas}<div class="carta__firma">${esc(b.firma || '')}</div>
+          <div class="cuenta">${cuenta}</div>
+          ${b.frase ? `<div class="frase-wrap"><span class="frase"><u>${esc(b.frase)}</u></span></div>` : ''}
+        </div><figcaption>En verde, la carta. A lápiz, lo que apuntó mi madre.</figcaption></figure>`;
+    }
+    function chat(b) {
+      const ini = (b.contacto || '?')[0];
+      const msgs = b.mensajes.map(m => `<div class="msg msg--${m.de === 'yo' ? 'yo' : 'ella'}" data-de="${m.de}">${esc(m.txt)}<time>${esc(m.h || '')}</time></div>`).join('');
+      return `<div class="chat" data-chat><div class="chat__head"><div class="chat__av">${esc(ini)}</div>
+        <div><div class="chat__name">${esc(b.contacto || '')}</div><div class="chat__st" data-st>en línea</div></div></div>
+        <div class="chat__body">${msgs}<div class="typing" aria-hidden="true"><i></i><i></i><i></i></div></div></div>`;
+    }
+    const bloque = b => b.t === 'carta' ? carta(b) : b.t === 'chat' ? chat(b) : post(b.texto);
+
+    // ── Pintar una historia ───────────────────────────
+    function pintar(d) {
+      const conFinal = !!(d.bloques && d.bloques.length);
+      const hilo = d.hilo || d.posts || [];
+      const total = hilo.length;
+      const vistas = fmtVistas(d.vistas);
+      const minutos = Math.max(2, Math.round((hilo.join(' ') + (d.bloques || []).map(b => b.texto || '').join(' ')).split(/\s+/).length / 200));
+      // Quien llega desde el hilo ya ha leído el principio: se lo plegamos.
+      const plegar = conFinal && ORIGEN === 'threads';
+      document.title = `${d.titulo} — Historias de Flipazo`;
+
+      $('#js-main').innerHTML = `
+        <section class="hero">
+          <span class="kicker">${conFinal ? esc(d.etiqueta || 'El final') : 'Una historia de @flipazo.es'}</span>
+          <h1>${esc(d.titulo)}</h1>
+          <div class="hero__meta"><span>${minutos} min de lectura</span>${vistas ? `<span><b>${vistas}</b> lecturas en Threads</span>` : ''}</div>
+        </section>
+        ${conFinal ? `
+          <section class="recap ${plegar ? 'is-closed' : ''}" id="js-recap">
+            <div class="recap__label"><span>${plegar ? 'Lo que has leído en Threads' : 'El principio, tal como salió en Threads'}</span></div>
+            <div class="thread">${hilo.map((t, i) => post(t, i + 1, total)).join('')}</div>
+            <button class="recap__btn" id="js-recap-btn">Repasar el principio ↓</button>
+          </section>
+          <div class="solo rv" id="js-solo"><span class="solo__badge">Solo en flipazo.es</span><h2>${esc(d.etiqueta || 'El final')}</h2><div class="solo__line"></div></div>
+          <section class="thread final" id="js-final">${d.bloques.map(bloque).join('')}</section>`
+        : `<section class="thread" id="js-final">${hilo.map((t, i) => post(t, i + 1, total)).join('')}</section>`}
+        <div class="fin" id="js-fin"><span class="fin__mark">Fin.</span></div>
+        <section class="share rv">
+          <h3>¿A quién te ha recordado?</h3>
+          <p>Mándasela. Las historias se leen mejor cuando alguien te las pasa.</p>
+          <div class="share__row">
+            <a class="btn btn--wa" id="js-wa" target="_blank" rel="noopener">WhatsApp</a>
+            <button class="btn btn--soft" id="js-share">Compartir</button>
+          </div>
+        </section>
+        <section class="sec" id="js-mas" hidden>
+          <div class="sec__k">Ya que estás</div>
+          <h2>Otra historia</h2>
+          <div id="js-next"></div>
+          <div class="rail" id="js-rail"></div>
+        </section>
+        <section class="puente rv" id="js-puente">
+          <div class="sec__k">Del mismo sitio</div>
+          <h2>${esc((d.puente && d.puente.titulo) || 'En nuestras historias, nada vale lo que parece. Con los precios, tampoco.')}</h2>
+          <p class="puente__lead">${esc((d.puente && d.puente.texto) || 'Seguimos el precio de más de un millón de productos cada día. Estos están hoy en el más bajo que les hemos visto.')}</p>
+          <div class="deals" id="js-deals"></div>
+          <div class="puente__ctas">
+            <a class="btn btn--brand" id="js-home" href="${urlHome()}">Ver todas las ofertas de hoy →</a>
+            <a class="btn btn--ghost" id="js-tg" href="https://t.me/flipazo" target="_blank" rel="noopener">Recibirlas en Telegram</a>
+          </div>
+          <p class="puente__note">Gratis. Solo publicamos bajadas de al menos un 40 % frente a su precio habitual.</p>
+        </section>`;
+
+      $('#js-logo').href = urlHome();
+      $('#js-bar-cta').href = urlHome();
+      const url = `${SITE}/historia/${SLUG}`;
+      const texto = `${d.titulo}. Léela, que merece la pena: ${url}`;
+      $('#js-wa').href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+      $('#js-wa').onclick = () => ev('compartir_wa');
+      $('#js-share').onclick = async () => {
+        ev('compartir');
+        try {
+          if (navigator.share) await navigator.share({ title: d.titulo, url });
+          else { await navigator.clipboard.writeText(url); $('#js-share').textContent = 'Enlace copiado ✓'; }
+        } catch (_) {}
+      };
+      $('#js-home').onclick = () => ev('web');
+      $('#js-tg').onclick = () => ev('telegram');
+      $('#js-bar-cta').onclick = () => ev('barra');
+      const rb = $('#js-recap-btn');
+      if (rb) rb.onclick = () => { $('#js-recap').classList.remove('is-closed'); ev('principio'); };
+
+      observar();
+      cargarMas();
+      cargarDeals();
+    }
+
+    // ── Animaciones al entrar en pantalla ─────────────
+    let io;
+    function observar() {
+      if (io) io.disconnect();
+      const vistos = el => {
+        el.classList.add('is-in');
+        if (el.matches('[data-carta]')) animarCarta(el);
+        if (el.matches('[data-chat]')) animarChat(el);
+        if (el.id === 'js-solo') ev('final_visto');
+        if (el.id === 'js-fin') { ev('fin'); $('#js-bar').classList.add('is-on'); }
+      };
+      const els = document.querySelectorAll('.rv, [data-carta], [data-chat], #js-fin, #js-solo');
+      if (!('IntersectionObserver' in window) || reduce) { els.forEach(vistos); return; }
+      io = new IntersectionObserver(es => es.forEach(e => {
+        if (e.isIntersecting) { vistos(e.target); io.unobserve(e.target); }
+      }), { threshold: 0.25, rootMargin: '0px 0px -8% 0px' });
+      els.forEach(el => io.observe(el));
+    }
+    function animarCarta(el) {
+      // Primero las notas, luego la cuenta fila a fila, y al final la frase subrayada.
+      const notas = el.querySelectorAll('.cl__nota'), filas = el.querySelectorAll('.cuenta__row');
+      notas.forEach((n, i) => { const t = (0.35 + i * 0.32) + 's'; n.style.transitionDelay = t; n.style.setProperty('--dl', t); });
+      const t0 = 0.35 + notas.length * 0.32;
+      filas.forEach((f, i) => f.style.transitionDelay = (t0 + 0.3 + i * 0.35) + 's');
+      setTimeout(() => el.classList.add('is-done'), reduce ? 0 : (t0 + 0.6 + filas.length * 0.35) * 1000);
+    }
+    function animarChat(el) {
+      const msgs = [...el.querySelectorAll('.msg')], typing = el.querySelector('.typing'), st = el.querySelector('[data-st]');
+      if (reduce) { msgs.forEach(m => m.classList.add('is-on')); return; }
+      let i = 0;
+      const paso = () => {
+        if (i >= msgs.length) { typing.classList.remove('is-on'); st.textContent = 'en línea'; return; }
+        const m = msgs[i++], suya = m.dataset.de !== 'yo';
+        if (suya) { typing.classList.add('is-on'); st.textContent = 'escribiendo…'; }
+        setTimeout(() => {
+          typing.classList.remove('is-on'); st.textContent = 'en línea';
+          m.classList.add('is-on');
+          setTimeout(paso, suya ? 650 : 500);
+        }, suya ? 1100 : 450);
+      };
+      paso();
+    }
+
+    // ── Más historias (se leen aquí mismo) ────────────
+    function cargarMas() {
+      fetch(`${API}/api/historias?limit=9&excluir=${encodeURIComponent(SLUG)}`).then(r => r.json()).then(lista => {
+        if (!Array.isArray(lista) || !lista.length) return;
+        const [n, ...resto] = lista;
+        $('#js-mas').hidden = false;
+        $('#js-next').innerHTML = `<button class="next" data-slug="${esc(n.slug)}">
+          <p class="next__t">${esc(n.titulo)}</p><p class="next__q">${esc(sinUrls(n.gancho))}</p>
+          <span class="next__go">Leer aquí →</span>${n.vistas ? `<span class="next__v">${fmtVistas(n.vistas)} lecturas</span>` : ''}</button>`;
+        $('#js-rail').innerHTML = resto.map(h => `<button class="mini" data-slug="${esc(h.slug)}">
+          <b>${esc(h.titulo)}</b><span>${esc(sinUrls(h.gancho))}</span>${h.vistas ? `<small>${fmtVistas(h.vistas)} lecturas</small>` : ''}</button>`).join('');
+        document.querySelectorAll('[data-slug]').forEach(b => b.onclick = () => abrir(b.dataset.slug));
+      }).catch(() => {});
+    }
+    function abrir(slug, empujar = true) {
+      ev('siguiente:' + slug, false);
+      fetch(`${API}/api/historias/${encodeURIComponent(slug)}`).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+        SLUG = slug; ORIGEN = 'interna';
+        if (empujar) history.pushState({ slug }, '', `/historia/${slug}`);
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        $('#js-bar').classList.remove('is-on');
+        pintar(d);
+        ev('llegada');
+      }).catch(() => { location.href = `/historia/${slug}`; });
+    }
+    window.addEventListener('popstate', () => {
+      const s = (location.pathname.match(/\/historia\/([a-z0-9-]{2,40})/) || [])[1];
+      if (s && s !== SLUG) { if (INLINE && s === INLINE.slug) { SLUG = s; pintar(INLINE); } else abrir(s, false); }
+    });
+
+    // ── Ofertas ───────────────────────────────────────
+    function cargarDeals() {
+      fetch(`${API}/api/deals/vitrina?n=8`).then(r => r.json()).then(ds => {
+        if (!Array.isArray(ds) || !ds.length) { $('#js-deals').remove(); return; }
+        $('#js-deals').innerHTML = ds.slice(0, 6).map(d => `
+          <a class="deal" href="${API}/r/${encodeURIComponent(d.id)}?canal=${encodeURIComponent('historia:' + SLUG)}" target="_blank" rel="noopener" data-oferta>
+            <div class="deal__img"><img src="${esc(d.imagen_url)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="deal__pct">−${d.descuento_real}%</span></div>
+            <div class="deal__b"><div class="deal__s">${esc(d.tienda)}</div><div class="deal__t">${esc(decode(d.titulo))}</div>
+              <div class="deal__min">${d.bate_minimo ? 'Más barato que nunca' : 'En su precio más bajo'}</div>
+              <div class="deal__p"><span class="deal__now">${fmtEUR(d.precio_actual)}</span><span class="deal__old">${fmtEUR(d.precio_referencia)}</span></div></div>
+          </a>`).join('');
+        document.querySelectorAll('[data-oferta]').forEach(a => a.addEventListener('click', () => ev('oferta', false)));
+      }).catch(() => { const el = $('#js-deals'); if (el) el.remove(); });
+    }
+
+    // ── Barra de progreso de lectura ──────────────────
+    const prog = $('#js-progress');
+    addEventListener('scroll', () => {
+      const h = document.documentElement.scrollHeight - innerHeight;
+      prog.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`;
+    }, { passive: true });
+
+    // ── Arranque ──────────────────────────────────────
+    const pintarYContar = d => {
+      pintar(d); ev('llegada');
+      // Las vistas de Threads llegan de la API (el HTML estático no las sabe).
+      if (INLINE && !d.vistas) fetch(`${API}/api/historias/${SLUG}`).then(r => r.ok ? r.json() : null).then(x => {
+        if (x && x.vistas) { const m = document.querySelector('.hero__meta'); if (m && !/lecturas/.test(m.textContent)) m.insertAdjacentHTML('beforeend', `<span><b>${fmtVistas(x.vistas)}</b> lecturas en Threads</span>`); }
+      }).catch(() => {});
+    };
+    if (INLINE) { SLUG = INLINE.slug; pintarYContar(INLINE); }
+    else if (SLUG) {
+      fetch(`${API}/api/historias/${SLUG}`).then(r => r.ok ? r.json() : Promise.reject()).then(pintarYContar).catch(() => {
+        $('#js-main').innerHTML = `<div class="empty">Esta historia no está disponible.<br><br><a href="${SITE}/">Ir a Flipazo →</a></div>`;
+      });
+    } else {
+      fetch(`${API}/api/historias?limit=1`).then(r => r.json()).then(l => { if (l && l[0]) abrir(l[0].slug); }).catch(() => {});
+    }
+  })();
+  </script>
+</body>
+</html>

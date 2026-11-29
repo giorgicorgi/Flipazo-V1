@@ -131,7 +131,7 @@ async def stats_global():
                        COUNT(*) AS clicks
                 FROM clicks c
                 LEFT JOIN deals_publicados d ON c.deal_id = d.deal_id
-                WHERE c.ts >= datetime('now', '-72 hours')
+                WHERE c.ts >= datetime('now', '-72 hours') AND c.deal_id NOT LIKE 'hist:%'
                 GROUP BY c.deal_id
                 ORDER BY clicks DESC
                 LIMIT 20

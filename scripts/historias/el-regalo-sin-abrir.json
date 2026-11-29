@@ -1,0 +1,123 @@
+{
+ "slug": "el-regalo-sin-abrir",
+ "titulo": "El regalo sin abrir",
+ "formato": "epilogo",
+ "fecha": "2026-12-08",
+ "og_titulo": "El regalo sin abrir: lo que pasó después",
+ "og_descripcion": "Lo que nos escribimos esa noche, once años después, y lo que pasó el sábado en el bar de siempre.",
+ "etiqueta": "Lo que pasó después",
+ "hilo": [
+  "Hace once años, en una cena de Nochevieja, mi mejor amiga me dijo que se iba a trabajar a Londres. Le dije cosas que no se dicen y no nos volvimos a hablar.\n\nEsa noche me había dado un regalo. Lo abrí el mes pasado, haciendo la mudanza.",
+  "Éramos amigas desde los doce años. Todo juntas: el instituto, la carrera, el primer piso compartido en Lavapiés. Era 2015 y aquí no había trabajo, eso es verdad. Pero yo lo viví como que me dejaba tirada.",
+  "Me lo contó en los postres, delante de todos, porque a solas no se atrevía. Me levanté, le dije que muy bien, que se fuera, que total ya hacía tiempo que se había ido. Y me marché antes de las uvas.",
+  "El regalo me lo había dado al llegar: un sobre grande con un lazo. Lo metí en una caja con sus cosas, fotos, una sudadera suya, entradas de conciertos. La caja ha venido conmigo en tres mudanzas sin que la abriera.",
+  "Ella me escribió dos veces esa primavera. Mensajes cortos, preguntando cómo estaba. No le contesté. Luego dejó de escribir, y yo me quedé con mi versión: que se fue y no le importó.",
+  "El mes pasado, embalando, se rompió la caja y salió el sobre. Dentro había una reserva de vuelo a Londres a mi nombre, para el puente de febrero de 2016. Y una nota: \"Para que no digas que me voy sin ti\".",
+  "Le escribí esa misma noche, once años después, con la reserva en la mano. Me contestó en cuatro minutos.",
+  "Lo que nos escribimos esa noche y lo que pasó el sábado lo he contado entero aquí, porque en un hilo no cabe:\nhttps://www.flipazo.es/historia/el-regalo-sin-abrir"
+ ],
+ "bloques": [
+  {
+   "t": "p",
+   "texto": "Esto es lo que nos escribimos esa noche. Lo copio tal cual."
+  },
+  {
+   "t": "chat",
+   "contacto": "Bea",
+   "mensajes": [
+    {
+     "de": "yo",
+     "h": "23:41",
+     "txt": "Acabo de abrir tu regalo de Nochevieja"
+    },
+    {
+     "de": "yo",
+     "h": "23:41",
+     "txt": "Once años tarde. No sabía lo del vuelo. Te lo juro"
+    },
+    {
+     "de": "ella",
+     "h": "23:45",
+     "txt": "¿Lo acabas de abrir?"
+    },
+    {
+     "de": "ella",
+     "h": "23:45",
+     "txt": "Yo pensaba que lo habías visto y que no habías querido venir"
+    },
+    {
+     "de": "ella",
+     "h": "23:46",
+     "txt": "Fui a Stansted a esperarte. Por si acaso"
+    },
+    {
+     "de": "yo",
+     "h": "23:46",
+     "txt": "¿¿Fuiste??"
+    },
+    {
+     "de": "ella",
+     "h": "23:47",
+     "txt": "Con un cartel y todo 🙈"
+    },
+    {
+     "de": "yo",
+     "h": "23:49",
+     "txt": "Perdóname. Por lo de la cena y por todo lo demás"
+    },
+    {
+     "de": "ella",
+     "h": "23:50",
+     "txt": "¿Dónde vives ahora?"
+    },
+    {
+     "de": "yo",
+     "h": "23:50",
+     "txt": "Me estoy mudando a Carabanchel"
+    },
+    {
+     "de": "ella",
+     "h": "23:51",
+     "txt": "Yo vivo en Usera desde 2019"
+    },
+    {
+     "de": "ella",
+     "h": "23:51",
+     "txt": "Volví hace siete años. No te escribí porque pensaba que no querías saber nada de mí"
+    }
+   ]
+  },
+  {
+   "t": "p",
+   "texto": "Siete años viviendo a veinte minutos en metro."
+  },
+  {
+   "t": "p",
+   "texto": "Quedamos el sábado en el bar de debajo de nuestro antiguo piso de Lavapiés, que sigue abierto y sigue igual. Llegué tarde, de los nervios. Ella ya estaba en la barra."
+  },
+  {
+   "t": "p",
+   "texto": "Me había traído el cartel de Stansted. Lo ha guardado once años. Pone mi nombre en rotulador gordo y, debajo, más pequeño: «Llegas tarde»."
+  },
+  {
+   "t": "p",
+   "texto": "Nos reímos hasta que el camarero vino a preguntar si estábamos bien. Luego lloramos un poco. Luego otra caña."
+  },
+  {
+   "t": "p",
+   "texto": "Cinco horas. Su vida en Londres, la mía aquí, todo lo que nos habíamos perdido. Volvió por el sol, dice. Y por mí, dice también, pero eso a la tercera caña."
+  },
+  {
+   "t": "p",
+   "texto": "Al despedirnos me dio otro sobre. Le dije que este lo abría ya, delante de ella, que no pensaba esperar otros once años."
+  },
+  {
+   "t": "p",
+   "texto": "Dentro había una tarjeta de metro con un pósit: «Usera. Veinte minutos. Sin excusas»."
+  }
+ ],
+ "puente": {
+  "titulo": "Que este año el regalo llegue a tiempo.",
+  "texto": "Y que no sea a precio inflado. Seguimos el precio de más de un millón de productos cada día: estos están hoy en el más bajo que les hemos visto."
+ }
+}

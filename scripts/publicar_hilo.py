@@ -28,6 +28,9 @@ Decisiones que importan:
     que un duplicado habría que borrarlo a mano desde el móvil.
   · Entre crear el contenedor y publicarlo hay que esperar: la API devuelve el
     id antes de tener el post listo.
+  · `enlace_post` (opcional): URL que va como `link_attachment` en el último post.
+    Lo usan las historias con el final en la web (scripts/historias/<slug>.json →
+    historia/<slug>.html). Un enlace hunde el alcance: como mucho 1 de cada 7-8.
 """
 from __future__ import annotations
 
@@ -62,10 +65,13 @@ def credenciales() -> tuple[str, str]:
     return env.get("THREADS_TOKEN", ""), env.get("THREADS_USER_ID", "")
 
 
-def publicar_post(base: str, token: str, texto: str, prev: str | None) -> str | None:
+def publicar_post(base: str, token: str, texto: str, prev: str | None,
+                  enlace: str | None = None) -> str | None:
     payload = {"media_type": "TEXT", "text": texto}
     if prev:
         payload["reply_to_id"] = prev
+    if enlace:
+        payload["link_attachment"] = enlace
     r1 = requests.post(f"{base}/threads", params={"access_token": token},
                        json=payload, timeout=30)
     cid = r1.json().get("id") if r1.ok else None
@@ -109,7 +115,10 @@ def main() -> int:
     log(f"publicando «{hilo['titulo']}» ({len(hilo['posts'])} posts) · franja {franja}")
     base, prev, ids = f"https://graph.threads.net/v1.0/{uid}", None, []
     for i, texto in enumerate(hilo["posts"], 1):
-        pid = publicar_post(base, token, texto, prev)
+        # `enlace_post`: las historias que terminan en la web llevan el enlace a
+        # flipazo.es/historia/<slug> en el ÚLTIMO post, con su tarjeta de vista previa.
+        enlace = hilo.get("enlace_post") if i == len(hilo["posts"]) else None
+        pid = publicar_post(base, token, texto, prev, enlace)
         if not pid:
             log(f"   ⚠️  cortado en el post {i}. Los {len(ids)} anteriores SÍ están publicados.")
             break
