@@ -16,11 +16,10 @@ bloques que solo están en la web) y genera `historias/<slug>.html` a partir de
 Cualquier otra historia publicada se lee en /historia/<slug> con la plantilla
 genérica, que la pide a /api/historias/<slug> (vercel.json la reescribe).
 
-⚠️ La carpeta se llama `historias/` (plural) y no `historia/` a propósito: en
-Vercel, si existe una carpeta con el mismo nombre que el prefijo, la reescritura
-`/historia/:slug → /historia.html` deja de aplicarse y da 404 (pasa igual con
-/blog/:slug). Por eso cada página estática lleva su reescritura explícita en
-vercel.json, que este script mantiene, delante de la genérica.
+⚠️ Cada página estática lleva su reescritura explícita en vercel.json (este
+script la mantiene), delante de la genérica `/historia/:slug → /historia`. Con
+`cleanUrls`, un destino terminado en `.html` NO se resuelve y da 404: el destino
+va siempre sin extensión (pasaba lo mismo con `/blog/(.*) → /blog.html`).
 
 Los .json viven en scripts/ a propósito: .vercelignore excluye scripts/, así que
 el final solo se publica dentro de su página.
