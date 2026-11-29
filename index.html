@@ -4611,12 +4611,6 @@
     const razonHtml = razonamiento ? `<p class="deal__reason">"${esc(razonamiento)}"</p>` : "";
 
     // ── Discovery layer: tags, hook, social context ──────────────
-    const tags = Array.isArray(d.emotional_tags) ? d.emotional_tags : [];
-    const tagClassFor = (t) => {
-      if (/Trending|Viral|Parece m/i.test(t)) return "deal__tag--hot";
-      if (/Smart|Hidden|Worth/i.test(t))      return "deal__tag--smart";
-      return "";
-    };
     const stockQty  = d.stock_qty || 0;
     const stockLabel = stockQty <= 0 ? null
                      : stockQty === 1 ? "⏳ Última unidad"
@@ -4629,15 +4623,11 @@
     // Tiene prioridad sobre el tag genérico "Precio bajado".
     const rebajadoTagHtml = (d.mas_rebajado && !isExpired)
       ? `<span class="deal__tag deal__tag--rebajado">🔥 ¡Aún más rebajado!</span>` : "";
-    const dropTagHtml = (() => {
-      if (isExpired || rebajadoTagHtml || !d.precio_actualizado_en) return "";
-      const horasDrop = (Date.now() - new Date(d.precio_actualizado_en).getTime()) / 36e5;
-      return horasDrop < 48 ? `<span class="deal__tag deal__tag--drop">📉 Precio bajado</span>` : "";
-    })();
-    const meaningfulTags = tags.filter(t => !t.includes("Worth Watching"));
-    const allTagsHtml = [...meaningfulTags.slice(0, 1).map(t =>
-      `<span class="deal__tag ${tagClassFor(t)}">${t}</span>`
-    ), rebajadoTagHtml, dropTagHtml, stockTagHtml].filter(Boolean).join("");
+    // Las etiquetas emocionales ("💸 Parece más caro", "👀 Hidden Gem"…) y "📉 Precio
+    // bajado" ya NO se pintan (29-nov: el usuario las ve innecesarias). El pipeline
+    // las sigue guardando en emotional_tags porque la API las usa para secciones.
+    // Quedan solo las que dan un dato concreto: "¡Aún más rebajado!" y el stock.
+    const allTagsHtml = [rebajadoTagHtml, stockTagHtml].filter(Boolean).join("");
     const tagsHtml = (allTagsHtml && !isExpired) ? `
       <div class="deal__tags">${allTagsHtml}</div>` : "";
 

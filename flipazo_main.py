@@ -881,6 +881,19 @@ async def _extraer_de_busqueda(page: Page, vistos: set) -> list[Producto]:
     return productos
 
 
+
+# Precio por unidad de Amazon ("61,20 €/100 hojas", "101,88 € / l", "3,20€/100 g",
+# "0,61 € por unidad"…). Va junto al precio real y con la misma clase CSS que el
+# precio tachado, así que se colaba como "precio antes". Antes había una LISTA de
+# unidades (ml, l, g, kg, unidad, pieza, lavado, cápsula) y cada unidad nueva
+# era un descuento falso: el 29-nov, papel Canon PP-201 a 12,24 € "antes 61,20 €"
+# (−80%) cuando el real era −28%, porque "hojas" no estaba en la lista. Ahora vale
+# CUALQUIER palabra tras "/" o "por": un precio seguido de eso nunca es un PVP.
+_UNIT_PRICE_RE = re.compile(
+    r'(\d+[.,]\d+)\s*€\s*(?:/|por\b)\s*(?:\d+(?:[.,]\d+)?\s*)?[^\W\d_]{1,20}',
+    re.IGNORECASE,
+)
+
 async def _extraer_precios_busqueda(card) -> tuple[float, float]:
     """Extrae precio actual y original de una card de búsqueda."""
     precio_actual = 0.0
@@ -911,11 +924,7 @@ async def _extraer_precios_busqueda(card) -> tuple[float, float]:
         if precio_original > 0:
             try:
                 card_text = await card.inner_text()
-                _upm = re.compile(
-                    r'(\d+[.,]\d+)\s*€\s*/\s*(?:\d+(?:[.,]\d+)?\s*)?'
-                    r'(?:ml|cl|l|g|kg|mg|und?|unidad|metro|m|pieza|lavado|c[aá]psulas?|caps?)\b',
-                    re.IGNORECASE,
-                )
+                _upm = _UNIT_PRICE_RE
                 for m in _upm.finditer(card_text):
                     uval = float(m.group(1).replace(',', '.'))
                     if uval > 0 and abs(uval - precio_original) / precio_original < 0.01:
@@ -1047,12 +1056,7 @@ async def _extraer_de_deals(page: Page, vistos: set) -> list[Producto]:
             # Eliminar precios por unidad de medida (ej. "52,33€/100 ml", "3,20€/100 g")
             # antes de extraer precios — Amazon los muestra junto al precio real en el card text
             # y el regex los recogería como precio_original generando descuentos falsos.
-            _UPM_RE = re.compile(
-                r'\d+[.,]\d+\s*€\s*/\s*(?:\d+(?:[.,]\d+)?\s*)?'
-                r'(?:ml|cl|l|g|kg|mg|und?|unidad|metro|m|pieza|lavado|c[aá]psulas?|caps?)\b',
-                re.IGNORECASE,
-            )
-            texto_p = _UPM_RE.sub('', texto)
+            texto_p = _UNIT_PRICE_RE.sub('', texto)
             precios = re.findall(r'(\d+[.,]\d{2})\s*€', texto_p)
             if not precios:
                 continue
