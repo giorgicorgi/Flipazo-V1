@@ -1392,6 +1392,62 @@ def get_count():
     return {"total": total, "historico": historico, "desde": desde[:10]}
 
 
+# ── Escaparate de Navidad: juguetes y videojuegos para regalar ─────────────────
+# La home trae las 120-300 ofertas más recientes y ahí apenas hay juguetes, así
+# que el banner de Navidad pide los suyos aparte. Mismo criterio que el banner de
+# Black Friday: vivas, ≥40% y con foto. Juguete por MARCA o tipo de producto, nunca
+# por "niño/kids": eso trae botas y chaquetas infantiles de Esdemarca.
+_NAV_JUGUETE = _re.compile(
+    r"\blego\b|playmobil|hasbro|mattel|hot wheels|barbie|juguete|\bfunko\b|\bnerf\b|"
+    r"juego de mesa|juego de cartas|juego para \d|puzzle|puzle|scalextric|teledirigid|"
+    r"radiocontrol|play-?doh|monopoly|cluedo|jenga|vtech|fisher.?price|clementoni|"
+    r"\beduca\b|ravensburger|cefatoys|famosa|pinypon|nenuco|bandai|peluche|super soaker|"
+    r"pok[eé]mon|jurassic world|mu[ñn]eca", _re.I)
+_NAV_VIDEOJUEGO = _re.compile(
+    r"^(?:juego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation|xbox)\b|"
+    r"\b(?:nintendo switch|switch 2|ps5|xbox series)\b.*(?:juego|edici[oó]n|c[oó]digo|game key)|"
+    r"\bconsola\b|\bmando\b.*(?:ps5|xbox|switch|dualsense)|dualsense", _re.I)
+_NAV_NO = _re.compile(
+    r"abrigo|chaqueta|parka|jersey|\bbotas?\b|zapat|sneaker|camiseta|sudadera|chaleco|pijama|"
+    r"gorro|felpudo|calcet|vestido|pantal|alfombra|tarjeta de expansi|auricular|fire tv|disco duro|\bhdd\b|game drive|"
+    r"muñeca\b.*(?:reloj|fc\b)|en la muñeca|\bvichy\b(?!.*barbie)", _re.I)
+
+
+@app.get("/api/deals/navidad")
+def deals_navidad():
+    sql = """
+        SELECT deal_id AS id, titulo, tienda, tipo,
+               precio AS precio_actual, precio_original, descuento_pct, imagen_url,
+               url_afiliado AS url_affiliate,
+               COALESCE(categoria,'') AS categoria,
+               COALESCE(deal_score,0) AS deal_score,
+               COALESCE(expirado,0) AS expirado,
+               publicado_en AS timestamp
+        FROM deals_publicados
+        WHERE COALESCE(expirado,0) = 0 AND descuento_pct >= 40 AND precio > 0
+          AND COALESCE(imagen_url,'') != ''
+        ORDER BY publicado_en DESC
+    """
+    try:
+        with _get_db() as con:
+            rows = con.execute(sql).fetchall()
+    except Exception as e:
+        print(f"⚠️  deals_navidad: {e}")
+        return JSONResponse(content=[])
+    out = []
+    for r in rows:
+        t = r["titulo"] or ""
+        if _NAV_NO.search(t):
+            continue
+        tipo = "juguete" if _NAV_JUGUETE.search(t) else ("videojuego" if _NAV_VIDEOJUEGO.search(t) else None)
+        if not tipo:
+            continue
+        d = _normalize_deal_row(r)
+        d["regalo"] = tipo
+        out.append(d)
+    return JSONResponse(content=out, headers={"Cache-Control": "public, max-age=600"})
+
+
 @app.get("/api/deals/indice")
 def get_deals_indice():
     """Índice LIGERO de todo el catálogo para contar en el cliente.
@@ -2057,7 +2113,7 @@ def go_bio_detail(slug: str):
         if ips_humanas:
             ph = ",".join("?" * len(ips_humanas))
             for d in con.execute(
-                f"SELECT ip, ts FROM clicks WHERE deal_id NOT LIKE 'bio:%' AND ip IN ({ph})",
+                f"SELECT ip, ts FROM clicks WHERE deal_id NOT LIKE 'bio:%' AND deal_id NOT LIKE 'hist:%' AND ip IN ({ph})",
                 tuple(ips_humanas),
             ):
                 deal_por_ip.setdefault(d["ip"], []).append(d["ts"])
@@ -2140,6 +2196,108 @@ def go_bio_detail(slug: str):
 # ══════════════════════════════════════════════════════════════════════════════
 # ADMIN ENDPOINTS
 # ══════════════════════════════════════════════════════════════════════════════
+
+# ── Historias de Threads en la web (/historia/<slug>) ────────────────────────
+# Las historias salen de la cola de Threads (scripts/hilos_programados.json, que
+# es estado vivo y no está en git). Solo se exponen las YA publicadas: la cola
+# lleva semanas de historias por delante y no se pueden destripar.
+# Las vistas las va apuntando scripts/responder_hilos.py en el mismo JSON.
+_HILOS_COLA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts", "hilos_programados.json")
+_HIST_CACHE: dict = {"mtime": None, "data": []}
+_HIST_EVENTOS = {"llegada", "principio", "final_visto", "fin", "compartir", "compartir_wa",
+                 "web", "telegram", "barra", "oferta"}
+
+
+def _slug_historia(titulo: str) -> str:
+    """Igual que scripts/responder_hilos.py::slug_de (las URLs /h/ y /historia/ casan)."""
+    import unicodedata
+    s = unicodedata.normalize("NFKD", titulo).encode("ascii", "ignore").decode().lower()
+    return _re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:30].rstrip("-")
+
+
+def _historias() -> list[dict]:
+    try:
+        m = os.path.getmtime(_HILOS_COLA)
+    except OSError:
+        return []
+    if m != _HIST_CACHE["mtime"]:
+        try:
+            cola = json.load(open(_HILOS_COLA, encoding="utf-8"))
+        except Exception:
+            return _HIST_CACHE["data"]
+        out = []
+        for h in cola:
+            if not h.get("publicado_en") or not h.get("post_ids"):
+                continue
+            out.append({
+                "slug": _slug_historia(h["titulo"]), "titulo": h["titulo"],
+                "fecha": h.get("fecha"), "tema": h.get("tema"),
+                "posts": h.get("posts") or [],
+                "vistas": h.get("vistas") or h.get("vistas_al_enlazar"),
+                "permalink": h.get("permalink"),
+                "final_web": bool(h.get("enlace_post")),
+            })
+        _HIST_CACHE.update(mtime=m, data=out)
+    return _HIST_CACHE["data"]
+
+
+@app.get("/api/historias")
+def get_historias(limit: int = Query(default=9, ge=1, le=50), excluir: str = "",
+                  orden: str = "vistas"):
+    """Historias publicadas para "Otra historia": las más leídas (o las últimas)."""
+    lista = [h for h in _historias() if h["slug"] != excluir and h["posts"]]
+    if orden == "recientes":
+        lista.sort(key=lambda h: h["fecha"] or "", reverse=True)
+    else:
+        lista.sort(key=lambda h: h["vistas"] or 0, reverse=True)
+    return JSONResponse(content=[{
+        "slug": h["slug"], "titulo": h["titulo"], "fecha": h["fecha"], "tema": h["tema"],
+        "gancho": h["posts"][0], "vistas": h["vistas"],
+    } for h in lista[:limit]], headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/api/historias/{slug}")
+def get_historia(slug: str):
+    h = next((x for x in _historias() if x["slug"] == slug), None)
+    if not h:
+        return JSONResponse(status_code=404, content={"error": "historia no encontrada"})
+    return JSONResponse(content=h, headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.post("/api/historias/evento")
+async def historia_evento(request: Request):
+    """Pasos del embudo de /historia/<slug> (llega por navigator.sendBeacon, text/plain).
+
+    Se guardan en `clicks` como deal_id = "hist:<slug>:<evento>" y canal =
+    "hist:<origen>", así heredan el filtro de bots y la IP real del resto de clics.
+    """
+    try:
+        d = json.loads((await request.body())[:2000] or b"{}")
+    except Exception:
+        return Response(status_code=204)
+    slug = str(d.get("s") or "")
+    evento = str(d.get("e") or "")
+    origen = str(d.get("o") or "")[:12]
+    base = evento.split(":", 1)[0]
+    if not _re.fullmatch(r"[a-z0-9-]{2,40}", slug) or not (base in _HIST_EVENTOS or (
+            base == "siguiente" and _re.fullmatch(r"siguiente:[a-z0-9-]{2,40}", evento))):
+        return Response(status_code=204)
+    if not _re.fullmatch(r"[a-z]{0,12}", origen):
+        origen = "otro"
+    ip = request.headers.get("X-Forwarded-For", "")
+    ip = (ip.split(",")[0].strip() if ip else (request.client.host if request.client else "unknown"))
+    try:
+        with _get_db() as con:
+            con.execute(
+                "INSERT INTO clicks (deal_id, canal, ip, ts, user_agent) VALUES (?, ?, ?, ?, ?)",
+                (f"hist:{slug}:{evento}", f"hist:{origen or 'directo'}", ip[:64],
+                 datetime.now(timezone.utc).isoformat(),
+                 (request.headers.get("User-Agent") or "")[:300]))
+            con.commit()
+    except Exception:
+        pass
+    return Response(status_code=204)
+
 
 @app.post("/admin/login")
 def admin_login(body: AdminLoginBody):
@@ -2490,9 +2648,9 @@ def admin_stats(request: Request):
         today_deals   = con.execute(
             "SELECT COUNT(*) FROM deals_publicados WHERE publicado_en >= date('now')"
         ).fetchone()[0]
-        total_clicks  = con.execute("SELECT COUNT(*) FROM clicks").fetchone()[0]
+        total_clicks  = con.execute("SELECT COUNT(*) FROM clicks WHERE deal_id NOT LIKE 'hist:%'").fetchone()[0]
         today_clicks  = con.execute(
-            "SELECT COUNT(*) FROM clicks WHERE ts >= date('now')"
+            "SELECT COUNT(*) FROM clicks WHERE ts >= date('now') AND deal_id NOT LIKE 'hist:%'"
         ).fetchone()[0]
         total_users   = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         premium_users = con.execute("SELECT COUNT(*) FROM users WHERE premium = 1").fetchone()[0]
@@ -2510,7 +2668,7 @@ def admin_stats(request: Request):
         """).fetchall()
 
         clicks_canal  = con.execute(
-            "SELECT canal, COUNT(*) FROM clicks GROUP BY canal ORDER BY 2 DESC"
+            "SELECT canal, COUNT(*) FROM clicks WHERE deal_id NOT LIKE 'hist:%' GROUP BY canal ORDER BY 2 DESC"
         ).fetchall()
 
         deals_tienda = con.execute(
@@ -3305,13 +3463,14 @@ def _tg_send(chat_id: str, texto: str, markup: dict | None = None) -> bool:
 # Mismos ids que CATEGORIAS en index.html: las preferencias son las MISMAS que las
 # de la web, así que lo que elija aquí se ve allí y al revés. "herramientas" está
 # oculta en la web y "todas" no es una categoría, así que no salen.
+# Nombres como los departamentos de Amazon (29-nov). Mascotas no se ofrece mientras
+# no tenga ofertas, pero sigue siendo válida para quien ya la tenía elegida.
 _CATS_BOT = [
-    ("tecnologia", "Tecnología"), ("moda", "Moda"), ("deportes", "Deportes"),
-    ("hogar", "Hogar"), ("belleza", "Cuidado personal"), ("juguetes", "Juguetes"),
-    ("mascotas", "Mascotas"),
+    ("tecnologia", "Electrónica"), ("moda", "Moda"), ("deportes", "Deportes y aire libre"),
+    ("hogar", "Hogar y cocina"), ("belleza", "Belleza"), ("juguetes", "Juguetes y juegos"),
 ]
-_CATS_VALIDAS = {c for c, _ in _CATS_BOT}
-_CAT_LABEL = dict(_CATS_BOT)
+_CATS_VALIDAS = {c for c, _ in _CATS_BOT} | {"mascotas"}
+_CAT_LABEL = dict(_CATS_BOT) | {"mascotas": "Productos para mascotas"}
 
 # El pipeline guarda algunas categorías con más detalle del que la web enseña
 # (1.083 deals son "calzado" y 361 "low_cost"). Sin esto, quien elija Moda no
