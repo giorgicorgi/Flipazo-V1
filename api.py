@@ -130,6 +130,11 @@ _VERIFIER_FIRST_DELAY_S = 90      # espera antes de la 1ª pasada (no competir c
 _VERIFIER_SUBIDA_TOL = 1.02       # subida > 2% sobre el 1er descuento → expirado
 _VERIFIER_BAJADA_TOL = 0.98       # bajada > 2% (y ≥1€) → "¡Aún más rebajado!"
 _VERIFIER_MAX_POR_PASADA = 200    # límite de deals por pasada (no saturar)
+# Revisión recurrente: pasado el día 7 nadie volvía a mirar el precio y quedaban
+# ofertas de junio vivas con precios que ya no existían (Wiz Light Bar anunciada a
+# 23,90 € con 89,99 € reales el 29-nov). Cada oferta viva se revisa cada 7 días.
+_VERIFIER_REC_DIAS = 7
+_VERIFIER_REC_POR_PASADA = 500    # 4 pasadas/día → ~2.000/día, el catálogo vivo en ≤7 días
 
 
 # ── App ───────────────────────────────────────────────────────────────────────
@@ -689,6 +694,111 @@ def _verificar_precios_pendientes() -> int:
     return procesados
 
 
+def _precio_en_historial(url_afiliado: str, tienda: str) -> float | None:
+    """Último precio del producto en price_history (últimos 3 días), por su enlace.
+
+    Los feeds (AWIN, TD, Barrabes, Mammoth…) guardan el precio diario con el propio
+    enlace del producto como clave: es la forma barata de saber el precio de hoy
+    sin abrir la web de la tienda."""
+    if not url_afiliado:
+        return None
+    desde = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%d")
+    try:
+        with _get_db() as con:
+            row = con.execute(
+                "SELECT precio FROM price_history WHERE asin = ? AND tienda = ? "
+                "AND fecha >= ? AND precio > 0 ORDER BY fecha DESC LIMIT 1",
+                (url_afiliado, tienda, desde),
+            ).fetchone()
+        return float(row["precio"]) if row and row["precio"] else None
+    except Exception:
+        return None
+
+
+def _revisar_vigente(con, deal: dict) -> str:
+    """Revisión recurrente de una oferta viva. Devuelve 'expirado', 'subio', 'bajo' o 'igual'.
+
+    - Por encima del precio del 1er descuento (+2%) → expirada: el chollo ya no existe.
+    - Subió respecto a lo que enseñamos pero sigue en el 1er descuento o por debajo
+      (p. ej. tras un "¡Aún más rebajado!" que ya pasó) → se corrige el precio y se
+      quita la etiqueta.
+    - Bajó más → precio nuevo y "¡Aún más rebajado!", comprobado hoy.
+    - Sin precio numérico → comprobación de disponibilidad; solo expira con un sí claro.
+    """
+    deal_id  = deal["deal_id"]
+    tienda   = deal["tienda"] or ""
+    url      = deal["url_afiliado"] or ""
+    mostrado = float(deal["precio"] or 0)
+    primero  = float(deal["precio_publicado"] or 0) or mostrado
+    ahora    = datetime.now(timezone.utc).isoformat()
+
+    precio_act = _precio_actual_deal(url, tienda) or _precio_en_historial(url, tienda)
+
+    if precio_act and precio_act > 0 and mostrado > 0:
+        if precio_act > primero * _VERIFIER_SUBIDA_TOL:
+            con.execute(
+                "UPDATE deals_publicados SET expirado = 1, precio_verificado = ?, "
+                "precio_verificado_en = ? WHERE deal_id = ?", (precio_act, ahora, deal_id))
+            return "expirado"
+        cambio = None
+        if precio_act > mostrado * _VERIFIER_SUBIDA_TOL:
+            cambio, rebajado = "subio", 0
+        elif precio_act < mostrado * _VERIFIER_BAJADA_TOL and (mostrado - precio_act) >= 1.0:
+            cambio, rebajado = "bajo", 1
+        if cambio:
+            p_orig = float(deal["precio_original"] or 0)
+            desc = round((1 - precio_act / p_orig) * 100) if p_orig > 0 else deal["descuento_pct"]
+            con.execute(
+                "UPDATE deals_publicados SET precio = ?, descuento_pct = ?, mas_rebajado = ?, "
+                "precio_verificado = ?, precio_verificado_en = ?, precio_actualizado_en = ? "
+                "WHERE deal_id = ?",
+                (precio_act, desc, rebajado, precio_act, ahora, ahora, deal_id))
+            return cambio
+        con.execute(
+            "UPDATE deals_publicados SET precio_verificado = ?, precio_verificado_en = ? "
+            "WHERE deal_id = ?", (precio_act, ahora, deal_id))
+        return "igual"
+
+    if _check_price_expired(url, precio_stored=mostrado, timeout=5) is True:
+        con.execute(
+            "UPDATE deals_publicados SET expirado = 1, precio_verificado_en = ? WHERE deal_id = ?",
+            (ahora, deal_id))
+        return "expirado"
+    # Sin veredicto: se sella la fecha igualmente para que la cola avance.
+    con.execute("UPDATE deals_publicados SET precio_verificado_en = ? WHERE deal_id = ?",
+                (ahora, deal_id))
+    return "igual"
+
+
+def _verificar_vigentes() -> dict:
+    """Una pasada de la revisión recurrente: ofertas vivas ya pasadas por el hito de 7 días
+    cuya última comprobación tiene ≥_VERIFIER_REC_DIAS días. Las más olvidadas primero.
+    Sin aviso al admin por cada una (serían cientos): solo el resumen en el log."""
+    cols = ("deal_id, titulo, tienda, url_afiliado, precio, precio_publicado, "
+            "precio_original, descuento_pct")
+    cuenta = {"expirado": 0, "subio": 0, "bajo": 0, "igual": 0}
+    with _get_db() as con:
+        deals = con.execute(
+            f"SELECT {cols} FROM deals_publicados "
+            "WHERE COALESCE(expirado,0)=0 AND COALESCE(verif_7d,0)=1 "
+            "AND (precio_verificado_en IS NULL OR precio_verificado_en < ?) "
+            "ORDER BY COALESCE(precio_verificado_en, '') ASC, publicado_en ASC LIMIT ?",
+            ((datetime.now(timezone.utc) - timedelta(days=_VERIFIER_REC_DIAS)).isoformat(),
+             _VERIFIER_REC_POR_PASADA),
+        ).fetchall()
+        for r in deals:
+            try:
+                cuenta[_revisar_vigente(con, dict(r))] += 1
+                con.commit()
+            except Exception as e:
+                print(f"⚠️ revisión 7d deal {r['deal_id'][:8]} error: {e}")
+    if deals:
+        print(f"🔁 Revisión semanal: {len(deals)} ofertas — {cuenta['expirado']} expiradas, "
+              f"{cuenta['subio']} subieron (precio corregido), {cuenta['bajo']} bajaron, "
+              f"{cuenta['igual']} sin cambio")
+    return cuenta
+
+
 def _price_verifier_loop() -> None:
     """Loop daemon: ejecuta una pasada de verificación cada _VERIFIER_INTERVAL_S."""
     time.sleep(_VERIFIER_FIRST_DELAY_S)
@@ -697,6 +807,10 @@ def _price_verifier_loop() -> None:
             _verificar_precios_pendientes()
         except Exception as e:
             print(f"❌ Price verifier loop error: {e}")
+        try:
+            _verificar_vigentes()
+        except Exception as e:
+            print(f"❌ Revisión semanal error: {e}")
         time.sleep(_VERIFIER_INTERVAL_S)
 
 
