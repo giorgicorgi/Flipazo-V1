@@ -4621,7 +4621,7 @@
       ? `<span class="deal__tag deal__tag--stock">${stockLabel}</span>` : "";
     // "¡Aún más rebajado!" — la verificación a 3/7d detectó una bajada extra.
     // Tiene prioridad sobre el tag genérico "Precio bajado".
-    const rebajadoTagHtml = (d.mas_rebajado && !isExpired)
+    const rebajadoTagHtml = (_rebajadoVigente(d) && !isExpired)
       ? `<span class="deal__tag deal__tag--rebajado">🔥 ¡Aún más rebajado!</span>` : "";
     // Las etiquetas emocionales ("💸 Parece más caro", "👀 Hidden Gem"…) y "📉 Precio
     // bajado" ya NO se pintan (29-nov: el usuario las ve innecesarias). El pipeline
@@ -4703,7 +4703,7 @@
             </span>
             <span class="deal__original">${fmtPrice(d.precio_original)}</span>
           </div>` : ""}
-          ${(d.mas_rebajado && d.precio_publicado > 0 && d.precio_publicado > (d.precio_actual || 0)) ? `
+          ${(_rebajadoVigente(d) && d.precio_publicado > 0 && d.precio_publicado > (d.precio_actual || 0)) ? `
           <div class="deal__price-row">
             <span class="deal__price-label deal__price-label--first">Primer descuento</span>
             <span class="deal__first-price">${fmtPrice(d.precio_publicado)}</span>
@@ -7198,9 +7198,20 @@
     return esc(t.slice(0, max).replace(/\s+\S*$/, "") + "…");   // corte en palabra
   }
 
+  // "¡Aún más rebajado!" solo mientras la comprobación sea reciente. El flag se
+  // pone en la verificación de los días 3/7 y nadie vuelve a mirar después: una
+  // oferta de junio seguía diciendo "aún más rebajado" con el precio ya de vuelta
+  // arriba (Wiz Light Bar: 23,90 € guardado, 89,99 € real el 29-nov). Pasados
+  // 7 días desde la última comprobación, la frase deja de estar respaldada.
+  function _rebajadoVigente(d) {
+    if (!d || !d.mas_rebajado || !d.precio_verificado_en) return false;
+    const t = Date.parse(d.precio_verificado_en);
+    return !isNaN(t) && (Date.now() - t) < 7 * 864e5;
+  }
+
   // Badge "¡Aún más rebajado!" para cards mobile (verificación 3/7d detectó bajada extra)
   function _rebajadoTag(d) {
-    return (d.mas_rebajado && !d.expirado)
+    return (_rebajadoVigente(d) && !d.expirado)
       ? `<span class="deal__tag deal__tag--rebajado" style="margin-top:4px;align-self:flex-start">🔥 ¡Aún más rebajado!</span>`
       : "";
   }
