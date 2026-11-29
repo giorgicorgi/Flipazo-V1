@@ -4262,10 +4262,20 @@
   function _resetSubcats() { activeTechSubcat = "todas"; activeModaSubcat = "todas"; activeDeporteSubcat = "todas"; activeBellezaSubcat = "todas"; activeHogarSubcat = "todas"; }
 
   // Solo la categoría (sin tener en cuenta la subcategoría activa)
+  // La categoría de una oferta depende solo de su título, tienda y categoría del
+  // servidor, que no cambian: se calcula UNA vez por oferta y categoría. Cada test
+  // pasa por una docena de regex largas, y el listado, el contador del panel y
+  // "Para ti" los repetían sobre las 16k ofertas en cada página que llegaba.
+  const _catMemo = new WeakMap();
   function dealInCategory(deal, catId) {
     if (catId === "todas") return true;
-    const cat = CATEGORIAS.find(c => c.id === catId);
-    return cat ? cat.test(deal) : false;
+    let m = _catMemo.get(deal);
+    if (!m) { m = {}; _catMemo.set(deal, m); }
+    if (m[catId] === undefined) {
+      const cat = CATEGORIAS.find(c => c.id === catId);
+      m[catId] = cat ? !!cat.test(deal) : false;
+    }
+    return m[catId];
   }
 
   function dealMatchesCategory(deal, catId) {
@@ -4452,7 +4462,7 @@
     const titleEl = document.getElementById('js-section-title');
     if (titleEl) titleEl.textContent = "Clasificados";
 
-    allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false; _reventaLoaded = false;
+    allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false; _reventaLoaded = false;
     _mhomeDeals = []; _mhomeLoading = false;
     document.getElementById('js-grid').innerHTML = "";
     if (_isMobileViewport()) { loadMobileHome(); } else { loadMore(); }
@@ -5665,6 +5675,7 @@
     if (!results.length) {
       grid.innerHTML = `<div class="empty">Sin resultados para "${query}"</div>`;
     } else {
+      _gridResto = [];
       grid.innerHTML = results.map(renderDeal).join("");
     }
     document.getElementById("js-section-title").textContent = "Resultados de búsqueda";
@@ -5764,14 +5775,33 @@
     const sorted   = sortDeals(matching);
     const gridDeals = (heroMode && activeCategory === "todas" && !activeStore) ? sorted.filter(d => d.id !== _heroId) : sorted;
     if (gridDeals.length === 0 && !hasMore) {
+      _gridResto = [];
       grid.innerHTML = `<div class="empty">Sin ofertas en esta categoría</div>`;
     } else {
-      grid.innerHTML = _renderWithDivider(gridDeals);
+      const tope = Math.max(_GRID_TANDA, _gridTope);
+      _gridResto = gridDeals.slice(tope);
+      grid.innerHTML = _renderWithDivider(gridDeals.slice(0, tope));
     }
     updateCount();
     if (gridDeals.length < 8 && hasMore && !isLoading) loadMore();
   }
 
+
+  // ── Pintado por tandas ────────────────────────────────────────
+  // Con un filtro puesto se descarga TODO el catálogo (para contar y ordenar bien),
+  // pero no se pinta todo: "Moda" eran 11.876 tarjetas en el DOM y el navegador se
+  // quedaba 53 s bloqueado (29-nov). Se pintan _GRID_TANDA y el resto espera en
+  // _gridResto hasta que el scroll llega al final.
+  var _GRID_TANDA = 48, _gridTope = 48, _gridResto = [];
+  function _gridPintarMas() {
+    if (!_gridResto.length || searchQuery) return false;
+    const grid = document.getElementById("js-grid");
+    if (!grid) return false;
+    const trozo = _gridResto.splice(0, _GRID_TANDA);
+    _gridTope += trozo.length;
+    grid.insertAdjacentHTML("beforeend", trozo.map(renderDeal).join(""));
+    return true;
+  }
 
   // ── Load more ─────────────────────────────────────────────────
   async function loadMore() {
@@ -5783,6 +5813,7 @@
       const isCatFilter = activeCategory !== "todas" || !!activeStore || activeLowCost || _priceFiltroActivo() || _paraTiView || _fselActivo();
       const limit = isCatFilter ? 200 : PAGE_SIZE;
       const offPedido = currentOffset;
+      if (offPedido === 0) { _gridResto = []; _gridTope = _GRID_TANDA; }
       const batch = await fetchDeals(limit, currentOffset);
       // Si el listado se reinició mientras llegaba esta página (otro filtro), es de
       // otra carga: descartarla y empezar la nueva. Antes se pegaba con el offset
@@ -5802,8 +5833,10 @@
       allDeals          = allDeals.concat(newDeals);
       currentOffset    += batch.length;
 
-      updateHero();
-      updateIntroHero();
+      // Cabecera, hero y barra de tiendas recorren todo lo cargado: con un filtro
+      // llegan ~80 páginas seguidas, así que solo se refrescan en la 1ª y la última.
+      const _refrescar = offPedido === 0 || !hasMore;
+      if (_refrescar) { updateHero(); updateIntroHero(); }
 
       const grid    = document.getElementById("js-grid");
       const emptyEl = grid.querySelector(".empty");
@@ -5818,10 +5851,13 @@
         grid.innerHTML = _renderWithDivider(gridDeals);
         updateSchemaMarkup();
       } else if (gridDeals.length > 0) {
-        grid.insertAdjacentHTML("beforeend", gridDeals.map(renderDeal).join(""));
+        // Hasta llenar la tanda visible; lo demás, a la cola del scroll.
+        const hueco = _gridResto.length ? 0 : Math.max(0, _gridTope - grid.childElementCount);
+        if (hueco > 0) grid.insertAdjacentHTML("beforeend", gridDeals.slice(0, hueco).map(renderDeal).join(""));
+        if (gridDeals.length > hueco) _gridResto = _gridResto.concat(gridDeals.slice(hueco));
       }
-      updateCount();
-      buildStoreBar();
+      if (_refrescar || (currentOffset / limit) % 10 === 0) updateCount();
+      if (_refrescar) buildStoreBar();
 
       // Con filtro activo (categoría/tienda/sort) cargamos TODAS las páginas para
       // mostrar absolutamente todo lo que cae en esa categoría, no solo la 1ª página.
@@ -5953,7 +5989,7 @@
           else { _mhomeLoading = false; loadMobileHome(); }
         } else {
           _showRegularGrid();
-          allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+          allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
           document.getElementById("js-grid").innerHTML = "";
           loadMore();
         }
@@ -6010,7 +6046,7 @@
       if (_wantAll && !hasMore && _totalDealsDB && allDeals.length < _totalDealsDB) hasMore = true;
       if (_wantAll && hasMore && !isLoading) loadMore();
     } else {
-      allDeals = []; currentOffset = 0; hasMore = true;
+      allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true;
       document.getElementById("js-grid").innerHTML = "";
       loadMore();
     }
@@ -6221,7 +6257,10 @@
 
   // ── IntersectionObserver (scroll infinito) ───────────────────
   new IntersectionObserver(
-    entries => { if (entries[0].isIntersecting && !_scrollingToBottom && !_mhomeActive) loadMore(); },
+    entries => {
+      if (!entries[0].isIntersecting || _scrollingToBottom || _mhomeActive) return;
+      if (!_gridPintarMas()) loadMore();
+    },
     { rootMargin: "300px" }
   ).observe(document.getElementById("js-sentinel"));
 
@@ -6599,7 +6638,7 @@
       _salirParaTi();
       activeCategory = "todas"; _resetSubcats(); _fselLimpiar(); activeSort = "recientes"; activeLowCost = false;
       _showRegularGrid();
-      allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+      allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
       document.getElementById("js-grid").innerHTML = "";
       window.scrollTo({ top: 0, behavior: "instant" });
       loadMore();
@@ -6721,7 +6760,7 @@
     const titleEl = document.getElementById("js-section-title");
     if (titleEl) titleEl.textContent = "Para ti";
     _bfUpdate();
-    allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+    allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
     document.getElementById("js-grid").innerHTML = "";
     window.scrollTo({ top: 0, behavior: "instant" });
     loadMore();
@@ -6804,7 +6843,7 @@
 
   function _refrescarParaTi() {
     if (_paraTiView) {
-      allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+      allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
       const g = document.getElementById("js-grid"); if (g) g.innerHTML = "";
       loadMore();
     } else if (_mhomeActive && _mhomeDeals.length) {
@@ -8023,7 +8062,7 @@
       buildSubcatBar();
       const titleEl = document.getElementById("js-section-title");
       if (titleEl) titleEl.textContent = CATEGORIAS.find(c => c.id === catId)?.label || catId;
-      allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+      allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
       document.getElementById("js-grid").innerHTML = "";
       window.scrollTo({ top: 0, behavior: "instant" });
       loadMore();
@@ -8049,7 +8088,7 @@
       const row = document.getElementById("js-store-row");
       if (row) row.style.display = "flex";
     }
-    allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+    allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
     document.getElementById("js-grid").innerHTML = "";
     window.scrollTo({ top: 0, behavior: "instant" });
     loadMore();
@@ -8068,7 +8107,7 @@
     const titles = { recientes: "Clasificados", descuento: "Mayor Descuento", votados: "Más Votados", reventa: "Oportunidades de Reventa", low_cost: "Low Cost · Menos de 25€" };
     const titleEl = document.getElementById("js-section-title");
     if (titleEl) titleEl.textContent = titles[sortId] || "Clasificados";
-    allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+    allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
     document.getElementById("js-grid").innerHTML = "";
     window.scrollTo({ top: 0, behavior: "instant" });
     loadMore();
@@ -8101,7 +8140,7 @@
     const scLabel = sd ? ((sd.list.find(s => s.id === subcatId) || {}).label || "") : "";
     const titleEl = document.getElementById("js-section-title");
     if (titleEl) titleEl.textContent = (scLabel && subcatId !== "todas") ? `${catLabel} — ${scLabel}` : catLabel;
-    allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+    allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
     document.getElementById("js-grid").innerHTML = "";
     window.scrollTo({ top: 0, behavior: "instant" });
     loadMore();
@@ -8246,7 +8285,7 @@
         const back = document.getElementById("js-mhome-back");
         if (back && _isMobileViewport()) back.style.display = _cameFromMhome ? "inline-flex" : "none";
         _updateSectionTitle();
-        allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+        allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
         const g = document.getElementById("js-grid"); if (g) g.innerHTML = "";
         loadMore();
       }
@@ -8422,7 +8461,7 @@
     } else {
       _showRegularGrid();
       _updateSectionTitle();
-      allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+      allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
       const g = document.getElementById("js-grid"); if (g) g.innerHTML = "";
       window.scrollTo({ top: 0, behavior: "instant" });
       loadMore();
@@ -8722,7 +8761,7 @@
     const titleEl = document.getElementById("js-section-title");
     if (titleEl) titleEl.textContent = catId === "todas" ? "Clasificados" : (CATEGORIAS.find(c => c.id === catId)?.label || "Clasificados");
     _showRegularGrid();
-    allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+    allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
     document.getElementById("js-grid").innerHTML = "";
     window.scrollTo({ top: 0, behavior: "instant" });
     loadMore();
@@ -8751,7 +8790,7 @@
     const titleEl = document.getElementById("js-section-title");
     if (titleEl && store) titleEl.textContent = _storeLabel(store);
     else _updateSectionTitle();
-    allDeals = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
+    allDeals = []; _gridResto = []; currentOffset = 0; hasMore = true; _searchAllLoaded = false;
     document.getElementById("js-grid").innerHTML = "";
     window.scrollTo({ top: 0, behavior: "instant" });
     loadMore();
