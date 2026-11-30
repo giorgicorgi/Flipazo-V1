@@ -107,7 +107,7 @@ discovery/               ← scoring.py + emotional_layer.py (hooks con Haiku)
 | Private Sport Shop | Gmail IMAP + Playwright | ⚠️ Cloudflare, circuit breaker |
 | Beep | Feed TD (fid=51903) | ❌ PreviousPrice = MSRP → falsos descuentos |
 | ToysRus | Feed TD (fid=21529) + histórico propio (`scrapers/toysrus_feed.py`, tablas `toysrus_precios`/`toysrus_productos`, clave EAN) | ✅ Armado; publica solo bajadas reales ≥40% → 0 ahora (juguetes bajan máx ~20%; saldrá en liquidaciones Reyes/BF). NO añadir a `_FEEDS_HISTORIAL` (duplicado) |
-| Tiendanimal | Feed TD (fid=50625, `sale_price`) → Mascotas | ✅ Directo; 0 ≥40% ahora (falta oferta) |
+| Tiendanimal | Feed TD (fid=50625, `sale_price`) → Mascotas | ✅ Directo. **No publicó nada hasta el 30-nov-2026** por un bug, no por falta de ofertas: el feed manda `availability="in_stock"` (guion bajo) y los filtros TD solo aceptaban `"in stock"` → 16.643 productos descartados. Tras el arreglo: ~15 deals ≥25 € y ≥40% (Leeby, Hill's) |
 | ~~Privé by Zalando~~ | Feed AWIN | ❌ **Retirada 12-ago-2026**: dieron de baja su programa de AWIN. Dejó de aparecer en el feed el 28-jun y nunca publicó un solo deal. Quedan 188.022 filas huérfanas en `price_history` |
 | ~~PcComponentes~~ (afiliación) | Programa propio de recomendadores (UTM), **no AWIN** | ⚠️ La afiliación funciona (los 19 deals vivos llevan `utm_source`). Lo que está roto es el **scraping**: Cloudflare, 29 días sin publicar. AWIN nunca les aceptó |
 | Carrefour | Feed AWIN (fid 76395,98228 = "Carrefour Supermercado Online") | ⚠️ Marketplace B2B ruidoso → **modo histórico** (`_SOLO_HISTORICO`) + allowlist de consumo (`_CARREFOUR_KEEP`) − blocklist (`_CARREFOUR_SKIP`) en `awin_feed.py`. Publica bajadas reales propias (~2 sem) |

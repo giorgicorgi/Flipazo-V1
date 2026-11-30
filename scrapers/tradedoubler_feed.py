@@ -315,7 +315,7 @@ def _filtrar(
             if descuento_pct < dmin:
                 continue
 
-            disponibilidad = (offer.get("availability") or "").lower()
+            disponibilidad = (offer.get("availability") or "").lower().replace("_", " ")
             if disponibilidad not in ("in stock", "available", "en stock"):
                 continue
 
@@ -455,7 +455,7 @@ def _filtrar_esdemarca(raw: list[dict], precio_minimo: float, precio_maximo: flo
             if descuento_pct < _ESDEMARCA_DESCUENTO_MIN:
                 continue
 
-            disponibilidad = (offer.get("availability") or "").lower()
+            disponibilidad = (offer.get("availability") or "").lower().replace("_", " ")
             if disponibilidad not in ("in stock", "available", "en stock"):
                 continue
 
@@ -556,7 +556,7 @@ def _filtrar_toni_pons(raw: list[dict], precio_minimo: float, precio_maximo: flo
             if descuento_pct < _TONI_PONS_DESCUENTO_MIN:
                 continue
 
-            disponibilidad = (offer.get("availability") or "").lower()
+            disponibilidad = (offer.get("availability") or "").lower().replace("_", " ")
             if disponibilidad not in ("in stock", "available", "en stock"):
                 continue
 
@@ -668,7 +668,7 @@ def _filtrar_desigual(raw: list[dict], precio_minimo: float, precio_maximo: floa
             if descuento_pct < _DESIGUAL_DESCUENTO_MIN:
                 continue
 
-            disponibilidad = (offer.get("availability") or "").lower()
+            disponibilidad = (offer.get("availability") or "").lower().replace("_", " ")
             if disponibilidad and disponibilidad not in ("in stock", "available", "en stock"):
                 continue
 
@@ -729,7 +729,9 @@ def _filtrar_sale_price(raw, precio_minimo, precio_maximo, tienda, campo, desc_m
             descuento_pct = int((1 - precio_actual / precio_original) * 100)
             if descuento_pct < desc_min:
                 continue
-            disp = (offer.get("availability") or "").lower()
+            # "in_stock" (Google Shopping) = "in stock". Tiendanimal lo manda así y, sin
+            # normalizar, se descartaban sus 16.643 productos: 0 deals en su vida (30-nov-2026)
+            disp = (offer.get("availability") or "").lower().replace("_", " ")
             if disp and disp not in ("in stock", "available", "en stock"):
                 continue
             out.append({
