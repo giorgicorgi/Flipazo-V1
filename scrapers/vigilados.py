@@ -290,6 +290,8 @@ def registrar_por_ean(raw: list, tienda: str) -> int:
 # ══════════════════════════════════════════════════════════════════════════════
 import urllib.parse as _up
 
+_NO_NUEVO = re.compile(r"reacondicionad|renewed|refurbished|seminuevo|segunda mano|usado|"
+                       r"\bopen box\b|como nuevo|grado [abc]\b", re.I)
 _VARIANTES = {"pro", "max", "plus", "ultra", "mini", "air", "lite", "fe", "slim", "classic", "+"}
 _GENERICAS = {"gen", "wi", "fi", "gb", "con", "de", "la", "el", "y", "bt", "mm", "pack", "ª"}
 
@@ -304,6 +306,17 @@ def _coincide(nombre: str, titulo_amazon: str, por_ean: bool = False) -> bool:
     Buscando por EAN el resultado ya es ese producto: basta con 2 palabras (el precio
     se comprueba aparte), porque Amazon escribe "LG OLED65C54LA" y no "OLED C5 65"."""
     t = titulo_amazon.lower()
+    # Nunca reacondicionados ni de segunda mano (Amazon los mezcla en la búsqueda)
+    if _NO_NUEVO.search(t):
+        return False
+    # Capacidad: si el nombre la fija ("256 GB"), el título debe llevar ESA y ninguna otra
+    cap = {c.replace(" ", "") for c in re.findall(r"\b(\d+\s?(?:gb|tb))\b", nombre.lower())}
+    if cap:
+        en_t = {c.replace(" ", "") for c in re.findall(r"\b(\d+\s?(?:gb|tb))\b", t)}
+        # 8 GB / 12 GB de RAM no cuentan como almacenamiento
+        en_t = {c for c in en_t if not (c.endswith("gb") and int(c[:-2]) <= 16)}
+        if not cap & en_t or en_t - cap:
+            return False
     pal = _palabras(nombre)
     # "iPhone 17" no es "iPhone 17 Pro": una variante en el modelo (principio del título)
     # que nuestro nombre no tiene descarta el resultado
