@@ -154,7 +154,7 @@ discovery/               ← scoring.py + emotional_layer.py (hooks con Haiku)
 | Afiliados Awin | ⚠️ Solo MediaMarkt fallback activo |
 | Threads (@flipazo.es) | ✅ Auto-publica cada deal; token auto-renovado 24h |
 | Boletín "Para ti" por correo | ⚠️ Código y cron listos (`scripts/newsletter_para_ti.py`, `0 8 * * *`). Frecuencia a elección: diario/alternos/semanal/días concretos. **Falta el proveedor SMTP**: sale por el Gmail de la verificación, que no sirve para boletines (≈500/día, sin bajas ni rebotes → spam). Configurar `SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS` (Brevo: `smtp-relay.brevo.com:587`) y no hay que tocar código |
-| "En su precio mínimo" (`scrapers/vigilados.py`) | ⚠️ Fase 1: precio diario de 102 best sellers (MediaMarkt por título, PCBox por EAN) desde 30-nov-2026. Producto APARTE de los chollos: no exige −40% y nunca se anuncia como "chollo". Falta ECI/Amazon, páginas `/precio/<slug>` y la sección |
+| "En su precio mínimo" (`scrapers/vigilados.py`) | ✅ 102 best sellers vigilados a diario desde 30-nov-2026: MediaMarkt (título), PCBox/Carrefour/TodoConsolas (EAN; columna `ean` en los feeds AWIN), Amazon (ASIN descubierto por EAN, 10/ciclo; descarta reacondicionados, otra capacidad y variantes Pro/Max/+). ECI no: su feed manda el EAN vacío. Páginas `www.flipazo.es/precio/<slug>` (las sirve api.py vía rewrite de Vercel) + `/sitemap-precios.xml`. Fila en Explorar. "En su mínimo" solo con ≥14 días de datos. NO es un chollo: no exige −40% |
 | Canal premium Telegram | 🔲 Pendiente |
 | Bot Telegram + Stripe | 🔲 Pendiente |
 | WhatsApp | ⚠️ Código listo, faltan credenciales WA_TOKEN |
