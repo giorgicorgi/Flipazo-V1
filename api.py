@@ -1413,8 +1413,52 @@ _NAV_NO = _re.compile(
     r"muñeca\b.*(?:reloj|fc\b)|en la muñeca|\bvichy\b(?!.*barbie)", _re.I)
 
 
+# Pestañas de Moda, Tecnología y Deportes: solo lo que tiene sentido REGALAR. Por
+# tipo de producto, no por categoría: "tecnología" también son cables, tóner y
+# fuentes de alimentación, y "deportes" son cámaras de bici y cinta de manillar.
+_NAV_REGALO = {
+    "tecnologia": _re.compile(
+        r"auricular|airpods|cascos|\bbuds\b|smartwatch|reloj inteligente|\bwatch\b|pulsera de actividad|"
+        r"fitbit|amazfit|altavoz|barra de sonido|soundbar|tocadiscos|tablet|\bipad\b|kindle|e-?reader|"
+        r"c[aá]mara|gopro|\bdron|instax|consola|\bmando\b|teclado|rat[oó]n|gaming|proyector|"
+        r"televisor|smart ?tv|\btv\b|monitor|fire tv|chromecast|echo (?:dot|show|pop)|"
+        r"port[aá]til|smartphone|iphone|galaxy|robot aspirador|cepillo el[eé]ctrico", _re.I),
+    "moda": _re.compile(
+        r"zapatilla|sneaker|bolso|mochila|bandolera|cartera|monedero|\breloj\b|gafas de sol|"
+        r"perfume|eau de|colonia|parfum|bufanda|guantes|gorro|cintur[oó]n|sudadera|jersey|"
+        r"jers[eé]i|c[aá]rdigan|chaqueta|abrigo|plum[ií]fero|parka|cazadora|chaquet[oó]n|"
+        r"\bbotas?\b|botines?|bot[ií]n", _re.I),
+    "deportes": _re.compile(
+        r"running|\btrail\b|correr|p[aá]del|\bpala\b|raqueta|tenis|garmin|polar\b|suunto|coros|"
+        r"forerunner|fenix|puls[oó]metro|mochila|trekking|monta[ñn]a|senderismo|forro polar|"
+        r"plum[ií]fero|gore-?tex|softshell|chaqueta|frontal|saco de dormir|tienda de campa|"
+        r"casco|bicicleta|\bbici\b|ciclismo|maillot|culotte|mancuerna|kettlebell|esterilla|yoga|"
+        r"pesas|fitness|f[uú]tbol|bal[oó]n|esqu[ií]|snowboard|zapatilla", _re.I),
+}
+_NAV_REGALO_NO = {
+    "tecnologia": _re.compile(
+        r"funda|\bcable|cargador|adaptador|protector|soporte|t[oó]ner|cartucho|recambio|"
+        r"disco duro|\bssd\b|\bhdd\b|memoria|tarjeta|placa base|fuente de alim|ventilador|"
+        r"disipador|\bswitch\b(?!.*nintendo)|router|repetidor|antena|licencia|software|"
+        r"\bkvm\b|rack|bater[ií]a de repuesto|felpudo|alfombrilla|correa", _re.I),
+    "moda": _re.compile(r"calcet|braga|calzoncillo|boxer|sujetador|pijama|ba[ñn]ador|bikini|"
+                        r"plantilla|cordones", _re.I),
+    "deportes": _re.compile(r"calcet|cordones|plantilla|recambio|tornillo|c[aá]mara de aire|"
+                            r"\bparche|cinta de manillar|pastillas? de freno|cubierta|"
+                            r"cadena|pi[ñn][oó]n|buje|radio\b|tubeless|grasa|lubric", _re.I),
+}
+_NAV_CATS = {"tecnologia": {"tecnologia"}, "moda": {"moda", "calzado"},
+             "deportes": {"deportes", "calzado"}}
+_NAV_TIENDAS_DEPORTE = {"Barrabes", "Decathlon", "Mammoth Bikes", "PrivateSportShop",
+                        "Padel Market", "Adidas", "Bikila", "Deporte Outlet", "Foot Locker"}
+_NAV_TOPE_TIENDA = 60     # Esdemarca tiene 8.000 vivas: que no se coma la pestaña de Moda
+
+
 @app.get("/api/deals/navidad")
-def deals_navidad():
+def deals_navidad(tema: str = Query(default="juguetes")):
+    """Escaparate de regalos de Navidad. tema = juguetes (juguetes + videojuegos),
+    tecnologia, moda o deportes. Vivas, ≥40% y con foto, como el de Black Friday."""
+    tema = tema if tema in ("juguetes", "tecnologia", "moda", "deportes") else "juguetes"
     sql = """
         SELECT deal_id AS id, titulo, tienda, tipo,
                precio AS precio_actual, precio_original, descuento_pct, imagen_url,
@@ -1426,7 +1470,7 @@ def deals_navidad():
         FROM deals_publicados
         WHERE COALESCE(expirado,0) = 0 AND descuento_pct >= 40 AND precio > 0
           AND COALESCE(imagen_url,'') != ''
-        ORDER BY publicado_en DESC
+        ORDER BY deal_score DESC, publicado_en DESC
     """
     try:
         with _get_db() as con:
@@ -1434,14 +1478,31 @@ def deals_navidad():
     except Exception as e:
         print(f"⚠️  deals_navidad: {e}")
         return JSONResponse(content=[])
-    out = []
+    out, por_tienda = [], {}
     for r in rows:
         t = r["titulo"] or ""
-        if _NAV_NO.search(t):
-            continue
-        tipo = "juguete" if _NAV_JUGUETE.search(t) else ("videojuego" if _NAV_VIDEOJUEGO.search(t) else None)
-        if not tipo:
-            continue
+        if tema == "juguetes":
+            if _NAV_NO.search(t):
+                continue
+            tipo = "juguete" if _NAV_JUGUETE.search(t) else ("videojuego" if _NAV_VIDEOJUEGO.search(t) else None)
+            if not tipo:
+                continue
+        else:
+            cat_ok = r["categoria"] in _NAV_CATS[tema] or (
+                tema == "deportes" and r["tienda"] in _NAV_TIENDAS_DEPORTE)
+            if tema == "moda" and r["tienda"] in _NAV_TIENDAS_DEPORTE and r["categoria"] != "moda":
+                cat_ok = False   # una zapatilla de running de Barrabes es deporte, no moda
+            if not (cat_ok or (tema == "tecnologia" and _NAV_REGALO[tema].search(t))):
+                continue
+            if not _NAV_REGALO[tema].search(t) or _NAV_REGALO_NO[tema].search(t):
+                continue
+            if tema == "tecnologia" and _NAV_JUGUETE.search(t):
+                continue
+            n = por_tienda.get(r["tienda"], 0)
+            if n >= _NAV_TOPE_TIENDA:
+                continue
+            por_tienda[r["tienda"]] = n + 1
+            tipo = tema
         d = _normalize_deal_row(r)
         d["regalo"] = tipo
         out.append(d)
