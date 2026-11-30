@@ -97,7 +97,7 @@ discovery/               ← scoring.py + emotional_layer.py (hooks con Haiku)
 |---|---|---|
 | Amazon | 315 búsquedas departamento × marca (`_AMAZON_MARCAS`, 45/ciclo en rotación → barrido cada ~7 h) + /deals. El nodo de descuento de la URL ya **no** garantiza ≥40%: lo filtra `_precio_aceptable` | ✅ |
 | MediaMarkt | Playwright + Feed TD (fid=24915, ~544 deals/día) | ✅ |
-| PCBox | Feed TD (fid=50247, campo `PreviousPrice`) | ✅ |
+| PCBox | Feed TD (fid=50247) → **modo historial** (`_FEEDS_HISTORIAL`) desde 30-nov-2026 | ⚠️ Su `PreviousPrice` = precio actual en el 99% (26.406/26.649): publicaba ~3 deals/mes. Ahora se registra el catálogo entero (~23k obs/día) y publica bajadas reales propias + cruce Amazon. **Mudo hasta ~7-dic** (`MIN_DIAS=7`) |
 | Toni Pons | Feed TD (fid=118025, ~248 deals/día, calzado) | ✅ |
 | PcComponentes | 5 URLs Playwright (networkidle, slugs ≥2 guiones) | ✅ |
 | Decathlon | 7 categorías Playwright | ✅ |
