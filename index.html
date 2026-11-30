@@ -3133,6 +3133,7 @@
       </label>
       <button class="sort-tab sort-tab--lowcost" id="js-lowcost-chip" type="button" aria-pressed="false" data-lowcost="25">💸 Menos de 25€</button>
       <a href="/cupones" class="sort-tab sort-tab--cupones">🎟️ Cupones</a>
+      <a href="/precio" class="sort-tab sort-tab--cupones">📉 Precios vigilados</a>
       <!-- "Para Revender" oculto: sin productos por ahora. Lógica intacta para reactivar (premium). -->
     </nav>
 
@@ -3202,6 +3203,7 @@
   <nav class="mquick" aria-label="Atajos">
     <button class="mquick__chip mquick__chip--top" type="button" data-lowcost="25" data-on="mquick__chip--on" aria-pressed="false">💸 Menos de 25 €</button>
     <a class="mquick__chip" href="/cupones">🎟️ Cupones</a>
+    <a class="mquick__chip" href="/precio">📉 Precios vigilados</a>
   </nav>
 
   <!-- ── SEARCH ACTIVE BANNER ──────────────────────────────────── -->
@@ -7533,6 +7535,50 @@
 
   // ── Section builder ───────────────────────────────────────────
 
+  // ── Precios vigilados ("En su precio mínimo") ──────────────────
+  // Best sellers cuyo precio vigilamos a diario (scrapers/vigilados.py). NO son
+  // chollos: no exigen el −40% y no se presentan como tal. Cada tarjeta lleva a su
+  // página /precio/<producto>. "En su mínimo" solo con ≥14 días de datos (lo decide
+  // la API); mientras no haya 4 así, la fila se llama "Precios vigilados".
+  var _vigData = null, _vigPidiendo = false;
+  function _vigCargar() {
+    if (_vigData || _vigPidiendo || USE_MOCK) return;
+    _vigPidiendo = true;
+    fetch(API_BASE + "/api/vigilados")
+      .then(r => r.ok ? r.json() : [])
+      .then(d => { _vigData = Array.isArray(d) ? d : []; const el = document.getElementById("js-vig-row"); if (el) el.innerHTML = _vigFilaHtml(); })
+      .catch(() => {})
+      .finally(() => { _vigPidiendo = false; });
+  }
+  function _vigTarjeta(v) {
+    return `<div class="hcard-wrap"><a class="hcard" href="/precio/${esc(v.slug)}">
+      <div class="hcard__img">${v.imagen_mini ? `<img src="${esc(v.imagen_mini)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ""}</div>
+      <div class="hcard__body">
+        <span class="hcard__store">${v.n_tiendas > 1 ? "Más barato en " : ""}${esc(v.tienda)}</span>
+        <p class="hcard__title"><span>${esc(v.nombre)}</span></p>
+        <div class="hcard__prices"><span class="hcard__now">${fmtPrice(v.precio)}</span></div>
+        ${v.en_minimo ? `<span class="deal__tag deal__tag--rebajado" style="margin-top:4px;align-self:flex-start">📉 En su mínimo</span>` : ""}
+      </div></a></div>`;
+  }
+  function _vigFilaHtml() {
+    if (!_vigData || !_vigData.length) return "";
+    const enMin = _vigData.filter(v => v.en_minimo);
+    let lista, titulo, sub;
+    if (enMin.length >= 4) {
+      lista = enMin; titulo = "📉 En su precio mínimo";
+      sub = "Lo que más se compra, al precio más bajo que le hemos visto";
+    } else {
+      // Una de cada categoría por turnos, para que no sean 12 móviles seguidos
+      const porCat = {};
+      _vigData.forEach(v => (porCat[v.categoria] = porCat[v.categoria] || []).push(v));
+      const colas = Object.values(porCat); lista = [];
+      while (lista.length < 16 && colas.some(c => c.length)) for (const c of colas) if (c.length && lista.length < 16) lista.push(c.shift());
+      titulo = "📉 Precios vigilados";
+      sub = "Lo que más se compra, con su mejor precio de hoy en varias tiendas";
+    }
+    return _mhSection(titulo, lista.map(_vigTarjeta).join(""), "location.href='/precio'", sub);
+  }
+
   function _mhSection(title, cards, seeAllJs, subtitle) {
     if (!cards.trim()) return "";
     const seeAll = seeAllJs
@@ -8271,8 +8317,12 @@
     ].filter(s => s && s.trim());
     // Cupones y códigos → 6ª fila (24-nov: antes iban arriba del todo y el usuario
     // los quería más abajo). Solo en móvil: en desktop van junto al hero.
+    // "En su precio mínimo" / precios vigilados → 3ª fila. Va antes que los cupones
+    // en el splice, así los cupones siguen en la 6ª.
+    rows.splice(2, 0, `<div id="js-vig-row">${_vigFilaHtml()}</div>`);
     if (esMovil && couponsSection) rows.splice(5, 0, couponsSection);
     rows.splice(7, 0, catSection);   // Explorar → 8º lugar del feed
+    _vigCargar();
 
     mh.innerHTML = behindBanner + rows.join("");
 
