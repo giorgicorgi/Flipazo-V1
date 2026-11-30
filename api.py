@@ -4261,3 +4261,270 @@ def admin_wa_suscriptores(request: Request):
     ]
     activos = sum(1 for s in suscriptores if s["activo"])
     return {"suscriptores": suscriptores, "total": len(suscriptores), "activos": activos}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# "EN SU PRECIO MÍNIMO" — best sellers vigilados (scrapers/vigilados.py)
+# Producto APARTE de los chollos: aquí no se exige el −40% y nunca se anuncia como
+# "chollo". Se enseña el precio de hoy en cada tienda y el mínimo que hemos visto, y
+# solo se dice "en su precio mínimo" cuando hay historial suficiente para afirmarlo.
+# Las páginas /precio/<slug> las sirve Vercel en www.flipazo.es (rewrite) para Google.
+# ══════════════════════════════════════════════════════════════════════════════
+from html import escape as _h
+from scrapers.vigilados import LISTA as _VIG_LISTA
+
+_VIG_INFO = {s: {"nombre": n, "cat": c} for s, n, c, _r in _VIG_LISTA}
+_VIG_CATS = {"moviles": "Móviles", "tablets": "Tablets y e-books", "audio": "Auriculares y altavoces",
+             "relojes": "Relojes", "gaming": "Consolas y gaming", "tv": "TV y vídeo",
+             "limpieza": "Aspiradores", "cocina": "Cocina", "cuidado": "Cuidado personal",
+             "foto": "Foto y gadgets"}
+_VIG_MIN_DIAS = 14          # antes de esto no se afirma "precio mínimo"
+_VIG_FRESCO_DIAS = 3        # un precio más viejo no cuenta como "precio de hoy"
+_VIG_BASE = "https://www.flipazo.es/precio"
+
+
+def _vig_datos() -> dict:
+    """{slug: {...}} con tiendas de hoy, serie diaria (mejor precio de cada día) y veredicto."""
+    try:
+        with _get_db() as con:
+            filas = con.execute(
+                "SELECT slug, tienda, fecha, precio, url, titulo, imagen FROM vigilados_precios "
+                "WHERE fecha >= date('now','-400 days') ORDER BY fecha").fetchall()
+    except sqlite3.OperationalError:
+        return {}
+    hoy = datetime.now(timezone.utc).date()
+    out: dict = {}
+    for r in filas:
+        if r["slug"] not in _VIG_INFO:
+            continue
+        d = out.setdefault(r["slug"], {"serie": {}, "ultimo": {}, "imagen": ""})
+        dia = d["serie"].get(r["fecha"])
+        d["serie"][r["fecha"]] = min(dia, r["precio"]) if dia else r["precio"]
+        d["ultimo"][r["tienda"]] = dict(r)
+        if r["imagen"] and (r["tienda"] == "MediaMarkt" or not d["imagen"]):
+            d["imagen"] = r["imagen"]
+    for slug, d in out.items():
+        frescas = [t for t in d["ultimo"].values()
+                   if (hoy - datetime.strptime(t["fecha"], "%Y-%m-%d").date()).days <= _VIG_FRESCO_DIAS]
+        frescas.sort(key=lambda t: t["precio"])
+        serie = sorted(d["serie"].items())
+        precios = [p for _f, p in serie]
+        mejor = frescas[0] if frescas else None
+        anteriores = precios[:-1]
+        mediana = sorted(precios)[len(precios) // 2] if precios else 0
+        en_minimo = bool(mejor and len(serie) >= _VIG_MIN_DIAS and anteriores
+                         and mejor["precio"] <= min(anteriores) and mejor["precio"] <= mediana * 0.97)
+        minimo = min(precios) if precios else 0
+        d.update({
+            "slug": slug, **_VIG_INFO[slug], "cat_label": _VIG_CATS.get(_VIG_INFO[slug]["cat"], ""),
+            "tiendas": frescas, "mejor": mejor, "serie": serie, "dias": len(serie),
+            "desde": serie[0][0] if serie else None, "minimo": minimo,
+            "minimo_fecha": next((f for f, p in serie if p == minimo), None),
+            "maximo": max(precios) if precios else 0, "mediana": mediana, "en_minimo": en_minimo,
+        })
+    return out
+
+
+@app.get("/api/vigilados")
+def api_vigilados():
+    datos = _vig_datos()
+    lista = []
+    for slug, *_ in _VIG_LISTA:
+        d = datos.get(slug)
+        if not d or not d["mejor"]:
+            continue
+        lista.append({
+            "slug": slug, "nombre": d["nombre"], "categoria": d["cat"], "categoria_label": d["cat_label"],
+            "precio": d["mejor"]["precio"], "tienda": d["mejor"]["tienda"], "imagen": d["imagen"],
+            "imagen_mini": _vig_img(d["imagen"]),
+            "n_tiendas": len(d["tiendas"]), "minimo": d["minimo"], "mediana": d["mediana"],
+            "dias": d["dias"], "desde": d["desde"], "en_minimo": d["en_minimo"],
+            "url": f"{_VIG_BASE}/{slug}",
+        })
+    return JSONResponse(content=lista, headers={"Cache-Control": "public, max-age=900"})
+
+
+def _vig_img(u: str, grande: bool = False) -> str:
+    """MediaMarkt sirve PNG de 1500×1500 (~350 KB): se piden reducidos a su CDN."""
+    if not u:
+        return ""
+    return _re.sub(r"/fee_1500_1500_png$", "/fee_786_587_png" if grande else "/fee_325_225_png", u)
+
+
+def _eur(p: float) -> str:
+    s = f"{p:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return s[:-3] + " €" if s.endswith(",00") else s + " €"
+
+
+def _fecha_es(f: str) -> str:
+    meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+             "septiembre", "octubre", "noviembre", "diciembre"]
+    d = datetime.strptime(f, "%Y-%m-%d")
+    return f"{d.day} de {meses[d.month - 1]} de {d.year}"
+
+
+def _vig_grafica(serie: list) -> str:
+    """SVG de la evolución del mejor precio de cada día (sin JS: lo lee cualquiera, Google incluido)."""
+    if len(serie) < 2:
+        return ""
+    W, H, P = 640, 200, 28
+    ps = [p for _f, p in serie]
+    lo, hi = min(ps), max(ps)
+    if hi - lo < 1:
+        lo, hi = lo - 5, hi + 5
+    def x(i): return P + i * (W - 2 * P) / (len(serie) - 1)
+    def y(p): return H - P - (p - lo) * (H - 2 * P) / (hi - lo)
+    pts = " ".join(f"{x(i):.1f},{y(p):.1f}" for i, (_f, p) in enumerate(serie))
+    imin = ps.index(min(ps))
+    return (f'<svg class="graf" viewBox="0 0 {W} {H}" role="img" aria-label="Evolución del precio">'
+            f'<line x1="{P}" y1="{y(hi):.1f}" x2="{W-P}" y2="{y(hi):.1f}" class="graf__guia"/>'
+            f'<line x1="{P}" y1="{y(lo):.1f}" x2="{W-P}" y2="{y(lo):.1f}" class="graf__guia"/>'
+            f'<text x="{P}" y="{y(hi)-6:.1f}" class="graf__txt">{_h(_eur(hi))}</text>'
+            f'<text x="{P}" y="{y(lo)+16:.1f}" class="graf__txt">{_h(_eur(lo))}</text>'
+            f'<polyline points="{pts}" class="graf__linea"/>'
+            f'<circle cx="{x(imin):.1f}" cy="{y(ps[imin]):.1f}" r="5" class="graf__min"/>'
+            f'<circle cx="{x(len(ps)-1):.1f}" cy="{y(ps[-1]):.1f}" r="5" class="graf__hoy"/></svg>'
+            f'<p class="graf__pie"><span>{_h(_fecha_es(serie[0][0]))}</span><span>hoy</span></p>')
+
+
+_VIG_CSS = """
+:root{--brand:#F52834;--azul:#0581FC;--ink:#111827;--muted:#6B7280;--bg:#FFFDF7;--card:#fff;--border:#E5E7EB;--ok:#0F7A4A;--sans:'Nunito',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--ink:#F9FAFB;--muted:#9CA3AF;--bg:#0F1115;--card:#171A21;--border:#2A2F3A;--ok:#34D399}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 var(--sans)}
+a{color:inherit}.wrap{max-width:880px;margin:0 auto;padding:0 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+.top a{font-weight:900;font-size:22px;text-decoration:none;color:var(--brand)}
+.top nav a{font-size:14px;font-weight:700;color:var(--muted);margin-left:14px}
+.migas{font-size:13px;color:var(--muted);margin:4px 0 12px}.migas a{text-decoration:none}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.15;margin:0 0 6px;font-weight:900}
+.sub{color:var(--muted);margin:0 0 20px}
+.ficha{display:grid;grid-template-columns:220px 1fr;gap:24px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px}
+.ficha img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px}
+.precio{font-size:44px;font-weight:900;color:var(--azul);line-height:1}
+.donde{margin:6px 0 14px;color:var(--muted);font-weight:700}
+.sello{display:inline-block;font-weight:800;font-size:13px;padding:6px 10px;border-radius:999px;background:#E7F6EE;color:var(--ok)}
+.sello--neutro{background:rgba(107,114,128,.12);color:var(--muted)}
+.cta{display:inline-block;margin-top:14px;background:var(--brand);color:#fff;text-decoration:none;font-weight:900;padding:13px 20px;border-radius:999px}
+h2{font-size:22px;margin:32px 0 10px;font-weight:900}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+td,th{padding:12px 14px;border-bottom:1px solid var(--border);text-align:left}th{font-size:13px;color:var(--muted)}
+td.p{font-weight:900;color:var(--azul);white-space:nowrap}td a{font-weight:800}
+.datos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dato{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+.dato b{display:block;font-size:22px;font-weight:900}.dato span{font-size:13px;color:var(--muted)}
+.graf{width:100%;height:auto;background:var(--card);border:1px solid var(--border);border-radius:14px}
+.graf__linea{fill:none;stroke:var(--azul);stroke-width:3;stroke-linejoin:round}
+.graf__guia{stroke:var(--border);stroke-dasharray:4 4}.graf__txt{fill:var(--muted);font:700 12px var(--sans)}
+.graf__min{fill:var(--ok)}.graf__hoy{fill:var(--brand)}
+.graf__pie{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:4px 2px 0}
+.nota{font-size:14px;color:var(--muted)}
+.rel{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.rel a{display:block;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;text-decoration:none}
+.rel img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px}
+.rel b{display:block;font-size:14px;line-height:1.3;margin-top:8px}.rel i{font-style:normal;font-weight:900;color:var(--azul)}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+@media (max-width:640px){.ficha{grid-template-columns:1fr}.ficha img{max-width:240px;margin:0 auto}.datos{grid-template-columns:1fr 1fr}.precio{font-size:38px}}
+"""
+
+
+def _vig_pagina(titulo: str, descripcion: str, canonical: str, cuerpo: str, jsonld: str = "") -> HTMLResponse:
+    html = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_h(titulo)}</title><meta name="description" content="{_h(descripcion)}">
+<link rel="canonical" href="{canonical}"><link rel="icon" href="https://www.flipazo.es/favicon.png">
+<meta property="og:title" content="{_h(titulo)}"><meta property="og:description" content="{_h(descripcion)}">
+<meta property="og:url" content="{canonical}"><meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>{_VIG_CSS}</style>{jsonld}</head><body><div class="wrap">
+<header class="top"><a href="https://www.flipazo.es/">Flipazo</a><nav><a href="{_VIG_BASE}">Precios vigilados</a><a href="https://www.flipazo.es/">Chollos</a></nav></header>
+{cuerpo}
+<footer>Flipazo vigila cada día el precio de estos productos en varias tiendas. Algunos enlaces son de afiliado: si compras, la tienda nos paga una comisión y a ti no te cuesta más.</footer>
+</div></body></html>"""
+    return HTMLResponse(html, headers={"Cache-Control": "public, max-age=1800"})
+
+
+@app.get("/precio/{slug}")
+def pagina_precio(slug: str):
+    datos = _vig_datos()
+    d = datos.get(slug)
+    if slug not in _VIG_INFO or not d or not d["mejor"]:
+        return HTMLResponse("<!doctype html><title>No encontrado</title><p>Este producto no está en la lista.</p>"
+                            f'<p><a href="{_VIG_BASE}">Ver los precios vigilados</a></p>', status_code=404)
+    m, nombre = d["mejor"], d["nombre"]
+    canonical = f"{_VIG_BASE}/{slug}"
+    if d["en_minimo"]:
+        sello = f'<span class="sello">En su precio mínimo desde que lo vigilamos ({d["dias"]} días)</span>'
+    elif d["dias"] >= _VIG_MIN_DIAS and m["precio"] > d["minimo"]:
+        sello = f'<span class="sello sello--neutro">Lo hemos visto a {_h(_eur(d["minimo"]))}</span>'
+    else:
+        sello = f'<span class="sello sello--neutro">Lo vigilamos desde el {_h(_fecha_es(d["desde"]))}</span>'
+    filas = "".join(
+        f'<tr><td>{_h(t["tienda"])}</td><td class="p">{_h(_eur(t["precio"]))}</td>'
+        f'<td><a href="{_h(t["url"])}" rel="sponsored nofollow noopener" target="_blank">Ver en {_h(t["tienda"])} →</a></td></tr>'
+        for t in d["tiendas"])
+    datos_html = (f'<div class="datos"><div class="dato"><b>{_h(_eur(m["precio"]))}</b><span>Mejor precio hoy</span></div>'
+                  f'<div class="dato"><b>{_h(_eur(d["minimo"]))}</b><span>Mínimo visto</span></div>'
+                  f'<div class="dato"><b>{_h(_eur(d["maximo"]))}</b><span>Máximo visto</span></div></div>')
+    graf = _vig_grafica(d["serie"])
+    if not graf:
+        graf = (f'<p class="nota">Empezamos a vigilarlo el {_h(_fecha_es(d["desde"]))}. La gráfica aparece en cuanto '
+                f'tengamos más de un día de precios; antes de {_VIG_MIN_DIAS} días no diremos si está en su mínimo.</p>')
+    rel = [x for s, x in datos.items() if s != slug and x["cat"] == d["cat"] and x["mejor"]][:8]
+    rel_html = "".join(
+        f'<a href="{_VIG_BASE}/{x["slug"]}"><img src="{_h(_vig_img(x["imagen"]))}" alt="" loading="lazy">'
+        f'<b>{_h(x["nombre"])}</b><i>{_h(_eur(x["mejor"]["precio"]))}</i></a>' for x in rel)
+    jsonld = json.dumps({
+        "@context": "https://schema.org", "@type": "Product", "name": nombre, "image": d["imagen"] or None,
+        "url": canonical,
+        "offers": {"@type": "AggregateOffer", "priceCurrency": "EUR", "lowPrice": round(m["precio"], 2),
+                   "highPrice": round(d["tiendas"][-1]["precio"], 2), "offerCount": len(d["tiendas"])},
+    }, ensure_ascii=False)
+    cuerpo = f"""
+<p class="migas"><a href="{_VIG_BASE}">Precios vigilados</a> › {_h(d["cat_label"])}</p>
+<h1>{_h(nombre)}: precio hoy</h1>
+<p class="sub">Precio de hoy en {len(d["tiendas"])} tienda{"s" if len(d["tiendas"]) != 1 else ""} y cómo ha cambiado desde que lo vigilamos.</p>
+<section class="ficha">{f'<img src="{_h(_vig_img(d["imagen"], True))}" alt="{_h(nombre)}">' if d["imagen"] else '<div></div>'}
+<div><div class="precio">{_h(_eur(m["precio"]))}</div><p class="donde">en {_h(m["tienda"])} · actualizado el {_h(_fecha_es(m["fecha"]))}</p>
+{sello}<br><a class="cta" href="{_h(m["url"])}" rel="sponsored nofollow noopener" target="_blank">Ver en {_h(m["tienda"])}</a></div></section>
+<h2>Precio en cada tienda</h2><table><tr><th>Tienda</th><th>Precio</th><th></th></tr>{filas}</table>
+<h2>Evolución del precio</h2>{datos_html}<div style="height:12px"></div>{graf}
+<h2>Cómo lo calculamos</h2>
+<p class="nota">Cada día miramos el precio de este modelo en {", ".join(sorted({t["tienda"] for t in d["tiendas"]}))}. Si hay varios colores contamos el más barato. «En su precio mínimo» solo aparece cuando llevamos al menos {_VIG_MIN_DIAS} días vigilándolo y el precio de hoy es el más bajo que hemos visto. No es un chollo de los nuestros (esos exigen un −40% real): es para que sepas si es buen momento para comprar algo que ya ibas a comprar.</p>
+{f'<h2>Más precios vigilados en {_h(d["cat_label"].lower())}</h2><div class="rel">{rel_html}</div>' if rel_html else ""}"""
+    titulo = f"{nombre}: precio hoy {_eur(m['precio'])} | Flipazo"
+    desc = (f"{nombre} a {_eur(m['precio'])} hoy en {m['tienda']}. Comparamos {len(d['tiendas'])} tiendas y "
+            f"vigilamos su precio cada día desde el {_fecha_es(d['desde'])}.")
+    return _vig_pagina(titulo, desc, canonical, cuerpo, f'<script type="application/ld+json">{jsonld}</script>')
+
+
+@app.get("/precio")
+def indice_precios():
+    datos = _vig_datos()
+    bloques = []
+    for cat, label in _VIG_CATS.items():
+        items = [datos[s] for s, *_ in _VIG_LISTA if s in datos and datos[s]["cat"] == cat and datos[s]["mejor"]]
+        if not items:
+            continue
+        tarjetas = "".join(
+            f'<a href="{_VIG_BASE}/{x["slug"]}"><img src="{_h(_vig_img(x["imagen"]))}" alt="" loading="lazy">'
+            f'<b>{_h(x["nombre"])}</b><i>{_h(_eur(x["mejor"]["precio"]))}</i>'
+            f'{"<br><span class=sello>En su mínimo</span>" if x["en_minimo"] else ""}</a>' for x in items)
+        bloques.append(f'<h2 id="{cat}">{_h(label)}</h2><div class="rel">{tarjetas}</div>')
+    n = sum(1 for x in datos.values() if x["mejor"])
+    cuerpo = (f'<h1>Precios vigilados</h1><p class="sub">{n} productos muy vendidos cuyo precio miramos cada día en '
+              f'varias tiendas. Entra en cualquiera para ver dónde está más barato hoy y cómo ha cambiado.</p>'
+              + "".join(bloques))
+    return _vig_pagina("Precios vigilados: móviles, tablets, Dyson, consolas y más | Flipazo",
+                       f"Precio de hoy de {n} productos muy vendidos en varias tiendas y su evolución diaria.",
+                       _VIG_BASE, cuerpo)
+
+
+@app.get("/sitemap-precios.xml")
+def sitemap_precios():
+    datos = _vig_datos()
+    urls = [(_VIG_BASE, datetime.now(timezone.utc).strftime("%Y-%m-%d"))] + [
+        (f"{_VIG_BASE}/{s}", d["mejor"]["fecha"]) for s, d in datos.items() if d["mejor"]]
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+           + "".join(f"  <url><loc>{u}</loc><lastmod>{f}</lastmod></url>\n" for u, f in urls) + "</urlset>\n")
+    return Response(xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})

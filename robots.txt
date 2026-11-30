@@ -35,3 +35,4 @@ User-agent: Applebot-Extended
 Allow: /
 
 Sitemap: https://www.flipazo.es/sitemap.xml
+Sitemap: https://www.flipazo.es/sitemap-precios.xml
