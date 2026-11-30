@@ -886,6 +886,12 @@ def fetch_tradedoubler_historial(precio_minimo: float = 8.0, precio_maximo: floa
             print(f"   🗂️  TD historial: {tienda} (fid={fid}) falló → reintento en {horas}h")
             obs.extend(prev)
             continue
+        if tienda == "PCBox":
+            try:
+                from scrapers.vigilados import registrar_por_ean
+                registrar_por_ean(raw, "PCBox")
+            except Exception as e:
+                print(f"   ⚠️  vigilados PCBox: {e}")
         feed_obs = []
         feed_pub = 0
         for item in raw:
@@ -975,6 +981,13 @@ def fetch_tradedoubler_productos(
                   f"usando caché previa de {tienda}: {len(prev)} deals")
             todos.extend(prev)
             continue
+        if tienda == "MediaMarkt":
+            # "En su precio mínimo": precio diario de los productos vigilados (scrapers/vigilados.py)
+            try:
+                from scrapers.vigilados import registrar_mediamarkt
+                registrar_mediamarkt(raw)
+            except Exception as e:
+                print(f"      ⚠️  vigilados: {e}")
         if filtrar_fn is not None:
             filtrados = filtrar_fn(raw, precio_minimo, precio_maximo)
         else:

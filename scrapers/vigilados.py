@@ -1,0 +1,257 @@
+"""
+scrapers/vigilados.py — "En su precio mínimo": productos muy vendidos que vigilamos a diario.
+
+Es un producto DISTINTO de los chollos: aquí no se exige el −40% (esa regla sigue
+intacta para las ofertas). Se vigila el precio de ~100 productos que la gente busca de
+verdad (AirPods, iPad, Dyson, PS5…) y se avisa cuando están en el precio más bajo que
+hemos visto. Nunca se presentan como "chollo −X%".
+
+Cómo se elige la lista: MediaMarkt publica en su feed el nº de reseñas de cada producto;
+el 30-nov-2026 se sacó el top por reseñas (un modelo por familia, tope por categoría)
+y se completó a mano con lo que más se busca. Cada producto es una REGEX sobre el título
+del feed de MediaMarkt que fija modelo y capacidad; los colores cuentan como el mismo
+producto y se guarda el precio más bajo de entre ellos.
+
+De dónde salen los precios (fase 1):
+  · MediaMarkt — feed TD fid=24915, que ya bajamos a diario. Por título (regex).
+  · PCBox      — feed TD fid=50247 (modo historial). Por EAN: los EAN se aprenden de
+                 MediaMarkt (tabla vigilados_ean), así se cruza la misma referencia.
+Fase 2: El Corte Inglés (añadir la columna ean al feed AWIN) y Amazon (por ASIN).
+"""
+
+import os
+import re
+import sqlite3
+from datetime import datetime, timezone
+
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "flipazo_deals.db")
+
+# (slug, nombre para mostrar, categoría, regex sobre el título de MediaMarkt)
+LISTA = [
+    # ── Móviles ──
+    ("iphone-17-256gb",          "Apple iPhone 17 (256 GB)",               "moviles",  r"^Apple iPhone 17, .*\b256 ?GB"),
+    ("iphone-17-pro-256gb",      "Apple iPhone 17 Pro (256 GB)",           "moviles",  r"^Apple iPhone 17 Pro, .*\b256 ?GB"),
+    ("iphone-17e-256gb",         "Apple iPhone 17e (256 GB)",              "moviles",  r"^Apple iPhone 17e, .*\b256 ?GB"),
+    ("iphone-16e-128gb",         "Apple iPhone 16e (128 GB)",              "moviles",  r"^Apple iPhone 16e, .*\b128 ?GB"),
+    ("galaxy-s26-ultra-256gb",   "Samsung Galaxy S26 Ultra (256 GB)",      "moviles",  r"^Samsung Galaxy S26 Ultra, .*\b256 ?GB"),
+    ("galaxy-s26-256gb",         "Samsung Galaxy S26 (256 GB)",            "moviles",  r"^Samsung Galaxy S26, .*\b256 ?GB"),
+    ("galaxy-s26-fe-256gb",      "Samsung Galaxy S26 FE (256 GB)",         "moviles",  r"^Samsung Galaxy S26 FE, .*\b256 ?GB"),
+    ("galaxy-s25-128gb",         "Samsung Galaxy S25 (128 GB)",            "moviles",  r"^Samsung Galaxy S25, .*\b128 ?GB"),
+    ("galaxy-a57-256gb",         "Samsung Galaxy A57 (256 GB)",            "moviles",  r"^Samsung Galaxy A57, .*\b256 ?GB"),
+    ("galaxy-a17-5g-256gb",      "Samsung Galaxy A17 5G (256 GB)",         "moviles",  r"^Samsung Galaxy A17 5G, .*\b256 ?GB"),
+    ("galaxy-z-flip8-512gb",     "Samsung Galaxy Z Flip8 (512 GB)",        "moviles",  r"^Samsung Galaxy Z Flip8, .*\b512 ?GB"),
+    ("galaxy-z-fold8-256gb",     "Samsung Galaxy Z Fold8 (256 GB)",        "moviles",  r"^Samsung Galaxy Z Fold8, .*\b256 ?GB"),
+    ("pixel-10a-128gb",          "Google Pixel 10a (128 GB)",              "moviles",  r"^Google Pixel 10a, .*\b128 ?GB"),
+    ("redmi-note-15-pro-256gb",  "Xiaomi Redmi Note 15 Pro 5G (256 GB)",   "moviles",  r"^Xiaomi Redmi Note 15 Pro 5G, .*\b256 ?GB"),
+    # ── Tablets y lectores ──
+    ("ipad-11-128gb",            "Apple iPad 11.ª gen (128 GB, Wi-Fi)",    "tablets",  r"Apple iPad \(11.{0,4}gen\), 128 ?GB, [^,]+, WiFi,"),
+    ("ipad-air-2026-128gb",      "Apple iPad Air 2026 (128 GB, Wi-Fi)",    "tablets",  r"^Apple iPad Air \(2026\), 128 ?GB, [^,]+, 11\" Liquid Retina, WIFI,"),
+    ("ipad-mini-2026-128gb",     "Apple iPad mini 2026 (128 GB, Wi-Fi)",   "tablets",  r"Apple iPad mini \(2026\), 128 ?GB, .*\bWIFI, Chip"),
+    ("galaxy-tab-s10-fe",        "Samsung Galaxy Tab S10 FE (128 GB)",     "tablets",  r"Galaxy Tab S10 FE, .*\b128 ?GB"),
+    ("galaxy-tab-s11",           "Samsung Galaxy Tab S11 (128 GB)",        "tablets",  r"Galaxy Tab S11, .*\b128 ?GB"),
+    ("galaxy-tab-a11-plus",      "Samsung Galaxy Tab A11+ (128 GB)",       "tablets",  r"Galaxy Tab A11\+ .*\b128 ?GB"),
+    ("redmi-pad-2",              "Xiaomi Redmi Pad 2 (128 GB)",            "tablets",  r"Redmi Pad 2, WI-FI, .*\b128 ?GB"),
+    ("kindle-paperwhite",        "Kindle Paperwhite (16 GB)",              "tablets",  r"Kindle Paperwhite, 7\", 16 GB.*Con publicidad"),
+    ("apple-pencil-pro",         "Apple Pencil Pro",                       "tablets",  r"^Apple Pencil Pro"),
+    # ── Audio ──
+    ("airpods-pro-3",            "Apple AirPods Pro 3",                    "audio",    r"^Apple AirPods Pro 3"),
+    ("airpods-5",                "Apple AirPods 5 (cancelación de ruido)", "audio",    r"^Apple AirPods 5 \(2026\), Cancelaci"),
+    ("airpods-max-2",            "Apple AirPods Max 2",                    "audio",    r"^Apple AirPods Max 2"),
+    ("sony-wh-1000xm5",          "Sony WH-1000XM5",                        "audio",    r"Sony WH-1000XM5"),
+    ("sony-wh-1000xm6",          "Sony WH-1000XM6",                        "audio",    r"Sony WH-1000XM6"),
+    ("sony-wh-ch720n",           "Sony WH-CH720N",                         "audio",    r"Sony WH-CH720N"),
+    ("galaxy-buds4-pro",         "Samsung Galaxy Buds4 Pro",               "audio",    r"Galaxy Buds4 Pro"),
+    ("galaxy-buds4",             "Samsung Galaxy Buds4",                   "audio",    r"Galaxy Buds4,"),
+    ("bose-quietcomfort",        "Bose QuietComfort Headphones",           "audio",    r"Bose QuietComfort Headphones"),
+    ("marshall-major-iv",        "Marshall Major IV",                      "audio",    r"Marshall Major IV"),
+    ("jbl-flip-7",               "JBL Flip 7",                             "audio",    r"JBL Flip 7"),
+    ("jbl-charge-6",             "JBL Charge 6",                           "audio",    r"JBL Charge 6"),
+    ("bose-soundlink-flex-2",    "Bose SoundLink Flex II",                 "audio",    r"Bose SoundLink Flex II"),
+    ("marshall-emberton-3",      "Marshall Emberton III",                  "audio",    r"Marshall EMBERTON III"),
+    ("echo-dot-5",               "Amazon Echo Dot (5.ª gen)",              "audio",    r"Echo Dot \(5"),
+    ("sonos-era-100",            "Sonos Era 100",                          "audio",    r"Sonos Era 100"),
+    ("sonos-beam-2",             "Sonos Beam (Gen 2)",                     "audio",    r"Sonos Beam Gen 2"),
+    # ── Relojes ──
+    ("galaxy-watch9-44mm",       "Samsung Galaxy Watch9 (44 mm, BT)",      "relojes",  r"Galaxy Watch9 BT 44 ?mm"),
+    ("galaxy-watch8-44mm",       "Samsung Galaxy Watch8 (44 mm, BT)",      "relojes",  r"Galaxy Watch8 BT 44 ?mm"),
+    ("galaxy-watch-ultra-2",     "Samsung Galaxy Watch Ultra 2",           "relojes",  r"Galaxy Watch Ultra 2"),
+    ("garmin-forerunner-165",    "Garmin Forerunner 165 Music",            "relojes",  r"Forerunner® 165 Music"),
+    ("garmin-fenix-8",           "Garmin Fēnix 8",                         "relojes",  r"Garmin F[eé]nix® 8"),
+    ("xiaomi-smart-band-10",     "Xiaomi Smart Band 10",                   "relojes",  r"Xiaomi Smart Band 10,"),
+    # ── Consolas y gaming ──
+    ("nintendo-switch-2",        "Nintendo Switch 2",                      "gaming",   r"^Consola - Nintendo Switch 2, "),
+    ("nintendo-switch-oled",     "Nintendo Switch OLED",                   "gaming",   r"^Consola - Nintendo Switch OLED"),
+    ("nintendo-switch-lite",     "Nintendo Switch Lite",                   "gaming",   r"^Consola - Nintendo Switch Lite"),
+    ("ps5-slim-digital",         "PlayStation 5 Slim Digital",             "gaming",   r"PS5 Slim Digital"),
+    ("dualsense-v2",             "Mando DualSense V2",                     "gaming",   r"Dualsense V2"),
+    ("meta-quest-3s-128gb",      "Meta Quest 3S (128 GB)",                 "gaming",   r"Meta Quest 3s, 128"),
+    ("meta-quest-3-512gb",       "Meta Quest 3 (512 GB)",                  "gaming",   r"Meta Quest 3, 512"),
+    ("mario-kart-world",         "Mario Kart World (Switch 2)",            "gaming",   r"^Nintendo Switch 2 Mario Kart World$"),
+    ("lg-ultragear-27g411a",     "Monitor LG UltraGear 27\" 144 Hz",       "gaming",   r"LG 27G411A"),
+    # ── TV y sonido ──
+    ("lg-oled-c5-65",            "LG OLED evo C5 65\"",                    "tv",       r"LG OLED65C5\d"),
+    ("lg-oled-b6-55",            "LG OLED B6 55\"",                        "tv",       r"LG OLED55B6"),
+    ("lg-oled-c6-55",            "LG OLED evo C6 55\"",                    "tv",       r"LG OLED55C6"),
+    ("samsung-oled-s95h-55",     "Samsung OLED S95H 55\"",                 "tv",       r"TQ55S95H"),
+    ("lg-qned86-55",             "LG QNED86 Mini LED 55\"",                "tv",       r"LG 55QNED86B6B"),
+    ("lg-nu850-55",              "LG NU850 4K 55\"",                       "tv",       r"LG 55NU850B6LA"),
+    ("tcl-c7l-55",               "TCL C7L Mini LED 55\"",                  "tv",       r"TCL 55C7L"),
+    ("xiaomi-a-pro-55",          "Xiaomi TV A Pro 55\"",                   "tv",       r"Xiaomi 55 A PRO"),
+    ("fire-tv-stick-4k-max",     "Fire TV Stick 4K Max",                   "tv",       r"Fire TV Stick 4K Max"),
+    ("fire-tv-stick-4k-select",  "Fire TV Stick 4K Select",                "tv",       r"Fire TV Stick 4K Select"),
+    ("lg-s70ty",                 "Barra de sonido LG S70TY",               "tv",       r"LG S70TY"),
+    # ── Limpieza ──
+    ("dyson-v8-absolute",        "Dyson V8 Absolute",                      "limpieza", r"Dyson V8™ Absolute"),
+    ("dyson-v12-detect-slim",    "Dyson V12 Detect Slim Absolute",         "limpieza", r"Dyson V12 Detect™ Slim Absolute"),
+    ("dyson-v15-detect",         "Dyson V15 Detect Absolute",              "limpieza", r"Dyson V15 Detect™ Absolute"),
+    ("dyson-v16-piston",         "Dyson V16 Piston Animal",                "limpieza", r"Dyson V16 Piston Animal™,"),
+    ("shark-powerdetect",        "Shark PowerDetect IP3251",               "limpieza", r"Shark PowerDetect IP3251"),
+    ("dreame-d10-plus-gen2",     "Robot Dreame D10 Plus Gen 2",            "limpieza", r"Dreame D10 Plus Gen 2"),
+    # ── Cocina ──
+    ("ninja-flexdrawer-af500",   "Freidora Ninja FlexDrawer AF500",        "cocina",   r"Ninja FlexDrawer 7 en 1 AF500EU"),
+    ("ninja-sl400",              "Freidora Ninja SL400 doble cesta",       "cocina",   r"Ninja SL400EU"),
+    ("ninja-max-pro-af180",      "Freidora Ninja Max Pro AF180",           "cocina",   r"Ninja Max Pro AF180EU"),
+    ("cosori-dual-blaze",        "Freidora Cosori Dual Blaze TwinFry",     "cocina",   r"Cosori Dual Blaze Twinfry"),
+    ("ninja-creami-deluxe",      "Ninja CREAMi Deluxe",                    "cocina",   r"CREAMi Deluxe"),
+    ("ninja-slushi",             "Ninja SLUSHi",                           "cocina",   r"Ninja SLUSHi"),
+    ("philips-ep2225",           "Cafetera Philips Serie 2200 EP2225",     "cocina",   r"Philips EP2225"),
+    ("delonghi-magnifica-s",     "Cafetera De'Longhi Magnifica S",         "cocina",   r"Magnifica S ECAM22\.113"),
+    ("delonghi-rivelia",         "Cafetera De'Longhi Rivelia",             "cocina",   r"Rivelia EXAM440\.55"),
+    ("delonghi-dedica",          "Cafetera De'Longhi Dedica EC685",        "cocina",   r"Dedica EC685"),
+    ("nespresso-vertuo-pop",     "Nespresso Vertuo Pop",                   "cocina",   r"Vertuo Pop"),
+    ("nespresso-inissia",        "Nespresso Inissia",                      "cocina",   r"Inissia EN80"),
+    ("philips-baristina",        "Philips Baristina",                      "cocina",   r"Baristina BAR300"),
+    ("kitchenaid-artisan",       "KitchenAid Artisan 5KSM125",             "cocina",   r"KitchenAid Artisan 5KSM125"),
+    ("ninja-bn750",              "Batidora Ninja BN750",                   "cocina",   r"Ninja BN750EU"),
+    # ── Cuidado personal ──
+    ("dyson-airwrap-id",         "Dyson Airwrap i.d.",                     "cuidado",  r"Dyson Airwrap i\.d\.™, Bluetooth®, Moldea y Seca"),
+    ("dyson-airstrait",          "Dyson Airstrait",                        "cuidado",  r"Dyson Airstrait"),
+    ("dyson-supersonic",         "Dyson Supersonic HD07",                  "cuidado",  r"Dyson Supersonic™ HD07"),
+    ("philips-oneblade-pro",     "Philips OneBlade Pro QP6542",            "cuidado",  r"OneBlade Pro QP6542"),
+    ("philips-s5000",            "Afeitadora Philips S5000",               "cuidado",  r"Philips S5000 S5889"),
+    ("philips-series-8000",      "Afeitadora Philips Series 8000",         "cuidado",  r"S8830/54"),
+    ("braun-series-9-pro",       "Afeitadora Braun Series 9 PRO+",         "cuidado",  r"Braun Series 9 PRO\+ Eléctrica 9675CC"),
+    ("philips-lumea-s7000",      "Depiladora Philips Lumea S7000",         "cuidado",  r"Lumea S7000 BRI923"),
+    ("oral-b-io6s",              "Cepillo Oral-B iO 6S",                   "cuidado",  r"Oral-B iO 6S, 5 modos"),
+    ("sonicare-9000",            "Cepillo Philips Sonicare 9000",          "cuidado",  r"Sonicare 9000 HX9913"),
+    ("philips-hc5721",           "Cortapelos Philips Series 5000",         "cuidado",  r"HC5721/15"),
+    # ── Foto ──
+    ("instax-mini-12",           "Fujifilm Instax Mini 12",                "foto",     r"Instax Mini 12,"),
+    ("dji-osmo-pocket-3",        "DJI Osmo Pocket 3",                      "foto",     r"DJI Osmo Pocket 3, 4K"),
+    ("gopro-hero-13",            "GoPro HERO13 Black",                     "foto",     r"GoPro Hero 13 Black"),
+    ("airtag-pack-4",            "Apple AirTag (pack de 4)",               "foto",     r"AirTag \(2\.ª generación\).*4 unidades"),
+]
+
+# Nada de accesorios aunque el título nombre al producto ("Funda para iPhone 17…")
+_NO = re.compile(r"funda|correa|protector|reacondicionad|carcasa|\bcable\b|soporte|recambio|"
+                 r"cristal templado|estuche para", re.I)
+_RX = [(slug, re.compile(rx, re.I)) for slug, _n, _c, rx in LISTA]
+
+
+def _init(con):
+    con.execute("""CREATE TABLE IF NOT EXISTS vigilados_precios (
+        slug TEXT NOT NULL, tienda TEXT NOT NULL, fecha TEXT NOT NULL,
+        precio REAL NOT NULL, url TEXT, titulo TEXT, imagen TEXT,
+        PRIMARY KEY (slug, tienda, fecha))""")
+    con.execute("""CREATE TABLE IF NOT EXISTS vigilados_ean (
+        slug TEXT NOT NULL, ean TEXT NOT NULL, PRIMARY KEY (slug, ean))""")
+
+
+def _precio(item) -> float:
+    try:
+        off = (item.get("offers") or [{}])[0]
+        ph = off.get("priceHistory") or []
+        v = (ph[0].get("price") or {}).get("value") if ph else (off.get("price") or {}).get("value")
+        return float(str(v).replace(",", "."))
+    except (TypeError, ValueError, IndexError):
+        return 0.0
+
+
+def _ean(item) -> str:
+    e = ((item.get("identifiers") or {}).get("ean") or "").strip()
+    if not e:
+        for f in item.get("fields") or []:
+            if (f.get("name") or "").lower() in ("gtin", "ean"):
+                e = str(f.get("value") or "").strip()
+    return e.lstrip("0")
+
+
+def _guardar(mejor: dict, tienda: str, eans: list | None = None) -> int:
+    """mejor = {slug: (precio, url, titulo, imagen)} → una fila por producto y día."""
+    if not mejor:
+        return 0
+    hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with sqlite3.connect(DB_PATH) as con:
+        _init(con)
+        con.executemany(
+            "INSERT OR REPLACE INTO vigilados_precios (slug, tienda, fecha, precio, url, titulo, imagen) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [(s, tienda, hoy, p, u, t, i) for s, (p, u, t, i) in mejor.items()])
+        if eans:
+            con.executemany("INSERT OR IGNORE INTO vigilados_ean (slug, ean) VALUES (?, ?)", eans)
+    return len(mejor)
+
+
+def registrar_mediamarkt(raw: list) -> int:
+    """Feed de MediaMarkt → precio más bajo de hoy de cada producto vigilado (entre colores)."""
+    mejor, eans = {}, []
+    for item in raw or []:
+        titulo = (item.get("name") or "").strip()
+        # Solo el principio del título: los accesorios lo dicen ahí ("Funda - …", "Cable …");
+        # más adelante, "soporte para Apple Pencil" es una característica del iPad, no un accesorio
+        if not titulo or _NO.search(titulo[:45]):
+            continue
+        for slug, rx in _RX:
+            if not rx.search(titulo):
+                continue
+            p = _precio(item)
+            if p <= 0:
+                break
+            e = _ean(item)
+            if e:
+                eans.append((slug, e))
+            off = (item.get("offers") or [{}])[0]
+            if slug not in mejor or p < mejor[slug][0]:
+                mejor[slug] = (p, off.get("productUrl", ""), titulo,
+                               ((item.get("productImage") or {}).get("url") or ""))
+            break
+    try:
+        n = _guardar(mejor, "MediaMarkt", eans)
+        print(f"   👁️  Vigilados: MediaMarkt {n}/{len(LISTA)} productos con precio hoy")
+        return n
+    except Exception as e:
+        print(f"   ⚠️  vigilados MediaMarkt: {e}")
+        return 0
+
+
+def registrar_por_ean(raw: list, tienda: str) -> int:
+    """Feeds sin los mismos títulos (PCBox…): se cruza por EAN aprendido de MediaMarkt."""
+    try:
+        with sqlite3.connect(DB_PATH) as con:
+            _init(con)
+            idx = {e.lstrip("0"): s for s, e in con.execute("SELECT slug, ean FROM vigilados_ean")}
+    except Exception as e:
+        print(f"   ⚠️  vigilados {tienda}: {e}")
+        return 0
+    if not idx:
+        return 0
+    mejor = {}
+    for item in raw or []:
+        slug = idx.get(_ean(item))
+        if not slug:
+            continue
+        p = _precio(item)
+        if p <= 0:
+            continue
+        off = (item.get("offers") or [{}])[0]
+        if slug not in mejor or p < mejor[slug][0]:
+            mejor[slug] = (p, off.get("productUrl", ""), (item.get("name") or "").strip(),
+                           ((item.get("productImage") or {}).get("url") or ""))
+    try:
+        n = _guardar(mejor, tienda)
+        if n:
+            print(f"   👁️  Vigilados: {tienda} {n} productos con precio hoy")
+        return n
+    except Exception as e:
+        print(f"   ⚠️  vigilados {tienda}: {e}")
+        return 0
