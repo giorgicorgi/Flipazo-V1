@@ -3,7 +3,7 @@ scrapers/tradedoubler_feed.py — Feeds de producto Tradedoubler.
 
 Tiendas activas:
   MediaMarkt ES  fid=24915  strike_price = MSRP/precio ref. regulado
-  PCBox ES       fid=50247  PreviousPrice = precio ref. regulado (monitores, cajas, componentes)
+  PCBox ES       fid=50247  → MODO HISTORIAL desde 30-nov-2026 (ver _FEEDS_HISTORIAL)
   Esdemarca ES   fid=116972 PreviousPRICE = precio ref. — solo marcas premium, descuento ≥60%
   Toni Pons ES   fid=118025 PreviousPRICE = precio ref. — alpargatas/calzado mujer, descuento ≥50%
   Desigual ES    fid=256429 estructura INVERTIDA: priceHistory[0] = precio original, fields["Sale price"] = precio rebajado
@@ -759,7 +759,11 @@ def _filtrar_tiendanimal(raw, precio_minimo, precio_maximo):
 # Cada feed puede tener filtrar_fn propio. None → _filtrar estándar.
 _FEEDS = [
     {"tienda": "MediaMarkt", "fid": "24915",  "filtrar_fn": None},
-    {"tienda": "PCBox",      "fid": "50247",  "filtrar_fn": None},
+    # PCBox → _FEEDS_HISTORIAL (30-nov-2026). Su PreviousPrice NO es un precio de
+    # referencia: en 26.406 de 26.649 productos es IDÉNTICO al precio actual, y en los
+    # 243 restantes la rebaja mediana es del 18%. Solo 4 pasaban de ≥25 € y ≥40%, y
+    # el cruce con Amazon los tumbaba casi siempre ("MSRP inflado PCBox"). Resultado:
+    # 3 deals en noviembre y un price_history de ~20 productos/día, inservible.
     {"tienda": "Esdemarca",  "fid": "116972", "filtrar_fn": _filtrar_esdemarca},
     {"tienda": "Toni Pons",  "fid": "118025", "filtrar_fn": _filtrar_toni_pons},
     {"tienda": "Desigual",   "fid": "256429", "filtrar_fn": _filtrar_desigual},
@@ -788,6 +792,7 @@ _FEEDS_HISTORIAL = [
     {"tienda": "Quiksilver",               "fid": "42467"},   # quiksilver.es
     {"tienda": "Roxy",                     "fid": "43218"},   # roxy.es
     {"tienda": "Element",                  "fid": "258062"},  # elementbrand.es
+    {"tienda": "PCBox",                    "fid": "50247"},   # pcbox.com — 26.649 prod.; PreviousPrice = precio actual en el 99%
 ]
 # NOTA: ToysRus NO va aquí — ya tiene su propio detector con histórico (scrapers/toysrus_feed.py,
 # tablas toysrus_precios/toysrus_productos, clave EAN). Tiendanimal ya publica por sale_price
