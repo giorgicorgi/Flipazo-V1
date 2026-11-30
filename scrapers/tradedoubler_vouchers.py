@@ -57,6 +57,10 @@ def _ms_to_iso(ms) -> str:
         return ""
 
 
+# Estado de la última llamada para el aviso al admin. None = fue bien.
+ULTIMO_ERROR = None
+
+
 def fetch_td_vouchers() -> list[dict]:
     """Vouchers/cupones activos de TD, curados (sin expirados, dedup por tienda+título,
     tope por tienda). list[dict] listo para la tabla `promociones`."""
@@ -64,10 +68,12 @@ def fetch_td_vouchers() -> list[dict]:
         print("   ⚠️ TRADEDOUBLER_VOUCHER_TOKEN no configurado — skip vouchers TD")
         return []
 
+    global ULTIMO_ERROR
     try:
         r = requests.get(f"{_API}?token={TD_VOUCHER_TOKEN}", timeout=40)
         if r.status_code != 200:
             print(f"   ⚠️ TD vouchers HTTP {r.status_code}: {r.text[:120]}")
+            ULTIMO_ERROR = (r.status_code, r.text[:200])
             return []
         crudas = r.json()
         if isinstance(crudas, dict):
@@ -76,7 +82,9 @@ def fetch_td_vouchers() -> list[dict]:
             crudas = []
     except Exception as e:
         print(f"   ❌ TD vouchers error: {e}")
+        ULTIMO_ERROR = (0, str(e)[:200])
         return []
+    ULTIMO_ERROR = None
 
     ahora = datetime.now(timezone.utc)
 

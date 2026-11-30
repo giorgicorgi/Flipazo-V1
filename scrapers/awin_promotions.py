@@ -53,6 +53,12 @@ def _limpiar_tienda(nombre: str) -> str:
     return _TIENDA_LIMPIA.get(nombre, (nombre or "").replace(" ES", "").strip())
 
 
+# Estado de la última llamada, para el aviso al admin (flipazo_main._vigilar_api_cupones).
+# None = fue bien; si no, (código HTTP o 0 si fue excepción, texto). El 3-nov-2026 caducó
+# el token y los cupones de AWIN estuvieron 4 semanas parados sin que nadie lo supiera.
+ULTIMO_ERROR = None
+
+
 def fetch_awin_promociones() -> list[dict]:
     """Devuelve las promos activas (joined, ES), curadas: sin expiradas, sin títulos
     duplicados por tienda y con tope por tienda. list[dict] listo para guardar/mostrar."""
@@ -66,6 +72,7 @@ def fetch_awin_promociones() -> list[dict]:
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
+    global ULTIMO_ERROR
     crudas: list[dict] = []
     try:
         page = 1
@@ -78,7 +85,10 @@ def fetch_awin_promociones() -> list[dict]:
             )
             if r.status_code != 200:
                 print(f"   ⚠️ AWIN promotions HTTP {r.status_code}: {r.text[:120]}")
-                break
+                ULTIMO_ERROR = (r.status_code, r.text[:200])
+                if page == 1:
+                    return []
+                break          # lo de las páginas anteriores sigue valiendo
             chunk = r.json().get("data") or []
             crudas.extend(chunk)
             if len(chunk) < 100:
@@ -86,7 +96,9 @@ def fetch_awin_promociones() -> list[dict]:
             page += 1
     except Exception as e:
         print(f"   ❌ AWIN promotions error: {e}")
+        ULTIMO_ERROR = (0, str(e)[:200])
         return []
+    ULTIMO_ERROR = None
 
     ahora = datetime.now(timezone.utc)
 

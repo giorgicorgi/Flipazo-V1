@@ -3593,18 +3593,59 @@ def actualizar_promociones():
     print(f"   🎟️  Promos: {len(promos)} activas en BD · {posteadas} nuevas posteadas en Telegram")
 
 
+# ── Vigilante de las APIs de cupones ───────────────────────────────────────────
+# El 3-nov-2026 caducó el token de AWIN: cada ciclo daba 401, se imprimía en el log
+# y nadie lo vio en 4 semanas. Ahora avisa al admin por Telegram:
+#   · token rechazado (401/403) → a la primera, con cómo arreglarlo;
+#   · cualquier otro fallo → solo si se repite 3 ciclos seguidos (los 5xx sueltos son ruido);
+#   · como mucho un aviso cada 24 h por fuente, y otro cuando vuelve a funcionar.
+_CUPONES_ARREGLO = {
+    "AWIN": "Token nuevo en https://ui.awin.com/awin-api → AWIN_API_TOKEN en el .env del servidor "
+            "(copia antes) → systemctl restart flipazo.service",
+    "Tradedoubler": "Token de tipo VOUCHERS/SITE en el panel de TD → TRADEDOUBLER_VOUCHER_TOKEN en el .env "
+                    "→ systemctl restart flipazo.service",
+}
+_cupones_vig: dict = {}   # fuente → {"fallos": n, "avisado": datetime | None}
+
+
+def _vigilar_api_cupones(fuente: str, error) -> None:
+    est = _cupones_vig.setdefault(fuente, {"fallos": 0, "avisado": None})
+    if error is None:
+        if est["avisado"]:
+            alertar_admin(f"Cupones de {fuente} funcionan otra vez", "La API vuelve a responder.")
+        est["fallos"], est["avisado"] = 0, None
+        return
+    est["fallos"] += 1
+    codigo, texto = error
+    de_token = codigo in (401, 403)
+    if not de_token and est["fallos"] < 3:
+        return
+    if est["avisado"] and datetime.now() - est["avisado"] < timedelta(hours=24):
+        return
+    est["avisado"] = datetime.now()
+    motivo = "token rechazado o caducado" if de_token else f"falla {est['fallos']} ciclos seguidos"
+    alertar_admin(f"API de cupones de {fuente}: {motivo}",
+                  f"HTTP {codigo or 'sin respuesta'}: {texto}\n\nCómo arreglarlo: {_CUPONES_ARREGLO[fuente]}")
+
+
 def await_safe_fetch_promos():
     """Promos/cupones combinados: AWIN Promotions + Tradedoubler Vouchers. Cada fetcher
     es resiliente (si falla devuelve []); se combinan para la tabla `promociones`."""
     promos: list[dict] = []
+    import scrapers.awin_promotions as _awp
+    import scrapers.tradedoubler_vouchers as _tdv
     try:
         promos += fetch_awin_promociones()
+        _vigilar_api_cupones("AWIN", _awp.ULTIMO_ERROR)
     except Exception as e:
         print(f"   ⚠️  AWIN promos fetch: {e}")
+        _vigilar_api_cupones("AWIN", (0, str(e)[:200]))
     try:
         promos += fetch_td_vouchers()
+        _vigilar_api_cupones("Tradedoubler", _tdv.ULTIMO_ERROR)
     except Exception as e:
         print(f"   ⚠️  TD vouchers fetch: {e}")
+        _vigilar_api_cupones("Tradedoubler", (0, str(e)[:200]))
     return promos
 
 
