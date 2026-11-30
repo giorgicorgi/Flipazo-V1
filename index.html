@@ -3725,12 +3725,24 @@
     .bf--nav .bf__tile--hero > *:not(.bf__glow):not(.nav__nieve) { position: relative; }
     @media (max-width: 767px) {
       .bf--nav { padding-top: 6px; }
+      .nav__tabs { padding: 0 14px 8px; }
+      .nav__tab { font-size: 13px; padding: 9px 14px; }
       /* "de Navidad" ocupa todo el ancho: los juguetes flotando no caben al lado
          del título como en Black Friday y empujaban el botón fuera de la tarjeta */
       .bf--nav .bf__tile--hero > .bf__stack { display: none; }
       .bf--nav .bf__title { font-size: 40px; }
       .nav__cuenta { margin-top: auto; }
     }
+    .nav__tabs { display: flex; gap: 8px; padding: 0 2px 10px; overflow-x: auto; scrollbar-width: none; }
+    .nav__tabs::-webkit-scrollbar { display: none; }
+    .nav__tab {
+      flex: none; border: 1px solid var(--border, #E5E7EB); background: var(--card-bg, #fff); color: var(--ink, #111);
+      font: 800 14px/1 var(--sans); padding: 10px 16px; border-radius: 999px; cursor: pointer;
+      transition: background .2s ease, color .2s ease, border-color .2s ease;
+    }
+    .nav__tab--on { background: #0B2A20; border-color: #0B2A20; color: #fff; }
+    @media (hover: hover) { .nav__tab:not(.nav__tab--on):hover { border-color: #0B2A20; } }
+    .nav__track--cargando { opacity: .45; transition: opacity .2s ease; }
     @media (prefers-reduced-motion: reduce) { .nav__nieve { display: none; } }
   </style>
   <section class="bf" id="js-bf" hidden aria-label="Black Friday en Flipazo">
@@ -3741,7 +3753,13 @@
     </div>
   </section>
 
-  <section class="bf bf--nav" id="js-nav" hidden aria-label="Juguetes para regalar en Navidad">
+  <section class="bf bf--nav" id="js-nav" hidden aria-label="Regalos de Navidad">
+    <div class="nav__tabs" role="tablist" aria-label="Tipo de regalo">
+      <button class="nav__tab nav__tab--on" type="button" role="tab" aria-selected="true" data-tema="juguetes" onclick="_navPestana('juguetes')">🧸 Juguetes</button>
+      <button class="nav__tab" type="button" role="tab" aria-selected="false" data-tema="tecnologia" onclick="_navPestana('tecnologia')">🎧 Tecnología</button>
+      <button class="nav__tab" type="button" role="tab" aria-selected="false" data-tema="moda" onclick="_navPestana('moda')">👟 Moda</button>
+      <button class="nav__tab" type="button" role="tab" aria-selected="false" data-tema="deportes" onclick="_navPestana('deportes')">🎾 Deportes</button>
+    </div>
     <div class="bf__wrap">
       <button class="bf__arrow bf__arrow--prev" type="button" aria-label="Anterior" hidden onclick="_navScroll(-1)">‹</button>
       <div class="bf__track" id="js-nav-track"></div>
@@ -7676,6 +7694,14 @@
     return false;
   }
 
+  // Producto flotante del panel grande: si falla la reducida y también la original,
+  // fuera (un recuadro blanco vacío en lo primero que se ve del banner queda fatal)
+  function _bfFloatRota(img) {
+    if (_bfImgFallo(img)) return;
+    const f = img.closest(".bf__float");
+    if (f) f.remove();
+  }
+
   function _bfThumb(d) {
     return `<a class="bf__th" href="${esc(d.url_affiliate)}" data-track="${esc(d.id)}" data-id="${esc(d.id)}" target="_blank" rel="noopener sponsored" title="${esc(marcaPrimero(d.titulo || ""))}">
       <span class="bf__th-img">${_bfImgTag(d, false, `alt="${esc(marcaPrimero(d.titulo || ""))}" loading="lazy" onerror="_bfImgRota(this)"`)}</span>
@@ -7736,7 +7762,7 @@
       <div class="bf__count" id="js-bf-count" aria-label="Tiempo restante"></div>
       <div class="bf__stack" aria-hidden="true">${floats.map((d, k) =>
         `<a class="bf__float" style="--d:${k * -1.6}s" href="${esc(d.url_affiliate)}" data-track="${esc(d.id)}" target="_blank" rel="noopener sponsored" tabindex="-1">
-          ${_bfImgTag(d, true, `alt="" onerror="_bfImgFallo(this)"`)}<span class="bf__badge">−${d.descuento_pct}%</span></a>`).join("")}</div>
+          ${_bfImgTag(d, true, `alt="" onerror="_bfFloatRota(this)"`)}<span class="bf__badge">−${d.descuento_pct}%</span></a>`).join("")}</div>
       <button class="bf__cta" type="button" onclick="mhomeSort('descuento')">Ver los mayores descuentos <span aria-hidden="true">→</span></button>
     </div>`;
     tiles.push(hero);
@@ -7948,47 +7974,118 @@
   var _NAV_INI = Date.parse("2026-11-29T00:00:00+01:00");
   var _NAV_FIN = Date.parse("2027-01-07T00:00:00+01:00");   // Reyes incluido
   var _NAV_NOCHEBUENA = Date.parse("2026-12-24T00:00:00+01:00");
-  var _navDeals = null, _navPidiendo = false, _navRendered = false, _navPools = {};
+  var _navCache = {}, _navPidiendo = {}, _navTema = "juguetes", _navPintado = "", _navPools = {};
   var _navVisible = false, _navObs = null, _navTimer = 0;
 
-  var _NAV_TEMAS = [
-    { id: "nav_lego",  h: "LEGO y Playmobil",       test: d => d.regalo === "juguete" && /\blego\b|playmobil/i.test(d.titulo) },
-    { id: "nav_mesa",  h: "Juegos de mesa y puzzles", test: d => d.regalo === "juguete" && /juego de mesa|juego de dados|juego de cartas|juego para \d|juego electr[oó]nico|monopoly|cluedo|jenga|puzzle|puzle|\d\s*jugadores/i.test(d.titulo) },
-    { id: "nav_video", h: "Videojuegos",            test: d => d.regalo === "videojuego" },
-    { id: "nav_munec", h: "Muñecas y peluches",     test: d => d.regalo === "juguete" && /barbie|mu[ñn]eca|peluche|nenuco|pinypon|fuzzy|casa de mu/i.test(d.titulo) },
-    { id: "nav_figur", h: "Figuras y coches",       test: d => d.regalo === "juguete" && /funko|figura|hot wheels|jurassic|bandai|coche|veh[ií]culo|cami[oó]n/i.test(d.titulo) },
-    { id: "nav_peque", h: "Para los más peques",    test: d => d.regalo === "juguete" && /fisher|vtech|clementoni|play-?doh|beb[eé]|\bmeses\b|baby/i.test(d.titulo) },
-    { id: "nav_aire",  h: "Nerf y al aire libre",   test: d => d.regalo === "juguete" && /nerf|super soaker|lanzador|teledirigid|radiocontrol/i.test(d.titulo) },
-    { id: "nav_15",    h: "Detalles de menos de 15 €", test: d => (d.precio_actual || 0) < 15 },
-  ];
+  // Cuatro escaparates de regalos en el mismo sitio, con pestañas (30-nov). Cada
+  // pestaña pide sus productos a /api/deals/navidad?tema=… la primera vez que se abre.
+  var _NAV_PESTANAS = {
+    juguetes: {
+      eyebrow: "Juguetes para regalar", go: "mhomeCat('juguetes')", cta: "Ver todos los juguetes",
+      lead: "Juguetes y videojuegos <b>a −40% o más</b>, con el descuento contrastado con su historial.",
+      flota: d => d.regalo === "juguete" && d.precio_actual >= 10,
+      temas: [
+        { id: "nav_lego",  h: "LEGO y Playmobil",       test: d => d.regalo === "juguete" && /\blego\b|playmobil/i.test(d.titulo) },
+        { id: "nav_mesa",  h: "Juegos de mesa y puzzles", test: d => d.regalo === "juguete" && /juego de mesa|juego de dados|juego de cartas|juego para \d|juego electr[oó]nico|monopoly|cluedo|jenga|puzzle|puzle|\d\s*jugadores/i.test(d.titulo) },
+        { id: "nav_video", h: "Videojuegos",            test: d => d.regalo === "videojuego", go: "mhomeSubcat('tecnologia','gaming')" },
+        { id: "nav_munec", h: "Muñecas y peluches",     test: d => d.regalo === "juguete" && /barbie|mu[ñn]eca|peluche|nenuco|pinypon|fuzzy|casa de mu/i.test(d.titulo) },
+        { id: "nav_figur", h: "Figuras y coches",       test: d => d.regalo === "juguete" && /funko|figura|hot wheels|jurassic|bandai|coche|veh[ií]culo|cami[oó]n/i.test(d.titulo) },
+        { id: "nav_peque", h: "Para los más peques",    test: d => d.regalo === "juguete" && /fisher|vtech|clementoni|play-?doh|beb[eé]|\bmeses\b|baby/i.test(d.titulo) },
+        { id: "nav_aire",  h: "Nerf y al aire libre",   test: d => d.regalo === "juguete" && /nerf|super soaker|lanzador|teledirigid|radiocontrol/i.test(d.titulo) },
+        { id: "nav_15",    h: "Detalles de menos de 15 €", test: d => (d.precio_actual || 0) < 15 },
+      ],
+    },
+    tecnologia: {
+      eyebrow: "Tecnología para regalar", go: "mhomeCat('tecnologia')", cta: "Ver toda la electrónica",
+      lead: "Auriculares, relojes, altavoces y más <b>a −40% o más</b>, con el descuento contrastado con su historial.",
+      flota: d => d.precio_actual >= 25,
+      temas: [
+        { id: "tec_auri",   h: "Auriculares",            test: d => /auricular|airpods|cascos|\bbuds\b/i.test(d.titulo) },
+        { id: "tec_reloj",  h: "Relojes inteligentes",   test: d => /smartwatch|reloj inteligente|\bwatch\b|pulsera de actividad|fitbit|amazfit/i.test(d.titulo) },
+        { id: "tec_sonido", h: "Altavoces y sonido",     test: d => /altavoz|barra de sonido|soundbar|tocadiscos/i.test(d.titulo) },
+        { id: "tec_gaming", h: "Gaming",                 test: d => /consola|\bmando\b|teclado|rat[oó]n|gaming|\bps5\b|xbox|nintendo/i.test(d.titulo) },
+        { id: "tec_foto",   h: "Foto y vídeo",           test: d => /c[aá]mara|gopro|\bdron|instax/i.test(d.titulo) },
+        { id: "tec_tablet", h: "Tablets y lectores",     test: d => /tablet|\bipad\b|kindle|e-?reader/i.test(d.titulo) },
+        { id: "tec_tele",   h: "Tele e imagen",          test: d => /televisor|smart ?tv|\btv\b|proyector|monitor|fire tv|chromecast/i.test(d.titulo) },
+        { id: "tec_30",     h: "Detalles de menos de 30 €", test: d => (d.precio_actual || 0) < 30 },
+      ],
+    },
+    moda: {
+      eyebrow: "Moda para regalar", go: "mhomeCat('moda')", cta: "Ver toda la moda",
+      lead: "Zapatillas, bolsos, relojes y abrigos <b>a −40% o más</b>, con el descuento contrastado con su historial.",
+      flota: d => d.precio_actual >= 25,
+      temas: [
+        { id: "mod_zapas",  h: "Zapatillas",             test: d => /zapatilla|sneaker/i.test(d.titulo) },
+        { id: "mod_abrigo", h: "Abrigos y chaquetas",    test: d => /abrigo|chaqueta|plum[ií]fero|parka|cazadora|chaquet[oó]n/i.test(d.titulo) },
+        { id: "mod_bolso",  h: "Bolsos y mochilas",      test: d => /bolso|mochila|bandolera/i.test(d.titulo) },
+        { id: "mod_punto",  h: "Sudaderas y jerséis",    test: d => /sudadera|jersey|jers[eé]i|c[aá]rdigan/i.test(d.titulo) },
+        { id: "mod_reloj",  h: "Relojes",                test: d => /\breloj\b/i.test(d.titulo) },
+        { id: "mod_perf",   h: "Perfumes",               test: d => /perfume|eau de|colonia|parfum/i.test(d.titulo) },
+        { id: "mod_botas",  h: "Botas y botines",        test: d => /\bbotas?\b|botines?|bot[ií]n/i.test(d.titulo) },
+        { id: "mod_compl",  h: "Complementos",           test: d => /cartera|monedero|cintur[oó]n|bufanda|guantes|gorro|gafas/i.test(d.titulo) },
+      ],
+    },
+    deportes: {
+      eyebrow: "Deporte para regalar", go: "mhomeCat('deportes')", cta: "Ver todo el deporte",
+      lead: "Running, pádel, montaña y más <b>a −40% o más</b>, con el descuento contrastado con su historial.",
+      flota: d => d.precio_actual >= 25,
+      temas: [
+        { id: "dep_run",   h: "Running",                test: d => /running|\btrail\b|correr/i.test(d.titulo) },
+        { id: "dep_padel", h: "Pádel y raqueta",        test: d => /p[aá]del|\bpala\b|raqueta|tenis/i.test(d.titulo) },
+        { id: "dep_mont",  h: "Montaña",                test: d => /monta[ñn]a|trekking|senderismo|forro polar|plum[ií]fero|gore-?tex|softshell|frontal|saco de dormir/i.test(d.titulo) },
+        { id: "dep_reloj", h: "Relojes deportivos",     test: d => /garmin|polar\b|suunto|coros|forerunner|fenix|puls[oó]metro/i.test(d.titulo) },
+        { id: "dep_zapas", h: "Zapatillas",             test: d => /zapatilla/i.test(d.titulo) && !/running|\btrail\b/i.test(d.titulo) },
+        { id: "dep_bici",  h: "Ciclismo",               test: d => /\bbici|ciclismo|maillot|culotte|casco/i.test(d.titulo) },
+        { id: "dep_fit",   h: "Fitness en casa",        test: d => /mancuerna|kettlebell|esterilla|yoga|pesas|fitness/i.test(d.titulo) },
+        { id: "dep_30",    h: "Detalles de menos de 30 €", test: d => (d.precio_actual || 0) < 30 },
+      ],
+    },
+  };
 
   function _navDebeVerse() {
     const n = Date.now();
     return n >= _NAV_INI && n < _NAV_FIN && shouldShowHero() && !_paraTiView;
   }
 
+  function _navPedir(tema) {
+    if (_navCache[tema] || _navPidiendo[tema] || USE_MOCK) return;
+    _navPidiendo[tema] = true;
+    fetch(API_BASE + "/api/deals/navidad?tema=" + tema)
+      .then(r => r.ok ? r.json() : [])
+      .then(d => { _navCache[tema] = Array.isArray(d) ? d : []; })
+      .catch(() => { _navCache[tema] = []; })
+      .finally(() => { _navPidiendo[tema] = false; if (tema === _navTema) _navUpdate(); });
+  }
+
   function _navUpdate() {
     const el = document.getElementById("js-nav");
     if (!el) return;
     if (!_navDebeVerse()) { el.hidden = true; return; }
-    if (!_navDeals) {
-      if (!_navPidiendo && !USE_MOCK) {
-        _navPidiendo = true;
-        fetch(API_BASE + "/api/deals/navidad")
-          .then(r => r.ok ? r.json() : [])
-          .then(d => { _navDeals = Array.isArray(d) ? d : []; _navUpdate(); })
-          .catch(() => { _navDeals = []; });
-      }
-      return;
-    }
-    if (_navDeals.length < 8) { el.hidden = true; return; }
+    const deals = _navCache[_navTema];
+    if (!deals) { _navPedir(_navTema); return; }
+    // Si la 1ª pestaña viene casi vacía (API caída), no se enseña la sección
+    if (deals.length < 8 && !_navPintado) { el.hidden = true; return; }
     const arriba = el.getBoundingClientRect().top < 0;
     const antes = document.documentElement.scrollHeight;
-    if (!_navRendered) _navRender(_navDeals);
+    if (_navPintado !== _navTema) _navRender(deals);
     if (el.hidden) el.hidden = false;
     _navArrancar();
     const delta = document.documentElement.scrollHeight - antes;
     if (arriba && delta) window.scrollBy({ top: delta, behavior: "instant" });
+  }
+
+  function _navPestana(tema) {
+    if (!_NAV_PESTANAS[tema] || tema === _navTema) return;
+    _navTema = tema;
+    document.querySelectorAll("#js-nav .nav__tab").forEach(b => {
+      const on = b.dataset.tema === tema;
+      b.classList.toggle("nav__tab--on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    const track = document.getElementById("js-nav-track");
+    if (track) track.scrollTo({ left: 0, behavior: "instant" });
+    if (_navCache[tema]) _navRender(_navCache[tema]);
+    else { if (track) track.classList.add("nav__track--cargando"); _navPedir(tema); }
   }
 
   function _navCuenta() {
@@ -8014,13 +8111,13 @@
   function _navRender(deals) {
     const track = document.getElementById("js-nav-track");
     if (!track) return;
+    const P = _NAV_PESTANAS[_navTema];
     const orden = _bfOrdenar(deals);
     const usados = new Set();
     _navPools = {};
 
-    // Tres juguetes flotando (de tiendas distintas si se puede), los de más %
-    const top = orden.filter(d => d.regalo === "juguete" && d.precio_actual >= 10)
-      .sort((a, b) => (b.descuento_pct || 0) - (a.descuento_pct || 0));
+    // Tres productos flotando (de tiendas distintas si se puede), los de más %
+    const top = orden.filter(P.flota).sort((a, b) => (b.descuento_pct || 0) - (a.descuento_pct || 0));
     const floats = [], tiendas = new Set();
     for (const d of top) { if (floats.length < 3 && !tiendas.has(d.tienda)) { floats.push(d); tiendas.add(d.tienda); } }
     for (const d of top) { if (floats.length < 3 && !floats.includes(d)) floats.push(d); }
@@ -8030,18 +8127,18 @@
     const tiles = [`<div class="bf__tile bf__tile--hero" style="--i:${i++}">
       <div class="bf__glow" aria-hidden="true"></div>
       ${_bfReduce ? "" : _navNieve()}
-      <span class="bf__eyebrow"><i class="bf__dot" aria-hidden="true"></i>Juguetes para regalar</span>
+      <span class="bf__eyebrow"><i class="bf__dot" aria-hidden="true"></i>${P.eyebrow}</span>
       <h2 class="bf__title"><span>Regalos</span><span>de Navidad</span></h2>
-      <p class="bf__lead">Juguetes y videojuegos <b>a −40% o más</b>, con el descuento contrastado con su historial.</p>
+      <p class="bf__lead">${P.lead}</p>
       <div class="nav__cuenta" id="js-nav-cuenta">${_navCuenta()}</div>
       <div class="bf__stack" aria-hidden="true">${floats.map((d, k) =>
         `<a class="bf__float" style="--d:${k * -1.6}s" href="${esc(d.url_affiliate)}" data-track="${esc(d.id)}" target="_blank" rel="noopener sponsored" tabindex="-1">
-          ${_bfImgTag(d, true, `alt="" onerror="_bfImgFallo(this)"`)}<span class="bf__badge">−${d.descuento_pct}%</span></a>`).join("")}</div>
-      <button class="bf__cta" type="button" onclick="mhomeCat('juguetes')">Ver todos los juguetes <span aria-hidden="true">→</span></button>
+          ${_bfImgTag(d, true, `alt="" onerror="_bfFloatRota(this)"`)}<span class="bf__badge">−${d.descuento_pct}%</span></a>`).join("")}</div>
+      <button class="bf__cta" type="button" onclick="${P.go}">${P.cta} <span aria-hidden="true">→</span></button>
     </div>`];
 
     let n = 0;
-    for (const t of _NAV_TEMAS) {
+    for (const t of P.temas) {
       const pool = orden.filter(t.test);
       const salida = pool.filter(d => !usados.has(d.id)).slice(0, 4);
       if (salida.length < 4) continue;
@@ -8049,7 +8146,7 @@
       _navPools[t.id] = { cola: pool.filter(d => !salida.includes(d)).concat(salida), ptr: 0 };
       const maxPct = Math.max(...pool.map(d => d.descuento_pct || 0));
       const tono = ["", " bf__tile--red", "", " bf__tile--oro"][n++ % 4];
-      const go = t.id === "nav_video" ? "mhomeSubcat('tecnologia','gaming')" : "mhomeCat('juguetes')";
+      const go = t.go || P.go;
       tiles.push(`<div class="bf__tile${tono}" style="--i:${i++}" data-tema="${t.id}">
         <a class="bf__head" href="#" onclick="event.preventDefault();${go}">
           <h3 class="bf__h">${t.h}</h3><span class="bf__upto">hasta −${maxPct}%</span>
@@ -8058,8 +8155,9 @@
         <a class="bf__more" href="#" onclick="event.preventDefault();${go}">Ver todo ›</a>
       </div>`);
     }
+    track.classList.remove("nav__track--cargando");
     track.innerHTML = tiles.join("");
-    _navRendered = true;
+    _navPintado = _navTema;
     _navFlechas();
   }
 
