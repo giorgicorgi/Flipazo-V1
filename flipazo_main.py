@@ -4093,6 +4093,14 @@ async def run_pipeline(modo: str = "completo"):
             else:
                 productos = await scrape_todas_las_tiendas(browser)
 
+            # ── "En su precio mínimo": precio de Amazon de los vigilados ──
+            # Antes del return: también tiene que correr en ciclos sin productos.
+            try:
+                from scrapers.vigilados import vigilar_amazon
+                await vigilar_amazon(browser, _extraer_precios_busqueda, max_por_ciclo=10)
+            except Exception as e:
+                print(f"   ⚠️  vigilados Amazon: {e}")
+
             if not productos:
                 print("⚠️  Sin productos en este ciclo.")
                 return

@@ -224,6 +224,29 @@ def registrar_mediamarkt(raw: list) -> int:
         return 0
 
 
+def indice_ean() -> dict:
+    """{ean sin ceros a la izquierda: slug}."""
+    with sqlite3.connect(DB_PATH) as con:
+        _init(con)
+        return {e.lstrip("0"): s for s, e in con.execute("SELECT slug, ean FROM vigilados_ean")}
+
+
+def registrar_tiendas(vig: dict) -> int:
+    """vig = {(slug, tienda): (precio, url, titulo, imagen)} → una fila por producto/tienda/día."""
+    por_tienda: dict = {}
+    for (slug, tienda), v in vig.items():
+        por_tienda.setdefault(tienda, {})[slug] = v
+    total = 0
+    for tienda, mejor in por_tienda.items():
+        try:
+            n = _guardar(mejor, tienda)
+            total += n
+            print(f"   👁️  Vigilados: {tienda} {n} productos con precio hoy")
+        except Exception as e:
+            print(f"   ⚠️  vigilados {tienda}: {e}")
+    return total
+
+
 def registrar_por_ean(raw: list, tienda: str) -> int:
     """Feeds sin los mismos títulos (PCBox…): se cruza por EAN aprendido de MediaMarkt."""
     try:
@@ -255,3 +278,142 @@ def registrar_por_ean(raw: list, tienda: str) -> int:
     except Exception as e:
         print(f"   ⚠️  vigilados {tienda}: {e}")
         return 0
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# AMAZON — por ASIN. Amazon no tiene feed: se lee la tarjeta de búsqueda, como el
+# resto del pipeline (las fichas /dp/ dan CAPTCHA desde Hetzner; la búsqueda no).
+#   1) Una vez por producto: se busca su EAN en Amazon y se guarda el ASIN, solo si el
+#      título coincide (marca + modelo) y el precio es razonable frente a MediaMarkt.
+#   2) Cada día: búsqueda por ASIN → precio. Pocos por ciclo (Amazon frena a partir de
+#      ~30 búsquedas seguidas) y cada producto una sola vez al día.
+# ══════════════════════════════════════════════════════════════════════════════
+import urllib.parse as _up
+
+_VARIANTES = {"pro", "max", "plus", "ultra", "mini", "air", "lite", "fe", "slim", "classic", "+"}
+_GENERICAS = {"gen", "wi", "fi", "gb", "con", "de", "la", "el", "y", "bt", "mm", "pack", "ª"}
+
+
+def _palabras(nombre: str) -> list:
+    n = re.sub(r"\([^)]*\)", " ", nombre.lower())          # fuera capacidades entre paréntesis
+    return [w for w in re.findall(r"[a-z0-9áéíóúñ+]+", n) if len(w) >= 2 and w not in _GENERICAS]
+
+
+def _coincide(nombre: str, titulo_amazon: str, por_ean: bool = False) -> bool:
+    """Buscando por nombre: TODAS las palabras del nombre en el título de Amazon.
+    Buscando por EAN el resultado ya es ese producto: basta con 2 palabras (el precio
+    se comprueba aparte), porque Amazon escribe "LG OLED65C54LA" y no "OLED C5 65"."""
+    t = titulo_amazon.lower()
+    pal = _palabras(nombre)
+    # "iPhone 17" no es "iPhone 17 Pro": una variante en el modelo (principio del título)
+    # que nuestro nombre no tiene descarta el resultado
+    extra = set(re.findall(r"[a-z0-9+]+", t[:60])) & _VARIANTES
+    if extra - set(_palabras(nombre)):
+        return False
+    hay = [w for w in pal if re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", t)]
+    return bool(pal) and (len(hay) >= min(2, len(pal)) if por_ean else len(hay) == len(pal))
+
+
+def _init_asin(con):
+    con.execute("""CREATE TABLE IF NOT EXISTS vigilados_asin (
+        slug TEXT PRIMARY KEY, asin TEXT, titulo TEXT, buscado_en TEXT)""")
+
+
+async def _tarjetas(page, url):
+    await page.goto(url, timeout=25000, wait_until="domcontentloaded")
+    return await page.locator('[data-component-type="s-search-result"][data-asin]').all()
+
+
+async def _titulo_tarjeta(card) -> str:
+    for sel in ("h2 span", "h2 a span", ".a-text-normal"):
+        loc = card.locator(sel)
+        if await loc.count() > 0:
+            t = (await loc.first.inner_text()).strip()
+            if t:
+                return t
+    return ""
+
+
+async def vigilar_amazon(context, extraer_precios, max_por_ciclo: int = 10) -> int:
+    """Precio de Amazon de los productos vigilados. `extraer_precios` es
+    flipazo_main._extraer_precios_busqueda (ya descarta el precio por unidad)."""
+    hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with sqlite3.connect(DB_PATH) as con:
+        _init(con); _init_asin(con)
+        asins = {s: a for s, a in con.execute("SELECT slug, asin FROM vigilados_asin")}
+        hechos = {s for (s,) in con.execute(
+            "SELECT slug FROM vigilados_precios WHERE tienda='Amazon' AND fecha=?", (hoy,))}
+        ref_mm = {s: p for s, p in con.execute(
+            "SELECT slug, MIN(precio) FROM vigilados_precios WHERE tienda!='Amazon' "
+            "AND fecha >= date('now','-7 days') GROUP BY slug")}
+        eans = {}
+        for s, e in con.execute("SELECT slug, ean FROM vigilados_ean"):
+            eans.setdefault(s, e)
+        # Búsqueda de ASIN fallida: no reintentar hasta pasados 7 días
+        buscados = {s for (s,) in con.execute(
+            "SELECT slug FROM vigilados_asin WHERE asin IS NULL AND buscado_en >= date('now','-7 days')")}
+
+    nombres = {s: n for s, n, _c, _r in LISTA}
+    pendientes = [s for s, *_ in LISTA if s not in hechos and not (s not in asins and s in buscados)]
+    pendientes = [s for s in pendientes if asins.get(s)] + [s for s in pendientes if s not in asins]
+    if not pendientes:
+        return 0
+
+    page = await context.new_page()
+    precios, nuevos_asin, n = {}, [], 0
+    try:
+        for slug in pendientes[:max_por_ciclo]:
+            n += 1
+            asin = asins.get(slug)
+            try:
+                if not asin:
+                    # 1) Descubrir el ASIN: por EAN y, si no sale, por nombre
+                    asin_ok, tit_ok = None, ""
+                    consultas = ([eans[slug]] if slug in eans else []) + [re.sub(r"\([^)]*\)", "", nombres[slug]).strip()]
+                    for q in consultas:
+                        por_ean = q.isdigit()
+                        for card in (await _tarjetas(page, "https://www.amazon.es/s?k=" + _up.quote(q)))[:3 if por_ean else 6]:
+                            a = await card.get_attribute("data-asin") or ""
+                            tit = await _titulo_tarjeta(card)
+                            if len(a) != 10 or not _coincide(nombres[slug], tit, por_ean):
+                                continue
+                            p, _ = await extraer_precios(card)
+                            ref = ref_mm.get(slug)
+                            if p <= 0 or (ref and not (0.6 * ref <= p <= 1.4 * ref)):
+                                continue        # otro tamaño/capacidad, o un accesorio
+                            asin_ok, tit_ok = a, tit
+                            precios[slug] = (p, f"https://www.amazon.es/dp/{a}?tag=flipazo-21", tit[:200], "")
+                            break
+                        if asin_ok:
+                            break
+                    nuevos_asin.append((slug, asin_ok, tit_ok[:200], hoy))
+                    continue
+                # 2) Precio del día por ASIN
+                for card in await _tarjetas(page, "https://www.amazon.es/s?k=" + asin):
+                    if (await card.get_attribute("data-asin")) != asin:
+                        continue
+                    p, _ = await extraer_precios(card)
+                    if p > 0:
+                        img = ""
+                        im = card.locator("img.s-image")
+                        if await im.count() > 0:
+                            src = await im.first.get_attribute("src") or ""
+                            img = "" if src.startswith("data:") else src
+                        precios[slug] = (p, f"https://www.amazon.es/dp/{asin}?tag=flipazo-21",
+                                         (await _titulo_tarjeta(card))[:200], img)
+                    break
+            except Exception as e:
+                print(f"   ⚠️  vigilados Amazon {slug}: {str(e)[:80]}")
+    finally:
+        await page.close()
+
+    if nuevos_asin:
+        with sqlite3.connect(DB_PATH) as con:
+            _init_asin(con)
+            con.executemany("INSERT OR REPLACE INTO vigilados_asin (slug, asin, titulo, buscado_en) "
+                            "VALUES (?, ?, ?, ?)", nuevos_asin)
+    guardados = _guardar(precios, "Amazon")
+    encontrados = sum(1 for _s, a, _t, _f in nuevos_asin if a)
+    print(f"   👁️  Vigilados Amazon: {n} consultas · {guardados} precios · "
+          f"{encontrados}/{len(nuevos_asin)} ASIN nuevos")
+    return guardados

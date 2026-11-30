@@ -312,6 +312,16 @@ def fetch_awin_productos(
             for i, lector in enumerate(lectores, 1):
                 yield from _rows_seguras(lector, "feed principal" if i == 1 else f"feed {i}")
 
+        # "En su precio mínimo": EAN de los productos vigilados (aprendidos de MediaMarkt).
+        # El feed trae la columna `ean` desde el 30-nov-2026: Carrefour la rellena en todo
+        # su catálogo; El Corte Inglés y Brico Dépôt la mandan vacía.
+        try:
+            from scrapers.vigilados import indice_ean
+            _vig_idx = indice_ean()
+        except Exception:
+            _vig_idx = {}
+        _vig: dict = {}   # (slug, tienda) → (precio, url, titulo, imagen)
+
         for row in _todas_las_filas():
             tienda = _MERCHANT_MAP.get((row.get("merchant_name") or "").strip())
             if not tienda:
@@ -319,6 +329,13 @@ def fetch_awin_productos(
             cur = _to_float(row.get("search_price"))
             if cur <= 0:
                 continue
+            if _vig_idx:
+                _e = (row.get("ean") or "").strip().lstrip("0")
+                _slug = _vig_idx.get(_e) if _e else None
+                if _slug and ((_slug, tienda) not in _vig or cur < _vig[(_slug, tienda)][0]):
+                    _vig[(_slug, tienda)] = (cur, row.get("aw_deep_link") or "",
+                                             (row.get("product_name") or "")[:200],
+                                             row.get("merchant_image_url") or row.get("aw_image_url") or "")
 
             # ── Tiendas solo-histórico (ECI/Zalando/Deporte/Brico) ───────────────
             # Registrar precio actual + detectar bajada ≥X% vs su propio máximo histórico.
@@ -413,6 +430,12 @@ def fetch_awin_productos(
         n_detect = sum(detect_cnt.values())
         detalle = f" (incl. {n_detect} por bajada histórica: {dict(detect_cnt)})" if n_detect else ""
         print(f"   ✅ AWIN: {len(publicables)} deals publicables{detalle} · {n} filas · {len(obs)} obs histórico")
+        if _vig:
+            try:
+                from scrapers.vigilados import registrar_tiendas
+                registrar_tiendas(_vig)
+            except Exception as e:
+                print(f"   ⚠️  vigilados AWIN: {e}")
         return publicables
 
     except Exception as e:
