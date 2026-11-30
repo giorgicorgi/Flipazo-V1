@@ -313,8 +313,10 @@ def _coincide(nombre: str, titulo_amazon: str, por_ean: bool = False) -> bool:
     cap = {c.replace(" ", "") for c in re.findall(r"\b(\d+\s?(?:gb|tb))\b", nombre.lower())}
     if cap:
         en_t = {c.replace(" ", "") for c in re.findall(r"\b(\d+\s?(?:gb|tb))\b", t)}
-        # 8 GB / 12 GB de RAM no cuentan como almacenamiento
-        en_t = {c for c in en_t if not (c.endswith("gb") and int(c[:-2]) <= 16)}
+        # 8 GB / 12 GB de RAM no cuentan como almacenamiento… salvo que lo vigilado sea
+        # justo de esa capacidad (Kindle de 16 GB)
+        if all(int(c[:-2]) > 16 for c in cap if c.endswith("gb")):
+            en_t = {c for c in en_t if not (c.endswith("gb") and int(c[:-2]) <= 16)}
         if not cap & en_t or en_t - cap:
             return False
     pal = _palabras(nombre)
@@ -322,6 +324,8 @@ def _coincide(nombre: str, titulo_amazon: str, por_ean: bool = False) -> bool:
     # que nuestro nombre no tiene descarta el resultado
     extra = set(re.findall(r"[a-z0-9+]+", t[:60])) & _VARIANTES
     if extra - set(_palabras(nombre)):
+        return False
+    if re.search(r"[a-z0-9]\+", t[:60]) and "+" not in nombre:       # "Note 15 Pro+", "S26+"
         return False
     hay = [w for w in pal if re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", t)]
     return bool(pal) and (len(hay) >= min(2, len(pal)) if por_ean else len(hay) == len(pal))
