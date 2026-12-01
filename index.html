@@ -305,6 +305,12 @@
     }
     .sort-tab--cupones:hover { background: var(--brand); color: #fff; }
     @media (max-width: 640px) { .sort-tab--cupones { padding: 6px 11px; font-size: 12px; } }
+    /* Casilla "Ocultar expiradas" en la barra (1-dic-2026): decisión del usuario, apagada por defecto */
+    .sort-tab--exp { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+    .sort-tab--exp input, .mquick__chip--exp input {
+      width: 15px; height: 15px; margin: 0; accent-color: var(--teal); cursor: pointer; flex-shrink: 0;
+    }
+    .mquick__chip--exp { gap: 7px; user-select: none; }
 
     .header-nav__live {
       display: flex;
@@ -3133,6 +3139,7 @@
       </label>
       <button class="sort-tab sort-tab--lowcost" id="js-lowcost-chip" type="button" aria-pressed="false" data-lowcost="25">💸 Menos de 25€</button>
       <a href="/cupones" class="sort-tab sort-tab--cupones">🎟️ Cupones</a>
+      <label class="sort-tab sort-tab--exp"><input type="checkbox" class="js-ocultar-exp"> Ocultar expiradas</label>
       <!-- "Para Revender" oculto: sin productos por ahora. Lógica intacta para reactivar (premium). -->
     </nav>
 
@@ -3202,6 +3209,7 @@
   <nav class="mquick" aria-label="Atajos">
     <button class="mquick__chip mquick__chip--top" type="button" data-lowcost="25" data-on="mquick__chip--on" aria-pressed="false">💸 Menos de 25 €</button>
     <a class="mquick__chip" href="/cupones">🎟️ Cupones</a>
+    <label class="mquick__chip mquick__chip--exp"><input type="checkbox" class="js-ocultar-exp"> Ocultar expiradas</label>
   </nav>
 
   <!-- ── SEARCH ACTIVE BANNER ──────────────────────────────────── -->
@@ -4447,16 +4455,26 @@
     return (v && v !== "todas") ? [v] : [];
   }
 
-  // "Ocultar ofertas expiradas" (panel de Filtros, 1-dic-2026): lo decide el usuario y
-  // se recuerda en este navegador.
+  // "Ocultar expiradas": casilla en la barra de arriba (escritorio y móvil), apagada por
+  // defecto — decide el usuario — y recordada en este navegador. Se aplica al momento,
+  // también en Explorar. (1-dic-2026; antes estaba dentro del panel de Filtros.)
   var _ocultarExpiradas = false;
   try { _ocultarExpiradas = localStorage.getItem("flipazo_ocultar_expiradas") === "1"; } catch (e) {}
-  function fpanelToggleExpiradas() {
-    _ocultarExpiradas = !_ocultarExpiradas;
-    try { localStorage.setItem("flipazo_ocultar_expiradas", _ocultarExpiradas ? "1" : "0"); } catch (e) {}
-    buildFilterPanel();
-    _fpContar();
+  function _ocultarExpSync() {
+    document.querySelectorAll(".js-ocultar-exp").forEach(cb => { cb.checked = _ocultarExpiradas; });
   }
+  function _ocultarExpCambia(v) {
+    _ocultarExpiradas = !!v;
+    try { localStorage.setItem("flipazo_ocultar_expiradas", v ? "1" : "0"); } catch (e) {}
+    _ocultarExpSync();
+    if (typeof _mhomeActive !== "undefined" && _mhomeActive && _mhomeDeals.length) renderMobileHome(_mhomeDeals);
+    else _reloadAfterFilterChange();
+  }
+  document.addEventListener("change", e => {
+    if (e.target && e.target.classList && e.target.classList.contains("js-ocultar-exp")) _ocultarExpCambia(e.target.checked);
+  });
+  document.addEventListener("DOMContentLoaded", _ocultarExpSync);
+  _ocultarExpSync();
 
   function dealMatchesFilters(deal) {
     if (_ocultarExpiradas && deal.expirado) return false;
@@ -5869,7 +5887,7 @@
     const el = document.getElementById("js-count");
     // Con cualquier filtro puesto se cuenta lo que cumple el filtro, no el total de la web
     // (con "Menos de 15/25 €" o varias tiendas decía "15.342 ofertas").
-    if (activeCategory !== "todas" || activeStore || searchQuery || _priceFiltroActivo() || _paraTiView || activeLowCost || _fselActivo()) {
+    if (activeCategory !== "todas" || activeStore || searchQuery || _priceFiltroActivo() || _paraTiView || activeLowCost || _fselActivo() || _ocultarExpiradas) {
       const n = allDeals.filter(d => dealMatchesFilters(d)).length;
       el.textContent = `${n} oferta${n !== 1 ? "s" : ""}${hasMore ? "+" : ""}`;
     } else if (_totalDealsDB !== null) {
@@ -8299,6 +8317,7 @@
   function renderMobileHome(deals) {
     const mh = document.getElementById("js-mobile-home");
     if (!mh) return;
+    if (_ocultarExpiradas) deals = deals.filter(d => !d.expirado);
 
     // Mismo "Deal del momento" que la vista Todos: getDealOfDay con idéntico filtro
     // de elegibilidad (precio ≥25€, sin tiendas outlet) → ambos coinciden vía localStorage.
@@ -9003,13 +9022,7 @@
           const on = activeLowCost && _lowCostTope === t;
           return `<button class="prefs__chip${on ? " prefs__chip--on" : ""}" aria-pressed="${on}"
                     onclick="fpanelToggleLowCost(${t})">💸 Menos de ${t} €</button>`;
-        }).join("") + `</div>
-        <div class="prefs__cats" style="margin-top:14px"><div class="prefs__cat${_ocultarExpiradas ? " prefs__cat--on" : ""}">
-          <button class="prefs__cat-row" onclick="fpanelToggleExpiradas()" role="switch" aria-checked="${_ocultarExpiradas}">
-            <span class="prefs__cat-name">Ocultar ofertas expiradas</span>
-            <span class="prefs__switch" aria-hidden="true"></span>
-          </button>
-        </div></div>`;
+        }).join("") + `</div>`;
     }
 
     _fpSyncPrecio();
