@@ -125,7 +125,13 @@ _FLAG_COOLDOWN = 3600  # 1 h por IP por deal — evita multivoto del mismo usuar
 _FLAG_CONSENSUS_MIN = 3
 
 # ── Verificación automática de precio a 3/7 días ───────────────────────────────
-_VERIFIER_INTERVAL_S = 6 * 3600   # cada cuánto despierta el loop de verificación
+_VERIFIER_INTERVAL_S = 3 * 3600   # cada cuánto despierta el loop de verificación
+# Recién publicadas: el 1-dic-2026 MediaMarkt acabó su Black Friday a las 09:00 y
+# seguimos publicando precios de su feed de las 05:42 hasta la noche; 216 ofertas
+# vivas estaban más caras y el verificador no las miraba hasta el día 3. Ahora las
+# de las últimas 72 h se revisan en cada pasada (3 h) con un precio que se pueda leer.
+_VERIFIER_RECIENTES_H = 72
+_VERIFIER_RECIENTES_MAX = 800
 _VERIFIER_FIRST_DELAY_S = 90      # espera antes de la 1ª pasada (no competir con el arranque)
 _VERIFIER_SUBIDA_TOL = 1.02       # subida > 2% sobre el 1er descuento → expirado
 _VERIFIER_BAJADA_TOL = 0.98       # bajada > 2% (y ≥1€) → "¡Aún más rebajado!"
@@ -770,6 +776,80 @@ def _revisar_vigente(con, deal: dict) -> str:
     return "igual"
 
 
+def _precio_historial_tras(url_afiliado: str, tienda: str, desde_fecha: str) -> float | None:
+    """Último precio en price_history observado DESPUÉS del día `desde_fecha`.
+    price_history guarda la PRIMERA observación de cada día (INSERT OR IGNORE): la del
+    mismo día de la publicación puede ser de antes de la bajada y parecer "más cara"."""
+    claves = [url_afiliado]
+    m = _re.search(r'/dp/([A-Z0-9]{10})', url_afiliado or "")
+    if m:
+        claves.append(m.group(1))
+    try:
+        with _get_db() as con:
+            row = con.execute(
+                f"SELECT precio FROM price_history WHERE asin IN ({','.join('?' * len(claves))}) "
+                "AND tienda = ? AND fecha > ? AND precio > 0 ORDER BY fecha DESC LIMIT 1",
+                (*claves, tienda, desde_fecha)).fetchone()
+        return float(row["precio"]) if row else None
+    except Exception:
+        return None
+
+
+def _verificar_recientes() -> dict:
+    """Ofertas vivas de las últimas 72 h: si su precio de hoy (feed TD en vivo, o una
+    observación del histórico posterior al día de publicación) supera el publicado,
+    se expiran; si cambió sin pasarse, se corrige. Sin precio fiable no se toca nada:
+    aquí no se hacen comprobaciones por web (eso ya lo hace la revisión semanal)."""
+    cuenta = {"expirado": 0, "subio": 0, "bajo": 0, "igual": 0, "sin_precio": 0}
+    ahora = datetime.now(timezone.utc)
+    with _get_db() as con:
+        deals = con.execute(
+            "SELECT deal_id, titulo, tienda, url_afiliado, precio, precio_publicado, precio_original, "
+            "descuento_pct, publicado_en FROM deals_publicados "
+            "WHERE COALESCE(expirado,0)=0 AND publicado_en >= ? "
+            "AND (precio_verificado_en IS NULL OR precio_verificado_en < ?) "
+            "ORDER BY publicado_en DESC LIMIT ?",
+            ((ahora - timedelta(hours=_VERIFIER_RECIENTES_H)).isoformat(),
+             (ahora - timedelta(hours=2)).isoformat(), _VERIFIER_RECIENTES_MAX)).fetchall()
+        for r in deals:
+            d = dict(r)
+            url, tienda = d["url_afiliado"] or "", d["tienda"] or ""
+            try:
+                if "tradedoubler.com" in url and _re.search(r'product\(\d+-\d+\)', url):
+                    act = _td_current_price(url)
+                else:
+                    act = _precio_historial_tras(url, tienda, (d["publicado_en"] or "")[:10])
+                if not act:
+                    cuenta["sin_precio"] += 1
+                    continue
+                mostrado = float(d["precio"] or 0)
+                primero = float(d["precio_publicado"] or 0) or mostrado
+                ts = ahora.isoformat()
+                if act > primero * _VERIFIER_SUBIDA_TOL:
+                    con.execute("UPDATE deals_publicados SET expirado = 1, precio_verificado = ?, "
+                                "precio_verificado_en = ? WHERE deal_id = ?", (act, ts, d["deal_id"]))
+                    cuenta["expirado"] += 1
+                elif act > mostrado * _VERIFIER_SUBIDA_TOL or (
+                        act < mostrado * _VERIFIER_BAJADA_TOL and (mostrado - act) >= 1.0):
+                    p_orig = float(d["precio_original"] or 0)
+                    desc = round((1 - act / p_orig) * 100) if p_orig > 0 else d["descuento_pct"]
+                    bajo = act < mostrado
+                    con.execute("UPDATE deals_publicados SET precio = ?, descuento_pct = ?, mas_rebajado = ?, "
+                                "precio_verificado = ?, precio_verificado_en = ?, precio_actualizado_en = ? "
+                                "WHERE deal_id = ?", (act, desc, 1 if bajo else 0, act, ts, ts, d["deal_id"]))
+                    cuenta["bajo" if bajo else "subio"] += 1
+                else:
+                    con.execute("UPDATE deals_publicados SET precio_verificado = ?, precio_verificado_en = ? "
+                                "WHERE deal_id = ?", (act, ts, d["deal_id"]))
+                    cuenta["igual"] += 1
+                con.commit()
+            except Exception as e:
+                print(f"⚠️ revisión reciente {d['deal_id'][:8]}: {e}")
+    if deals:
+        print(f"⏱️ Revisión de recientes (≤{_VERIFIER_RECIENTES_H} h): {len(deals)} — {cuenta}")
+    return cuenta
+
+
 def _verificar_vigentes() -> dict:
     """Una pasada de la revisión recurrente: ofertas vivas ya pasadas por el hito de 7 días
     cuya última comprobación tiene ≥_VERIFIER_REC_DIAS días. Las más olvidadas primero.
@@ -803,6 +883,10 @@ def _price_verifier_loop() -> None:
     """Loop daemon: ejecuta una pasada de verificación cada _VERIFIER_INTERVAL_S."""
     time.sleep(_VERIFIER_FIRST_DELAY_S)
     while True:
+        try:
+            _verificar_recientes()
+        except Exception as e:
+            print(f"❌ Revisión de recientes error: {e}")
         try:
             _verificar_precios_pendientes()
         except Exception as e:

@@ -233,18 +233,8 @@ PCCOMPONENTES_URLS = [
 ]
 
 # ── Barrabes — outlet de montaña/esquí/trail/escalada ────────────
-BARRABES_URLS = [
-    "https://www.barrabes.com/outlet/outlet/o-269",        # outlet general (~427 productos)
-    "https://www.barrabes.com/outlet/ultimas-tallas/o-518", # últimas tallas (~75 productos, hasta 80% off)
-]
 
 # ── Mammoth Bikes — outlet pages ──────────────────────────────────
-MAMMOTH_URLS = [
-    "https://www.mammothbikes.com/outlet/ultimas-unidades/o-2857",
-    "https://www.mammothbikes.com/outlet/outlet-bicicletas/o-2864",
-    # Liquidación primavera — consolidación de cascos/accesorios/componentes/marcas (antes 404)
-    "https://www.mammothbikes.com/outlet/liquidacion-primavera/o-3211",
-]
 # Bicicletas pueden superar los 800€ del PRECIO_MAXIMO general
 PRECIO_MAXIMO_BICI = 5000.0
 
@@ -433,23 +423,6 @@ _MAMMOTH_CALZADO_CICLO = frozenset([
     "zapatillas specialized", "zapatillas gaerne", "zapatillas bont",
     "zapatillas scott", "zapatillas lake",
 ])
-
-
-def _mammoth_es_valido(titulo: str, descuento: int) -> bool:
-    """Filtros específicos para Mammoth Bikes: bloquea recambios y requiere ≥55% para ropa."""
-    t = titulo.lower()
-    if any(c in t for c in MAMMOTH_COMPONENTES):
-        return False
-    if _CAMBIO_RE.search(titulo):
-        return False
-    if any(r in t for r in _MAMMOTH_ROPA) and descuento <= 60:
-        return False
-    if any(z in t for z in _MAMMOTH_CALZADO_CICLO) and descuento < 55:
-        return False
-    # Zapatillas genéricas en Mammoth son siempre de ciclismo → umbral 55%
-    if "zapatillas" in t and descuento < 55:
-        return False
-    return True
 
 
 # ── Modelo de datos ──────────────────────────────────────────────
@@ -1576,327 +1549,20 @@ def _parse_precio_es(texto_precio: str) -> float:
     return float(texto_precio.replace(".", "").replace(",", "."))
 
 
-async def scrape_mammoth(context: BrowserContext) -> list[Producto]:
-    """
-    Scraper para Mammoth Bikes outlet.
-    El sitio renderiza HTML server-side con cards .card--product.
-    Ancla en links /p-XXXXXX (patrón estable de producto).
-    Maneja precios en formato español (2.899,00 €) con separador de miles.
-    """
-    print(f"\n📡 Mammoth Bikes: {len(MAMMOTH_URLS)} categorías de outlet")
-    page = await context.new_page()
-    productos: list[Producto] = []
-    hrefs_vistos: set[str] = set()
-
-    try:
-        for url in MAMMOTH_URLS:
-            try:
-                ok = await _cargar_con_reintento(page, url, "Mammoth")
-                if not ok:
-                    continue
-
-                await asyncio.sleep(random.uniform(2, 3))
-
-                # Clic en "Cargar más" hasta agotarlo (máx 15 rondas)
-                for _ in range(15):
-                    await _scroll_pagina(page, veces=3)
-                    await asyncio.sleep(1.2)
-                    try:
-                        btn = page.locator(
-                            'button:has-text("Cargar más"), '
-                            'a:has-text("Cargar más"), '
-                            '[class*="load-more"]:visible, '
-                            '[class*="loadMore"]:visible, '
-                            '[class*="ver-mas"]:visible'
-                        )
-                        if await btn.count() > 0 and await btn.first.is_visible(timeout=1000):
-                            await btn.first.click()
-                            await asyncio.sleep(2.5)
-                        else:
-                            break
-                    except Exception:
-                        break
-
-                items = await page.evaluate("""
-                    () => {
-                        const BASE = 'https://www.mammothbikes.com';
-                        const resultados = [];
-                        const vistos = new Set();
-
-                        document.querySelectorAll('a[href*="/p-"]').forEach(link => {
-                            const rawHref = link.getAttribute('href') || '';
-                            if (!rawHref.match(/\\/p-\\d+$/)) return;
-                            const href = rawHref.startsWith('http') ? rawHref : BASE + rawHref;
-                            if (vistos.has(href)) return;
-                            vistos.add(href);
-
-                            // Subir hasta encontrar el contenedor de la card con precios
-                            let el = link;
-                            for (let i = 0; i < 10; i++) {
-                                el = el.parentElement;
-                                if (!el) break;
-                                const txt = el.innerText || '';
-                                if (txt.includes('€') && txt.length < 1200) {
-                                    // Título: atributo title del link, o primer texto largo
-                                    let titulo = link.getAttribute('title')
-                                        || link.getAttribute('aria-label')
-                                        || '';
-                                    if (!titulo) {
-                                        const lines = (link.innerText || '').split('\\n')
-                                            .map(l => l.trim()).filter(l => l.length > 8);
-                                        titulo = lines[0] || '';
-                                    }
-                                    // Imagen: preferir data-src (lazy) sobre src (placeholder)
-                                    const img = el.querySelector('img');
-                                    let imagen = '';
-                                    if (img) {
-                                        imagen = img.getAttribute('data-src')
-                                            || img.getAttribute('src') || '';
-                                        if (imagen && !imagen.startsWith('http'))
-                                            imagen = 'https:' + imagen;
-                                    }
-                                    if (titulo)
-                                        resultados.push({ href, titulo: titulo.trim(), imagen, txt });
-                                    break;
-                                }
-                            }
-                        });
-                        return resultados;
-                    }
-                """)
-
-                categoria = url.rstrip("/").split("/")[-2]
-                print(f"   📦 {len(items)} productos en {categoria}")
-
-                for item in items:
-                    try:
-                        href = item.get("href", "")
-                        if href in hrefs_vistos:
-                            continue
-                        hrefs_vistos.add(href)
-
-                        titulo = (item.get("titulo") or "").strip()
-                        txt    = item.get("txt", "")
-
-                        if not titulo or len(titulo) < 8:
-                            continue
-
-                        # Descuento explícito en la card (más fiable que calcular)
-                        m_desc = re.search(r'-\s*(\d+)\s*%', txt)
-                        descuento = int(m_desc.group(1)) if m_desc else 0
-
-                        # Precios en formato español: "229,95 €" o "2.899,00 €"
-                        precios_raw = re.findall(r'(\d[\d.]*,\d{2})\s*€', txt)
-                        if not precios_raw:
-                            continue
-                        nums = sorted(set(_parse_precio_es(p) for p in precios_raw))
-
-                        if len(nums) >= 2:
-                            precio_actual   = nums[0]
-                            precio_original = nums[-1]
-                        elif descuento > 0:
-                            precio_actual   = nums[0]
-                            precio_original = round(precio_actual / (1 - descuento / 100), 2)
-                        else:
-                            continue
-
-                        if descuento == 0 and precio_original > precio_actual > 0:
-                            descuento = round((1 - precio_actual / precio_original) * 100)
-
-                        _registrar_observacion_precio({
-                            "asin": href, "tienda": "Mammoth Bikes",
-                            "precio_actual": precio_actual, "precio_original": precio_original,
-                        })
-
-                        if descuento < DESCUENTO_MINIMO:
-                            continue
-                        if not (PRECIO_MINIMO <= precio_actual <= PRECIO_MAXIMO_BICI):
-                            continue
-
-                        # Filtros generales + específicos de Mammoth (ya tenemos descuento)
-                        if not _es_producto_valido(titulo, descuento):
-                            continue
-                        if not _mammoth_es_valido(titulo, descuento):
-                            continue
-
-                        imagen = item.get("imagen", "")
-                        if imagen and imagen.startswith("data:"):
-                            imagen = ""
-
-                        productos.append(Producto(
-                            titulo=titulo[:120],
-                            asin=href,
-                            precio_actual=precio_actual,
-                            precio_original=precio_original,
-                            descuento_pct=descuento,
-                            tienda="Mammoth Bikes",
-                            imagen_url=imagen,
-                        ))
-                    except Exception:
-                        continue
-
-            except Exception as e:
-                print(f"   ⚠️ Error en {url}: {e}")
-                continue
-
-        print(f"   ✅ {len(productos)} ofertas de Mammoth Bikes ({len(MAMMOTH_URLS)} categorías)")
-    except Exception as e:
-        print(f"   ❌ Error Mammoth Bikes: {e}")
-    finally:
-        await page.close()
-    return productos
-
-
-async def scrape_barrabes(context: BrowserContext) -> list[Producto]:
-    """
-    Scraper de Barrabes.com — outlet de outdoor/montaña/ski ordenado por % descuento.
-    Barrabes usa HTML server-side (productos visibles sin JS pesado).
-    Selectores: a[href*="/product-"], precios "29,90 €", descuento "-63%".
-    Sin programa Awin confirmado → URLs directas hasta obtener BARRABES_AWIN_MID.
-    """
-    print(f"\n📡 Barrabes: {len(BARRABES_URLS)} URLs")
-    productos: list[Producto] = []
-    hrefs_vistos: set[str] = set()
-    page = await context.new_page()
-
-    try:
-        for url in BARRABES_URLS:
-            try:
-                ok = await _cargar_con_reintento(page, url, "Barrabes")
-                if not ok:
-                    continue
-
-                await page.wait_for_load_state("networkidle")
-                await asyncio.sleep(2)
-
-                items = await page.evaluate("""
-                    () => {
-                        const resultados = [];
-                        const vistos = new Set();
-                        document.querySelectorAll('a[href*="/product-"]').forEach(link => {
-                            const href = link.href;
-                            if (!href || vistos.has(href)) return;
-                            vistos.add(href);
-
-                            let el = link;
-                            for (let i = 0; i < 8; i++) {
-                                el = el.parentElement;
-                                if (!el) break;
-                                const txt = el.innerText || '';
-                                if (txt.includes('€') && txt.length < 700) {
-                                    // Preferir alt de imagen (suele tener el nombre completo del producto)
-                                    const img = el.querySelector('img[src*="cdn.barrabes"]')
-                                        || el.querySelector('img[alt]')
-                                        || el.querySelector('img');
-                                    const altTitulo = img ? (img.getAttribute('alt') || '') : '';
-                                    // Fallback: derivar del slug en la URL (p.ej. "the-north-face-chaqueta-resolve")
-                                    const partes = href.split('/');
-                                    const slug = partes.find(s => s.length > 12 && s.includes('-') && !s.startsWith('product-')) || '';
-                                    const slugTitulo = slug.replace(/-/g, ' ').trim();
-                                    const titulo = altTitulo || slugTitulo || link.innerText.trim().split('\\n')[0];
-                                    const imagen = img ? (img.getAttribute('src') || img.getAttribute('data-src') || '') : '';
-                                    resultados.push({ href, titulo: titulo.trim(), txt, imagen });
-                                    break;
-                                }
-                            }
-                        });
-                        return resultados;
-                    }
-                """)
-
-                print(f"   📦 {len(items)} productos en {url.split('/')[-2]}")
-
-                for item in items:
-                    try:
-                        href = item.get("href", "")
-                        if href in hrefs_vistos:
-                            continue
-                        hrefs_vistos.add(href)
-
-                        titulo = (item.get("titulo") or "").strip()
-                        txt    = item.get("txt", "")
-
-                        if not titulo or len(titulo) < 8:
-                            continue
-
-                        # Descuento: formato Barrabes es "-63%"
-                        m_desc = re.search(r'-\s*(\d+)\s*%', txt)
-                        descuento = int(m_desc.group(1)) if m_desc else 0
-
-                        # Precios en formato español: "29,90 €"
-                        precios_raw = re.findall(r'(\d[\d.]*,\d{2})\s*€', txt)
-                        if not precios_raw:
-                            continue
-                        nums = sorted(set(_parse_precio_es(p) for p in precios_raw))
-
-                        if len(nums) >= 2:
-                            precio_actual   = nums[0]
-                            precio_original = nums[-1]
-                        elif descuento > 0 and nums:
-                            precio_actual   = nums[0]
-                            precio_original = round(precio_actual / (1 - descuento / 100), 2)
-                        else:
-                            continue
-
-                        if descuento == 0 and precio_original > precio_actual > 0:
-                            descuento = round((1 - precio_actual / precio_original) * 100)
-
-                        _registrar_observacion_precio({
-                            "asin": href, "tienda": "Barrabes",
-                            "precio_actual": precio_actual, "precio_original": precio_original,
-                        })
-
-                        if not _precio_aceptable(precio_actual, descuento):
-                            continue
-                        if not _es_producto_valido(titulo, descuento, tienda="Barrabes"):
-                            continue
-
-                        imagen = item.get("imagen", "")
-                        if imagen and imagen.startswith("data:"):
-                            imagen = ""
-
-                        productos.append(Producto(
-                            titulo=titulo[:120],
-                            asin=href,
-                            precio_actual=precio_actual,
-                            precio_original=precio_original,
-                            descuento_pct=descuento,
-                            tienda="Barrabes",
-                            imagen_url=imagen,
-                        ))
-                    except Exception:
-                        continue
-
-            except Exception as e:
-                print(f"   ⚠️ Error en {url}: {e}")
-                continue
-
-        print(f"   ✅ {len(productos)} ofertas de Barrabes ({len(BARRABES_URLS)} URLs)")
-    except Exception as e:
-        print(f"   ❌ Error Barrabes: {e}")
-    finally:
-        await page.close()
-    return productos
-
-
 async def scrape_todas_las_tiendas(context: BrowserContext) -> list[Producto]:
     """Orquesta el scraping de todas las tiendas secuencialmente."""
     todos: list[Producto] = []
     vistos: set[str] = set()
 
-    # Cloudflare bloquea la IP del servidor (Hetzner) en estas tres: 403 "Just a moment…"
-    # en TODA la web, robots.txt incluido, mientras desde una conexión doméstica cargan
-    # bien. PcComponentes desde jul-2026, Barrabes y Mammoth desde el 9/10-oct-2026.
-    # Cada ciclo gastaba ~6 min en 3 reintentos por tienda para sacar 0 ofertas, y el
-    # vigilante avisaba todos los días de algo que no tiene arreglo desde aquí.
-    # Para reactivar una: quitarla de _SCRAPERS_PAUSADOS (vía de vuelta: feed de afiliado
-    # o proxy residencial — ver CLAUDE.md, "Tiendas").
-    _SCRAPERS_PAUSADOS = {"scrape_pccomponentes", "scrape_mammoth", "scrape_barrabes"}
+    # PcComponentes: Cloudflare bloquea la IP del servidor desde jul-2026 (403 en toda la
+    # web; desde una conexión doméstica carga). Pausado: cada ciclo gastaba minutos en
+    # reintentos para sacar 0 ofertas. Para reactivarlo, quitarlo de _SCRAPERS_PAUSADOS.
+    # Barrabes y Mammoth Bikes se retiraron del todo el 1-dic-2026 (mismo bloqueo desde
+    # el 9-oct, y nunca dieron comisión): su código está en el historial de git.
+    _SCRAPERS_PAUSADOS = {"scrape_pccomponentes"}
     scrapers = [s for s in (
         scrape_amazon_deals,
         scrape_pccomponentes,
-        scrape_mammoth,
-        scrape_barrabes,
     ) if s.__name__ not in _SCRAPERS_PAUSADOS]
 
     for scraper in scrapers:
@@ -3873,8 +3539,9 @@ def broadcast_whatsapp(p: Producto) -> int:
     return ok
 
 
-# Tiendas que no deben contar como "avería" en el vigilante de frescura (1-dic-2026)
-_TIENDAS_PAUSADAS = {"Beep", "PcComponentes", "Barrabes", "Mammoth Bikes"}
+# Tiendas que no deben contar como "avería" en el vigilante de frescura (1-dic-2026):
+# pausadas (PcComponentes) o retiradas (Beep, Barrabes, Mammoth Bikes, OneBioShop)
+_TIENDAS_PAUSADAS = {"Beep", "PcComponentes", "Barrabes", "Mammoth Bikes", "OneBioShop"}
 
 
 def alertar_admin(titulo: str, detalle: str = ""):

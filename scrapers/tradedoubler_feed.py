@@ -114,6 +114,22 @@ def _guardar_estado() -> None:
         print(f"   ⚠️  no se pudo guardar el estado de feeds TD: {e}")
 
 
+# Tiendas que cambian precios varias veces al día: su feed se pide cada N horas en
+# vez de una vez al día. El 1-dic-2026 MediaMarkt terminó su Black Friday a las 09:00
+# y seguimos publicando su foto de las 05:42 hasta las 19:22: 216 ofertas vivas más
+# caras de lo anunciado. Desigual, igual con su "−60% Cibermonday". Dos feeds cada
+# 6 h son 8 peticiones al día: lejos de la ráfaga que nos puso en 429.
+_REFRESCO_H = {"24915": 6, "256429": 6}     # MediaMarkt, Desigual
+# Nunca publicar desde una descarga más vieja que esto: los deals de la caché se
+# sirven solo mientras la foto sea reciente.
+_PUBLICAR_MAX_H = 10
+
+
+def _foto_reciente(fid: str) -> bool:
+    last = _feed_last.get(fid)
+    return bool(last) and datetime.now() - last < timedelta(hours=_PUBLICAR_MAX_H)
+
+
 def _toca_feed(fid: str) -> bool:
     ahora = datetime.now()
     prox = _feed_next.get(fid)
@@ -123,6 +139,8 @@ def _toca_feed(fid: str) -> bool:
     if last is None:
         return ahora.hour == _HORA_SLOT.get(fid, 0)     # estreno: espera a su turno
     desde = ahora - last
+    if fid in _REFRESCO_H:
+        return desde >= timedelta(hours=_REFRESCO_H[fid])
     if desde < timedelta(hours=_MIN_ENTRE_H):
         return False
     if desde >= timedelta(hours=_MAX_SIN_BAJAR_H):
@@ -769,7 +787,7 @@ _FEEDS = [
     {"tienda": "Esdemarca",  "fid": "116972", "filtrar_fn": _filtrar_esdemarca},
     {"tienda": "Toni Pons",  "fid": "118025", "filtrar_fn": _filtrar_toni_pons},
     {"tienda": "Desigual",   "fid": "256429", "filtrar_fn": _filtrar_desigual},
-    {"tienda": "OneBioShop",  "fid": "117666", "filtrar_fn": _filtrar_onebioshop},
+    # OneBioShop (fid=117666): retirada el 1-dic-2026 — TD responde "Feed is not active".
     {"tienda": "Tiendanimal", "fid": "50625",  "filtrar_fn": _filtrar_tiendanimal},
     # Beep: PreviousPrice es MSRP fabricante, no precio 30d → falsos descuentos sistemáticos.
     # {"tienda": "Beep", "fid": "51903", "filtrar_fn": None},
@@ -951,8 +969,10 @@ def fetch_tradedoubler_productos(
     if _last_fetch and not any(_toca_feed(f["fid"]) for f in _FEEDS):
         prox = min((_feed_next[f["fid"]] for f in _FEEDS if f["fid"] in _feed_next), default=None)
         cuando = f" (siguiente en ~{max(0, int((prox - ahora).total_seconds() // 3600))}h)" if prox else ""
-        print(f"   📦 TD caché activa: {len(_cache)} deals{cuando}")
-        return _cache
+        vigentes = [d for f in _FEEDS if _foto_reciente(f["fid"]) for d in _feed_cache.get(f["fid"], [])]
+        print(f"   📦 TD caché activa: {len(vigentes)} deals de descargas de <{_PUBLICAR_MAX_H} h "
+              f"(de {len(_cache)}){cuando}")
+        return vigentes
 
     todos: list[dict] = []
     total_raw = 0
@@ -963,7 +983,8 @@ def fetch_tradedoubler_productos(
         # Feed aún en espera (fue bien hace poco, o falló y está en backoff):
         # se sirve de su última descarga buena sin gastar una petición.
         if not _toca_feed(fid):
-            todos.extend(_feed_cache.get(fid, []))
+            if _foto_reciente(fid):
+                todos.extend(_feed_cache.get(fid, []))
             continue
         print(f"   📡 TD feed: {tienda} (fid={fid})...")
         raw = _fetch_unlimited(fid)
