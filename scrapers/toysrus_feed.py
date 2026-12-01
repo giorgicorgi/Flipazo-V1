@@ -81,9 +81,24 @@ def _init_tablas(con: sqlite3.Connection) -> None:
 # ── Descarga paginada ──────────────────────────────────────────────────────
 
 def _fetch_all_products() -> list[dict]:
-    """Pagina el feed completo de ToysRus en bloques de _PAGE_SIZE."""
+    """Feed completo de ToysRus en UNA petición (productsUnlimited).
+
+    Hasta el 1-dic-2026 se paginaba products.json de 100 en 100 y en la página 11
+    Tradedoubler respondía 400: solo se registraban ~480 productos al día de un
+    catálogo de 32.891 (20.362 en stock). En 6 meses el histórico vio 3.886 EAN
+    distintos y no publicó una sola oferta. La paginación queda como respaldo."""
     if not TRADEDOUBLER_TOKEN:
         return []
+    try:
+        r = requests.get(f"https://api.tradedoubler.com/1.0/productsUnlimited.json;fid={_FID}"
+                         f"?token={TRADEDOUBLER_TOKEN}", timeout=240)
+        if r.status_code == 200:
+            prods = r.json().get("products", [])
+            if prods:
+                return prods
+        print(f"   ⚠️  ToysRus feed completo: HTTP {r.status_code} — se intenta por páginas")
+    except Exception as e:
+        print(f"   ⚠️  ToysRus feed completo: {e} — se intenta por páginas")
     all_items: list[dict] = []
     page = 1
     while True:

@@ -264,11 +264,13 @@ def _parse_precio(valor) -> float:
 
 def _get_field(fields, nombre: str) -> str:
     """Extrae un campo de fields tanto si es dict como si es list[{name, value}]."""
+    # Sin distinguir mayúsculas: Lidl manda "previousPrice" y el resto "PreviousPrice"
+    n = nombre.lower()
     if isinstance(fields, dict):
-        return str(fields.get(nombre) or "")
+        return str(next((v for k, v in fields.items() if str(k).lower() == n), "") or "")
     if isinstance(fields, list):
         for f in fields:
-            if isinstance(f, dict) and f.get("name") == nombre:
+            if isinstance(f, dict) and str(f.get("name") or "").lower() == n:
                 return str(f.get("value") or "")
     return ""
 
@@ -789,6 +791,9 @@ _FEEDS = [
     {"tienda": "Desigual",   "fid": "256429", "filtrar_fn": _filtrar_desigual},
     # OneBioShop (fid=117666): retirada el 1-dic-2026 — TD responde "Feed is not active".
     {"tienda": "Tiendanimal", "fid": "50625",  "filtrar_fn": _filtrar_tiendanimal},
+    # Lidl (fid=37926, 1-dic-2026): 22.736 productos; previousPrice solo en 2.738 (12%),
+    # rebaja mediana 17%, 14 con ≥25 € y ≥40%. Pocas, pero con precio anterior real.
+    {"tienda": "Lidl",        "fid": "37926",  "filtrar_fn": None},
     # Beep: PreviousPrice es MSRP fabricante, no precio 30d → falsos descuentos sistemáticos.
     # {"tienda": "Beep", "fid": "51903", "filtrar_fn": None},
     # ToysRus: feed sin precio original → descuento incalculable.
@@ -813,6 +818,7 @@ _FEEDS_HISTORIAL = [
     {"tienda": "Roxy",                     "fid": "43218"},   # roxy.es
     {"tienda": "Element",                  "fid": "258062"},  # elementbrand.es
     {"tienda": "PCBox",                    "fid": "50247"},   # pcbox.com — 26.649 prod.; PreviousPrice = precio actual en el 99%
+    {"tienda": "Merkal",                   "fid": "39842"},   # merkal.com — 11.577 prod. (1 fila por talla); sin ningún precio anterior ni EAN
 ]
 # NOTA: ToysRus NO va aquí — ya tiene su propio detector con histórico (scrapers/toysrus_feed.py,
 # tablas toysrus_precios/toysrus_productos, clave EAN). Tiendanimal ya publica por sale_price
@@ -912,6 +918,7 @@ def fetch_tradedoubler_historial(precio_minimo: float = 8.0, precio_maximo: floa
                 print(f"   ⚠️  vigilados PCBox: {e}")
         feed_obs = []
         feed_pub = 0
+        familias_pub: set = set()   # Merkal: una fila por talla → una sola publicación por modelo
         for item in raw:
             o = _observacion_historial(item, tienda, precio_minimo, precio_maximo)
             if not o:
@@ -920,6 +927,10 @@ def fetch_tradedoubler_historial(precio_minimo: float = 8.0, precio_maximo: floa
             # Bajada real vs histórico propio (o["asin"] = pid = clave del price_history).
             res = evaluar_bajada(refs.get((o["asin"], tienda)), o["precio_actual"])
             if res:
+                fam = re.sub(r"\s*[-–]\s*talla:?\s*\S+\s*$", "", o["titulo"], flags=re.I).lower()
+                if fam in familias_pub:
+                    continue
+                familias_pub.add(fam)
                 precio_ref, desc = res
                 off = (item.get("offers") or [{}])[0]
                 pub.append({
