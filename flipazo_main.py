@@ -2416,8 +2416,16 @@ _RX_VIDEOJUEGO = re.compile(
     r"^(?:sony\s*-\s*)?mando\b", re.I)
 
 
+_RE_REACONDICIONADO = re.compile(r"reacondicionad|segunda mano|seminuev|\brenewed\b|\brefurbished\b", re.I)
+
+
 def _inferir_categoria(p: "Producto") -> str:
     """Asigna una categoría al producto basándose en título y tienda."""
+    # Usados y reacondicionados van juntos y aparte (1-dic-2026): TodoConsolas los marca
+    # en el feed (awin_feed les añade "· Segunda mano"/"· Reacondicionado") y Back Market
+    # será todo así. Un iPhone de segunda mano no puede salir en Electrónica junto a los nuevos.
+    if _RE_REACONDICIONADO.search(p.titulo or ""):
+        return "reacondicionados"
     if p.tienda in _TIENDAS_CATEGORIA_FIJA:
         return _TIENDAS_CATEGORIA_FIJA[p.tienda]
     # Videojuegos, consolas y mandos → juguetes (como en la web desde el 1-dic-2026);

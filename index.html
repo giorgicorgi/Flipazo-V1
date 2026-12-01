@@ -4264,6 +4264,10 @@
     // con forma de animal (Play-Doh Kit Veterinario), no un producto para mascotas;
     // "juguete para perro" sí lo es y sigue entrando.
     { id: "mascotas",     label: "Mascotas",  test: d => !/play-?doh|\bhasbro\b|\blego\b|playmobil|mattel|\bde juguete\b/i.test(d.titulo) && (_scat(d,"mascotas") || _RX.mascotas.test(d.titulo) || d.tienda === "Tiendanimal") },
+    // Usados y reacondicionados (1-dic-2026): TodoConsolas (segunda mano) y Back Market.
+    // Oculta hasta que haya alguna viva (_reacondMostrar); exclusiva como Mascotas.
+    { id: "reacondicionados", label: "Reacondicionados", hidden: true,
+      test: d => _scat(d, "reacondicionados") || /reacondicionad|segunda mano|seminuev|\brenewed\b/i.test(d.titulo || "") },
     { id: "moda",         label: "Moda",          test: d => {
         if (_esCalzadoDeportivo(d)) return false;          // calzado deportivo → Deportes
         if (_esCalzadoModa(d)) return true;                // calzado de moda → Moda
@@ -4271,14 +4275,20 @@
       } },
   ];
 
-  // Mascotas es EXCLUSIVA (1-dic-2026): lo que es de Mascotas no aparece en ninguna
-  // otra categoría. "Freedog Polar Snowpuff" (un abrigo para perros) caía en Deportes
-  // por "Polar", y un "colchón viscoelástico para perros" en Hogar por "colchón".
+  // Mascotas y Reacondicionados son EXCLUSIVAS (1-dic-2026): lo suyo no aparece en
+  // ninguna otra categoría. "Freedog Polar Snowpuff" (un abrigo para perros) caía en
+  // Deportes por "Polar", y un iPhone de segunda mano no puede salir entre los nuevos.
   CATEGORIAS.forEach(c => {
-    if (!c.test || c.id === "mascotas") return;
+    if (!c.test || c.id === "mascotas" || c.id === "reacondicionados") return;
     const original = c.test;
-    c.test = d => !dealInCategory(d, "mascotas") && original(d);
+    c.test = d => !dealInCategory(d, "reacondicionados") && !dealInCategory(d, "mascotas") && original(d);
   });
+  // Reacondicionados se enseña en cuanto haya una oferta viva (en el índice o en lo cargado)
+  function _reacondMostrar(lista) {
+    const cat = CATEGORIAS.find(c => c.id === "reacondicionados");
+    if (!cat || !cat.hidden || !lista) return;
+    if (lista.some(d => !d.expirado && cat.test(d))) { cat.hidden = false; if (_fpAbierto()) buildFilterPanel(); }
+  }
 
   // ── Moda sub-categories (contenedor; se divide más adelante) ──
   const MODA_SUBCATS = [
@@ -9112,6 +9122,7 @@
         if (!j || !Array.isArray(j.filas)) return;
         const c = j.campos;
         _fpIdx = j.filas.map(f => { const o = {}; for (let i = 0; i < c.length; i++) o[c[i]] = f[i]; return o; });
+        _reacondMostrar(_fpIdx);
       })
       .catch(() => {})
       .finally(() => { _fpIdxPidiendo = false; _fpContar(); });

@@ -331,19 +331,25 @@ def fetch_awin_productos(
             cur = _to_float(row.get("search_price"))
             if cur <= 0:
                 continue
-            # Solo producto NUEVO. TodoConsolas manda 19.754 de sus 24.871 filas como
-            # "used" (y 89 "refurbished"): un iPhone 17 Pro de segunda mano a 939,95 €
-            # salía como "el más barato" en los precios vigilados (1-dic-2026), y su
-            # histórico mezclaba usados con nuevos.
-            if (row.get("condition") or "").strip().lower() in ("used", "refurbished"):
-                continue
-            if _RE_NO_NUEVO.search(row.get("product_name") or ""):
-                continue
+            # Usados y reacondicionados: NO se descartan, se etiquetan. TodoConsolas manda
+            # 19.754 de sus 24.871 filas como "used" (y 89 "refurbished"); hasta el 1-dic-2026
+            # se mezclaban con los nuevos (un iPhone 17 Pro de segunda mano a 939,95 € salía
+            # como "el más barato"). Ahora el título lleva "· Segunda mano" / "· Reacondicionado"
+            # → categoría "reacondicionados" (flipazo_main) y, en los precios vigilados, una
+            # tienda aparte ("TodoConsolas · Segunda mano") que nunca cuenta como mejor precio.
+            _cond = (row.get("condition") or "").strip().lower()
+            _nombre = row.get("product_name") or ""
+            _etq = ("Reacondicionado" if _cond == "refurbished" or re.search(r"reacondicionad|renewed|refurbished", _nombre, re.I)
+                    else "Segunda mano" if _cond == "used" or re.search(r"segunda mano|seminuev", _nombre, re.I)
+                    else "")
+            if _etq and not _RE_NO_NUEVO.search(_nombre):
+                row["product_name"] = f"{_nombre} · {_etq}"
             if _vig_idx:
                 _e = (row.get("ean") or "").strip().lstrip("0")
                 _slug = _vig_idx.get(_e) if _e else None
-                if _slug and ((_slug, tienda) not in _vig or cur < _vig[(_slug, tienda)][0]):
-                    _vig[(_slug, tienda)] = (cur, row.get("aw_deep_link") or "",
+                _tv = f"{tienda} · {_etq}" if _etq else tienda
+                if _slug and ((_slug, _tv) not in _vig or cur < _vig[(_slug, _tv)][0]):
+                    _vig[(_slug, _tv)] = (cur, row.get("aw_deep_link") or "",
                                              (row.get("product_name") or "")[:200],
                                              row.get("merchant_image_url") or row.get("aw_image_url") or "")
 

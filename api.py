@@ -4400,15 +4400,21 @@ def _vig_datos() -> dict:
         if r["slug"] not in _VIG_INFO:
             continue
         d = out.setdefault(r["slug"], {"serie": {}, "ultimo": {}, "imagen": ""})
+        d["ultimo"][r["tienda"]] = dict(r)
+        # "TodoConsolas · Segunda mano", "… · Reacondicionado": aparte. Ni mejor precio
+        # ni gráfica: un usado más barato no dice nada del precio del producto nuevo.
+        if " · " in (r["tienda"] or ""):
+            continue
         dia = d["serie"].get(r["fecha"])
         d["serie"][r["fecha"]] = min(dia, r["precio"]) if dia else r["precio"]
-        d["ultimo"][r["tienda"]] = dict(r)
         if r["imagen"] and (r["tienda"] == "MediaMarkt" or not d["imagen"]):
             d["imagen"] = r["imagen"]
     for slug, d in out.items():
         frescas = [t for t in d["ultimo"].values()
                    if (hoy - datetime.strptime(t["fecha"], "%Y-%m-%d").date()).days <= _VIG_FRESCO_DIAS]
         frescas.sort(key=lambda t: t["precio"])
+        reacond = [t for t in frescas if " · " in (t["tienda"] or "")]
+        frescas = [t for t in frescas if " · " not in (t["tienda"] or "")]
         serie = sorted(d["serie"].items())
         precios = [p for _f, p in serie]
         mejor = frescas[0] if frescas else None
@@ -4419,7 +4425,7 @@ def _vig_datos() -> dict:
         minimo = min(precios) if precios else 0
         d.update({
             "slug": slug, **_VIG_INFO[slug], "cat_label": _VIG_CATS.get(_VIG_INFO[slug]["cat"], ""),
-            "tiendas": frescas, "mejor": mejor, "serie": serie, "dias": len(serie),
+            "tiendas": frescas, "reacond": reacond, "mejor": mejor, "serie": serie, "dias": len(serie),
             "desde": serie[0][0] if serie else None, "minimo": minimo,
             "minimo_fecha": next((f for f, p in serie if p == minimo), None),
             "maximo": max(precios) if precios else 0, "mediana": mediana, "en_minimo": en_minimo,
@@ -4747,6 +4753,12 @@ def pagina_precio(slug: str):
         f'<span class="tienda__price">{_h(_eur(t["precio"]))}</span>'
         f'<a class="tienda__go" href="{_h(t["url"])}" rel="sponsored nofollow noopener" target="_blank">Ir a la tienda →</a></div>'
         for i, t in enumerate(d["tiendas"]))
+    filas_reacond = "".join(
+        f'<div class="tienda"><span class="tienda__name">{_h(t["tienda"].split(" · ")[0])}'
+        f'<span class="tienda__best" style="background:var(--surface);color:var(--ink-light)">{_h(t["tienda"].split(" · ")[1])}</span></span>'
+        f'<span class="tienda__price">{_h(_eur(t["precio"]))}</span>'
+        f'<a class="tienda__go" href="{_h(t["url"])}" rel="sponsored nofollow noopener" target="_blank">Ir a la tienda →</a></div>'
+        for t in d.get("reacond", []))
     datos_html = (f'<div class="datos"><div class="dato"><b>{_h(_eur(m["precio"]))}</b><span>Mejor precio hoy</span></div>'
                   f'<div class="dato dato--min"><b>{_h(_eur(d["minimo"]))}</b><span>Mínimo visto</span></div>'
                   f'<div class="dato"><b>{_h(_eur(d["maximo"]))}</b><span>Máximo visto</span></div></div>')
@@ -4780,6 +4792,8 @@ def pagina_precio(slug: str):
 
     <h2 class="sec-title">Precio en cada tienda</h2>
     <div class="tiendas">{filas}</div>
+
+    {f'<h2 class="sec-title">Reacondicionado o de segunda mano</h2><div class="tiendas">{filas_reacond}</div><p class="legal" style="margin-top:10px;text-align:left">No es el mismo producto que el nuevo: no cuenta para el mejor precio ni para la gráfica.</p>' if filas_reacond else ""}
 
     <h2 class="sec-title">Cómo ha cambiado el precio</h2>
     {datos_html}
