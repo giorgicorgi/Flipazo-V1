@@ -1619,11 +1619,12 @@ def get_deals_indice():
     """
     with _get_db() as con:
         rows = con.execute(
-            "SELECT titulo, tienda, precio, COALESCE(categoria, '') "
+            "SELECT titulo, tienda, precio, COALESCE(categoria, ''), COALESCE(expirado, 0) "
             "FROM deals_publicados ORDER BY publicado_en DESC").fetchall()
+    # `expirado` (0/1): el panel tiene "Ocultar ofertas expiradas" y el contador debe saberlo
     return JSONResponse(
-        content={"campos": ["titulo", "tienda", "precio_actual", "categoria"],
-                 "filas": [[r[0] or "", r[1] or "", r[2] or 0.0, r[3] or ""] for r in rows]},
+        content={"campos": ["titulo", "tienda", "precio_actual", "categoria", "expirado"],
+                 "filas": [[r[0] or "", r[1] or "", r[2] or 0.0, r[3] or "", r[4] or 0] for r in rows]},
         headers={"Cache-Control": "public, max-age=300"})
 
 

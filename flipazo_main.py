@@ -2409,12 +2409,22 @@ _TIENDAS_DEPORTE = {"Decathlon", "Barrabes", "Mammoth Bikes", "PrivateSportShop"
 # Tiendas de una sola categoría: manda la tienda, no el título ni el precio. Un "sofá
 # para perros" o una "cama viscoelástica" de Tiendanimal es Mascotas, no Hogar ni Low cost.
 _TIENDAS_CATEGORIA_FIJA = {"Tiendanimal": "mascotas"}
+_RX_VIDEOJUEGO = re.compile(
+    r"^(?:juego\s+|videojuego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation(?:\s*[45])?|"
+    r"xbox(?: series [xs](?: ?[&|y] ?(?:s|one))?)?)\b|\bvideojuego|\bconsola\b|game key card|"
+    r"c[oó]digo en la caja|\bdualsense\b|joy-?con|\bmando\b.*\b(?:ps[45]|playstation|xbox|switch|nintendo)\b|"
+    r"^(?:sony\s*-\s*)?mando\b", re.I)
 
 
 def _inferir_categoria(p: "Producto") -> str:
     """Asigna una categoría al producto basándose en título y tienda."""
     if p.tienda in _TIENDAS_CATEGORIA_FIJA:
         return _TIENDAS_CATEGORIA_FIJA[p.tienda]
+    # Videojuegos, consolas y mandos → juguetes (como en la web desde el 1-dic-2026);
+    # los periféricos gaming (auriculares, teclados, monitores) siguen en tecnología.
+    if _RX_VIDEOJUEGO.search(p.titulo or "") and not re.search(
+            r"\bauricular|monitor\b|televisor|\btv\b|teclado|rat[oó]n|silla", p.titulo or "", re.I):
+        return "juguetes"
     # Low cost tiene prioridad — precio < PRECIO_MINIMO con descuento exigente
     if PRECIO_MINIMO_LC <= p.precio_actual < PRECIO_MINIMO and p.descuento_pct >= DESCUENTO_LC_MINIMO:
         return "low_cost"

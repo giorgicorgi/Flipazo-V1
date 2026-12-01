@@ -4183,7 +4183,7 @@
   const TECH_SUBCATS = [
     { id: "todas",      label: "Toda la electrónica" },
     { id: "audio",      label: "Audio",        test: d => /auricular|cascos|airpods|wh-?1000|bose\b|jabra|sennheiser|hyperx|altavoz|speaker|earbuds|soundbar|barra de sonido|sonos\b|jbl\b/i.test(d.titulo) },
-    { id: "gaming",     label: "Videojuegos",  test: d => /gaming|\bps[345]\b|playstation|xbox|nintendo|switch\b|\bmando\b|consola\b|steam\b|gamepad|joystick|razer|corsair|steelseries/i.test(d.titulo) },
+    { id: "gaming",     label: "Gaming",       test: d => !_esVideojuego(d) && /gaming|\bps[345]\b|playstation|xbox|nintendo|switch\b|\bmando\b|consola\b|steam\b|gamepad|joystick|razer|corsair|steelseries/i.test(d.titulo) },
     { id: "moviles",    label: "Móviles",
       test: d => /smartphone|m[oó]vil(?!\s+(?:port[aá]til|de\s+ducha))|iphone\s+\d|galaxy\s+(?:s\d+|note|z\s*flip|z\s*fold|a\d+|m\d+)|redmi\s+(?:note\s*)?\d+|pixel\s+\d|oneplus\s+\d|poco\s+[a-z]?\d|motorola\s+(?:edge|moto\s*g|moto\s*e|razr)|oppo\s+(?:reno|find|a\s*\d+)|honor\s+(?:\d|magic)|huawei\s+(?:mate|p\d+|nova)/i.test(d.titulo)
               && !/auricular|earbuds|\bbuds\b|cascos|\bwatch\b|smartwatch|reloj.*intelig|cepillo|toothbrush|proyector|projector|patinete|scooter|aspirador|robot.*aspir|bombilla|c[aá]mara\s+seguridad|sensor|cargador|funda|protector|carcasa|hub\s+usb|cable\s+|adaptador|altavoz|speaker|\btablet\b|\bipad\b|trackpad|teclado|rat[oó]n|mouse\b|smart.?tv|televisor|monitor|impresora|router/i.test(d.titulo) },
@@ -4203,7 +4203,7 @@
     tecnologia:   /smartphone|m[oó]vil|iphone|galaxy\b|tablet|ipad|port[aá]til|laptop|macbook|pc gaming|monitor\b|televisor|\btv\b|oled|qled|auricular|cascos|airpods|wh-?1000|bose\b|kindle|c[aá]mara\b|gopro|smartwatch|consola\b|\bps[345]\b|playstation|xbox|nintendo|switch\b|ssd|disco duro|\bram\b|gpu|rtx|procesador\s+(?:intel|amd|ryzen|core)|intel\s+core|\bryzen\b|\bcpu\b|impresora|router|logitech|razer|corsair|steelseries|hyperx|teclado\b|rat[oó]n\b|altavoz.*bluetooth|altavoz\b|echo dot|google home|chromecast|power\s*bank|bater[ií]a.*externa|proyectores?|projectors?|barra de sonido|soundbar|subwoofer|gamepad|joystick|alfombrilla gaming|\bwebcam\b|pendrive|microsd|tarjeta de memoria|memoria usb|\bmemoria\b.{0,18}(usb|gb)|repetidor|tp-link|\bhub\b|thrustmaster|pizarra electr|graphics card|tarjeta gr[aá]fica|patinete el[eé]ctrico|scooter el[eé]ctrico|tel[eé]fono\b|antivirus|mcafee|\bpc\b.*(edition|game)/i,
     herramientas: /taladro|sierra\b|destornillador|amoladora|lijadora|compresor|k[aä]rcher|dewalt|makita|milwaukee|stanley\b|ryobi\b|bahco\b|nivel.*l[aá]ser|mult[ií]metro|flex[oó]metro|llave inglesa|alicate|bosch.*(taladro|sierra|amoladora|compresor|atornillador)/i,
     deportes:     /running\b|trail\b|fitness\b|gimnasio|mancuerna|kettlebell|\bpesas\b|nataci[oó]n|swim\b|f[uú]tbol|bal[oó]n|raqueta|p[aá]del|esqu[ií]|snowboard|surf\b|garmin|polar\b|fitbit|under armour|\bgiro\b|shimano|alpinestars|ciclismo|mountain bike|\bmtb\b|gravel\b|bicicleta|\bbici\b|sill[ií]n|escalada|senderismo\b/i,
-    hogar:        /cafetera|nespresso|delonghi|dolce.?gusto|sage\b|breville\b|krups\b|jura\b|aspirador|robot.?aspirador|roomba|irobot|roborock|lefant|dreame|ecovacs|eufy\b|freidora|airfryer|air.?fryer|microondas|lavadora|lavavajillas|frigor[ií]fico|nevera|secadora\b|\bhorno\b|plancha\b(?!.*(?:pelo|cabello|alisad))|plancha.*vapor|centro.*planchado|vaporeta|vaporizador|cepillo.*vapor|vapor.*cepillo|campana\b|campana.*extract|extractor.*humos|\bteka\b|batidora|thermomix|olla.*presi[oó]n|robot.*cocina|dyson|rowenta|tefal|cecotec|shark\b|bissell\b|kenwood\b|magimix\b|calefactor|aire.*acondicionado|ventilador\b|purificador|humidificador|deshumidificador|inducci[oó]n\b|vitrocer[aá]mic|colch[oó]n|l[aá]mpara\b|sill[oó]n\b|sof[aá]\b|escritorio\b|estanter[ií]a|molinillo|licuadora|exprimidor|tostadora|hervidor|sandwichera|gofrera|escoba de vapor|regleta|bombilla|tira led|enchufe intelig|\btermo\b|botella|fiambrera|cesto de secado/i,
+    hogar:        /cafetera|nespresso|delonghi|dolce.?gusto|sage\b|breville\b|krups\b|jura\b|aspirador|robot.?aspirador|roomba|irobot|roborock|lefant|dreame|ecovacs|eufy\b|freidora|airfryer|air.?fryer|microondas|lavadora|lavavajillas|frigor[ií]fico|nevera|secadora\b|\bhorno\b|plancha\b(?!.*(?:pelo|cabello|alisad))|plancha.*vapor|centro.*planchado|vaporeta|vaporizador|cepillo.*vapor|vapor.*cepillo|campana\b|campana.*extract|extractor.*humos|\bteka\b|batidora|thermomix|olla.*presi[oó]n|robot.*cocina|dyson|rowenta|tefal|cecotec|\bshark\b|bissell\b|kenwood\b|magimix\b|calefactor|aire.*acondicionado|ventilador\b|purificador|humidificador|deshumidificador|inducci[oó]n\b|vitrocer[aá]mic|colch[oó]n|l[aá]mpara\b|sill[oó]n\b|sof[aá]\b|escritorio\b|estanter[ií]a|molinillo|licuadora|exprimidor|tostadora|hervidor|sandwichera|gofrera|escoba de vapor|regleta|bombilla|tira led|enchufe intelig|\btermo\b|botella|fiambrera|cesto de secado/i,
     belleza:      /perfume\b|eau de parfum|eau de toilette|\bcolonia\b|fragancia\b|\bmaquillaje\b|labial\b|crema.*facial|crema.*corporal|crema.*hidratante|s[eé]rum.*facial|fotoprotector|protector solar|anthelios|la roche.?posay|isdin|cerave|av[eè]ne|vichy|eucerin|bioderma|lanc[oô]me|l'?oreal|nivea|olay\b|estee lauder|\bafeitadora\b|maquinilla.*afeit|rasuradora\b|oneblade|\bdepiladora\b|\bepiladora\b|oral.?b|cepillo.*dental|cepillo el[eé]ctrico|sonicare|irrigador\b|\bcortabarba\b|\bsecador\b|remington\b|wahl\b|\bbabyliss\b|ghd\b|\brizador\b|\bmoldeador\b|\balisador\b|plancha.*(?:pelo|cabello)|plancha alisadora|secador.*pelo|\bcortapelos\b|recortadora.*barba|recortadora.*pelo/i,
     juguetes:     /\blego\b|playmobil|hasbro|mattel|hot wheels|barbie|juguete|mu[ñn]eca\b|\bfunko\b|\bnerf\b|juego de mesa|puzzle\b|puzle\b|scalextric|rc\b.*coche|coche.*teledirigido|\bteledirigido\b/i,
     mascotas:     /para (?:perros?|gatos?|gatitos?|cachorros?|mascotas?)\b|\bpienso\b|comida.*(?:perro|gato|mascota)|snack.*(?:perro|gato)|arena.*(?:gato|sanitaria)|rascador|comedero|bebedero|transport[ií]n|antiparasit|pipeta.*(?:perro|gato)|collar.*(?:antiparasit|perro|gato)|correa.*perro|\bacuario\b|pecera|royal canin|purina|whiskas|friskies|pedigree|\bfelix\b|dentastix|acana|orijen/i,
@@ -4213,6 +4213,12 @@
   // Excluyentes para evitar contaminación cruzada (autoritativos sobre la categoría del servidor)
   const _RX_APPAREL = /camiseta|\bcamisa\b|camis[oó]n|pantal[oó]n|pantalones|\bshort|bermuda|sudadera|\bpolo\b|jersey|jers[eé]y|jersei|abrigo|chaqueta|chaquet[oó]n|cazadora|b[oó]mber|parka|anorak|chubasquero|impermeable|vestido|falda|blusa|\btop\b|leggins?|\bmallas?\b|tights?\b|calcet[ií]n|calcetines|ba[ñn]ador|bikini|biquini|ch[aá]ndal|forro polar|plum[ií]fero|\bplumas\b|americana|blazer|\btraje\b|gabardina|sujetador|\bbra\b|sports?\s*bra|braga[s]?|calzoncillo|boxer|cardigan|c[aá]rdigan|sun top|arm guard|manguito|\bbody\b|\bpant\b|panty|\bmono\b|chaleco|sobrecamisa|\bpeto\b/i;
   const _RX_CONSOLE = /\bps[345]\b|playstation|\bxbox\b|nintendo|\bswitch\b|\bwii\b/i;
+  // Videojuegos, consolas y sus mandos van en "Juguetes y juegos", no en Electrónica
+  // (1-dic-2026). Los periféricos gaming (auriculares, teclados, ratones, monitores)
+  // siguen en Electrónica. El título del feed empieza por la plataforma:
+  // "Nintendo Switch 2 Mario Kart World", "PS5 Yakuza…", "Xbox Series X NBA 2K27".
+  const _RX_VIDEOJUEGO = /^(?:juego\s+|videojuego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation(?:\s*[45])?|xbox(?: series [xs](?: ?[&|y] ?(?:s|one))?)?)\b|\bvideojuego|\bconsola\b|game key card|c[oó]digo en la caja|\bdualsense\b|joy-?con|\bmando\b.*\b(?:ps[45]|playstation|xbox|switch|nintendo)\b|^(?:sony\s*-\s*)?mando\b/i;
+  const _esVideojuego = d => _RX_VIDEOJUEGO.test(d.titulo || "") && !/\bauricular|monitor\b|televisor|\btv\b|teclado|rat[oó]n|silla/i.test(d.titulo || "");
   // "Muñeca" es un juguete… y también la parte del cuerpo donde va el reloj: los
   // deportivos anuncian "FC en la muñeca" y acababan en Juguetes (Polar Ignite 3,
   // Polar Pacer). Se descarta el sentido anatómico por la FRASE, nunca por la palabra
@@ -4248,14 +4254,14 @@
 
   const CATEGORIAS = [
     { id: "todas",        label: "Todas" },
-    { id: "tecnologia",   label: "Electrónica",   test: d => !_RX.belleza.test(d.titulo) && (_scat(d,"tecnologia") || _RX.tecnologia.test(d.titulo) || d.tienda === "PcComponentes") },
+    { id: "tecnologia",   label: "Electrónica",   test: d => !_RX.belleza.test(d.titulo) && !_esVideojuego(d) && (_scat(d,"tecnologia") || _RX.tecnologia.test(d.titulo) || d.tienda === "PcComponentes") },
     { id: "herramientas", label: "Bricolaje y herramientas", hidden: true, test: d => _scat(d,"herramientas") || _RX.herramientas.test(d.titulo) },
     { id: "deportes",     label: "Deportes y aire libre", test: d => !_esCalzadoModa(d) && (_esCalzadoDeportivo(d) || _scat(d,"deportes") || _RX.deportes.test(d.titulo) || _DEPORTE_STORES.has(d.tienda)) },
     { id: "hogar",        label: "Hogar y cocina", test: d => !_RX_APPAREL.test(d.titulo) && !_RX_PELO.test(d.titulo) && !_DEPORTE_STORES.has(d.tienda) && (_scat(d,"hogar") || _RX.hogar.test(d.titulo)) },
     { id: "belleza",      label: "Belleza",       test: d => !_RX_APPAREL.test(d.titulo) && !_RX_KITCHEN.test(d.titulo) && !_RX_FOOTWEAR.test(d.titulo) && (d.tienda === "Paco Perfumerias" || _scat(d,"belleza") || _RX.belleza.test(d.titulo)) },
     // Lo que es de Mascotas no es un juguete aunque lo diga ("árbol rascador con camas y
     // juguetes", "juguete para perro"): Mascotas manda (1-dic-2026)
-    { id: "juguetes",     label: "Juguetes y juegos", test: d => !_RX_CONSOLE.test(d.titulo) && !_RX_MUNECA_CUERPO.test(d.titulo) && !dealInCategory(d, "mascotas") && (_scat(d,"juguetes") || _RX.juguetes.test(d.titulo)) },
+    { id: "juguetes",     label: "Juguetes y juegos", test: d => _esVideojuego(d) || (!_RX_CONSOLE.test(d.titulo) && !_RX_MUNECA_CUERPO.test(d.titulo) && (_scat(d,"juguetes") || _RX.juguetes.test(d.titulo))) },
     // Visible desde el 1-dic-2026 (Tiendanimal ya publica). "… de juguete" es un juguete
     // con forma de animal (Play-Doh Kit Veterinario), no un producto para mascotas;
     // "juguete para perro" sí lo es y sigue entrando.
@@ -4266,6 +4272,15 @@
         return d.tienda !== "Paco Perfumerias" && !_DEPORTE_STORES.has(d.tienda) && !_RX_PERFUME.test(d.titulo) && !_RX.tecnologia.test(d.titulo) && !_RX.deportes.test(d.titulo) && (_scat(d,"moda") || _RX.moda.test(d.titulo) || _RX_APPAREL.test(d.titulo) || d.tienda === "Desigual");
       } },
   ];
+
+  // Mascotas es EXCLUSIVA (1-dic-2026): lo que es de Mascotas no aparece en ninguna
+  // otra categoría. "Freedog Polar Snowpuff" (un abrigo para perros) caía en Deportes
+  // por "Polar", y un "colchón viscoelástico para perros" en Hogar por "colchón".
+  CATEGORIAS.forEach(c => {
+    if (!c.test || c.id === "mascotas") return;
+    const original = c.test;
+    c.test = d => !dealInCategory(d, "mascotas") && original(d);
+  });
 
   // ── Moda sub-categories (contenedor; se divide más adelante) ──
   const MODA_SUBCATS = [
@@ -4301,12 +4316,20 @@
   ];
   let activeBellezaSubcat = "todas";
 
+  // ── Juguetes y juegos sub-categories ─────────────────────────
+  const JUGUETES_SUBCATS = [
+    { id: "todas",       label: "Todo juguetes y juegos" },
+    { id: "juguetes",    label: "Juguetes",    test: d => !_esVideojuego(d) },
+    { id: "videojuegos", label: "Videojuegos", test: d => _esVideojuego(d) },
+  ];
+  let activeJuguetesSubcat = "todas";
+
   // ── Hogar sub-categories ─────────────────────────────────────
   const HOGAR_SUBCATS = [
     { id: "todas",    label: "Todo hogar y cocina" },
     { id: "cocina",   label: "Cocina",            test: d => /cafetera|nespresso|dolce.?gusto|c[aá]psulas?|espresso|delonghi|krups|freidora|air.?fryer|airfryer|batidora|licuadora|exprimidor|tostadora|hervidor|sandwichera|gofrera|molinillo|thermomix|robot.*cocina|kenwood|magimix|\bolla\b|microondas|picadora|amasadora|yogurtera|heladera|vaporera|arrocera/i.test(d.titulo) },
     { id: "electro",  label: "Electrodomésticos", test: d => /lavadora|lavavajillas|secadora\b|lavasecadora|\bhorno\b|vitrocer|inducci[oó]n|frigor|nevera|congelador|campana|encimera/i.test(d.titulo) },
-    { id: "limpieza", label: "Limpieza",          test: d => /aspirador|roomba|irobot|roborock|dreame|ecovacs|eufy|lefant|dyson|shark|bissell|\bmopa\b|friegasuelos|limpiacristales|vaporeta|escoba.*vapor|mopa.*vapor|plancha\b(?!.*(?:pelo|cabello|alisad))|centro.*planchado/i.test(d.titulo) },
+    { id: "limpieza", label: "Limpieza",          test: d => /aspirador|roomba|irobot|roborock|dreame|ecovacs|eufy|lefant|dyson|\bshark\b|bissell|\bmopa\b|friegasuelos|limpiacristales|vaporeta|escoba.*vapor|mopa.*vapor|plancha\b(?!.*(?:pelo|cabello|alisad))|centro.*planchado/i.test(d.titulo) },
     { id: "clima",    label: "Clima",             test: d => /calefactor|aire.*acondicionado|climatiz|ventilador|purificador|humidificador|deshumidificador|estufa|radiador|braser|termoventilador|calienta|caldera/i.test(d.titulo) },
     { id: "menaje",   label: "Menaje y hogar",    test: d => /sart[eé]n|cacerola|cazuela|\bwok\b|bater[ií]a de cocina|cuchillo|vajilla|\bcopa|cubiert|fiambrera|\btermo\b|botella|tabla de cortar|\bmolde\b|l[aá]mpara|bombilla|tira led|\bfoco\b|plaf[oó]n|aplique|regleta|enchufe|colch[oó]n|sof[aá]|sill[oó]n|\bsilla\b|\bmesa\b|escritorio|estanter|mueble|c[oó]moda|cabecero|somier|canap[eé]|toalla|s[aá]bana|edred[oó]n|almohada|n[oó]rdico|\bmanta\b|cortina|alfombra|recipiente herm/i.test(d.titulo) },
   ];
@@ -4330,8 +4353,9 @@
     deportes:   { list: DEPORTE_SUBCATS, get: () => activeDeporteSubcat, set: v => { activeDeporteSubcat = v; } },
     belleza:    { list: BELLEZA_SUBCATS, get: () => activeBellezaSubcat, set: v => { activeBellezaSubcat = v; } },
     hogar:      { list: HOGAR_SUBCATS,   get: () => activeHogarSubcat,   set: v => { activeHogarSubcat = v; } },
+    juguetes:   { list: JUGUETES_SUBCATS, get: () => activeJuguetesSubcat, set: v => { activeJuguetesSubcat = v; } },
   };
-  function _resetSubcats() { activeTechSubcat = "todas"; activeModaSubcat = "todas"; activeDeporteSubcat = "todas"; activeBellezaSubcat = "todas"; activeHogarSubcat = "todas"; }
+  function _resetSubcats() { activeTechSubcat = "todas"; activeModaSubcat = "todas"; activeDeporteSubcat = "todas"; activeBellezaSubcat = "todas"; activeHogarSubcat = "todas"; activeJuguetesSubcat = "todas"; }
 
   // Solo la categoría (sin tener en cuenta la subcategoría activa)
   // La categoría de una oferta depende solo de su título, tienda y categoría del
@@ -4415,7 +4439,19 @@
     return (v && v !== "todas") ? [v] : [];
   }
 
+  // "Ocultar ofertas expiradas" (panel de Filtros, 1-dic-2026): lo decide el usuario y
+  // se recuerda en este navegador.
+  var _ocultarExpiradas = false;
+  try { _ocultarExpiradas = localStorage.getItem("flipazo_ocultar_expiradas") === "1"; } catch (e) {}
+  function fpanelToggleExpiradas() {
+    _ocultarExpiradas = !_ocultarExpiradas;
+    try { localStorage.setItem("flipazo_ocultar_expiradas", _ocultarExpiradas ? "1" : "0"); } catch (e) {}
+    buildFilterPanel();
+    _fpContar();
+  }
+
   function dealMatchesFilters(deal) {
+    if (_ocultarExpiradas && deal.expirado) return false;
     if (_paraTiView && !dealMatchesPrefs(deal)) return false;
     if (_fselActivo() && !_dealMatchesSel(deal)) return false;
     if (activeLowCost && (deal.precio_actual || 0) >= _lowCostTope) return false;
@@ -8039,7 +8075,7 @@
       temas: [
         { id: "nav_lego",  h: "LEGO y Playmobil",       test: d => d.regalo === "juguete" && /\blego\b|playmobil/i.test(d.titulo) },
         { id: "nav_mesa",  h: "Juegos de mesa y puzzles", test: d => d.regalo === "juguete" && /juego de mesa|juego de dados|juego de cartas|juego para \d|juego electr[oó]nico|monopoly|cluedo|jenga|puzzle|puzle|\d\s*jugadores/i.test(d.titulo) },
-        { id: "nav_video", h: "Videojuegos",            test: d => d.regalo === "videojuego", go: "mhomeSubcat('tecnologia','gaming')" },
+        { id: "nav_video", h: "Videojuegos",            test: d => d.regalo === "videojuego", go: "mhomeSubcat('juguetes','videojuegos')" },
         { id: "nav_munec", h: "Muñecas y peluches",     test: d => d.regalo === "juguete" && /barbie|mu[ñn]eca|peluche|nenuco|pinypon|fuzzy|casa de mu/i.test(d.titulo) },
         { id: "nav_figur", h: "Figuras y coches",       test: d => d.regalo === "juguete" && /funko|figura|hot wheels|jurassic|bandai|coche|veh[ií]culo|cami[oó]n/i.test(d.titulo) },
         { id: "nav_peque", h: "Para los más peques",    test: d => d.regalo === "juguete" && /fisher|vtech|clementoni|play-?doh|beb[eé]|\bmeses\b|baby/i.test(d.titulo) },
@@ -8959,7 +8995,13 @@
           const on = activeLowCost && _lowCostTope === t;
           return `<button class="prefs__chip${on ? " prefs__chip--on" : ""}" aria-pressed="${on}"
                     onclick="fpanelToggleLowCost(${t})">💸 Menos de ${t} €</button>`;
-        }).join("") + `</div>`;
+        }).join("") + `</div>
+        <div class="prefs__cats" style="margin-top:14px"><div class="prefs__cat${_ocultarExpiradas ? " prefs__cat--on" : ""}">
+          <button class="prefs__cat-row" onclick="fpanelToggleExpiradas()" role="switch" aria-checked="${_ocultarExpiradas}">
+            <span class="prefs__cat-name">Ocultar ofertas expiradas</span>
+            <span class="prefs__switch" aria-hidden="true"></span>
+          </button>
+        </div></div>`;
     }
 
     _fpSyncPrecio();
@@ -9036,7 +9078,7 @@
   var _fpFirmaAlAbrir = "";
   function _fpAbierto() { return !!document.getElementById("js-filter-panel")?.classList.contains("open"); }
   function _fpFirma() {
-    return JSON.stringify([_fsel, activeCategory, activeStore, activeSort, activeLowCost, _lowCostTope, activePriceMin, activePriceMax]);
+    return JSON.stringify([_fsel, activeCategory, activeStore, activeSort, activeLowCost, _lowCostTope, activePriceMin, activePriceMax, _ocultarExpiradas]);
   }
   function _fpAplicarAlCerrar() {
     if (_fpFirma() === _fpFirmaAlAbrir) return;          // no cambió nada
