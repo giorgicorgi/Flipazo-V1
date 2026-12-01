@@ -4571,6 +4571,7 @@ a:hover { text-decoration: underline; }
 .ficha__donde { font-size: 13px; font-weight: 600; color: var(--text-mid); margin: 6px 0 14px; }
 .sello { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 9999px; color: var(--teal-ink); background: var(--teal-light); }
 .sello--neutro { color: var(--ink-light); background: var(--surface); }
+[data-theme="dark"] .sello--neutro { background: #374151; }
 .cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; background: var(--brand); color: #fff; font-size: 15px; font-weight: 800; padding: 13px 26px; border-radius: 12px; transition: background .15s; }
 .cta:hover { background: var(--brand-hover); text-decoration: none; }
 
