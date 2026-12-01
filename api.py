@@ -4469,7 +4469,7 @@ def _vig_grafica(serie: list) -> str:
     """SVG de la evolución del mejor precio de cada día (sin JS: lo lee cualquiera, Google incluido)."""
     if len(serie) < 2:
         return ""
-    W, H, P = 640, 200, 28
+    W, H, P = 640, 220, 30
     ps = [p for _f, p in serie]
     lo, hi = min(ps), max(ps)
     if hi - lo < 1:
@@ -4477,73 +4477,248 @@ def _vig_grafica(serie: list) -> str:
     def x(i): return P + i * (W - 2 * P) / (len(serie) - 1)
     def y(p): return H - P - (p - lo) * (H - 2 * P) / (hi - lo)
     pts = " ".join(f"{x(i):.1f},{y(p):.1f}" for i, (_f, p) in enumerate(serie))
+    area = f"{x(0):.1f},{H - P} " + pts + f" {x(len(serie) - 1):.1f},{H - P}"
     imin = ps.index(min(ps))
     return (f'<svg class="graf" viewBox="0 0 {W} {H}" role="img" aria-label="Evolución del precio">'
             f'<line x1="{P}" y1="{y(hi):.1f}" x2="{W-P}" y2="{y(hi):.1f}" class="graf__guia"/>'
             f'<line x1="{P}" y1="{y(lo):.1f}" x2="{W-P}" y2="{y(lo):.1f}" class="graf__guia"/>'
-            f'<text x="{P}" y="{y(hi)-6:.1f}" class="graf__txt">{_h(_eur(hi))}</text>'
-            f'<text x="{P}" y="{y(lo)+16:.1f}" class="graf__txt">{_h(_eur(lo))}</text>'
+            f'<text x="{W-P}" y="{y(hi)-8:.1f}" text-anchor="end" class="graf__txt">{_h(_eur(hi))}</text>'
+            f'<text x="{W-P}" y="{y(lo)+18:.1f}" text-anchor="end" class="graf__txt">{_h(_eur(lo))}</text>'
+            f'<polygon points="{area}" class="graf__area"/>'
             f'<polyline points="{pts}" class="graf__linea"/>'
-            f'<circle cx="{x(imin):.1f}" cy="{y(ps[imin]):.1f}" r="5" class="graf__min"/>'
-            f'<circle cx="{x(len(ps)-1):.1f}" cy="{y(ps[-1]):.1f}" r="5" class="graf__hoy"/></svg>'
-            f'<p class="graf__pie"><span>{_h(_fecha_es(serie[0][0]))}</span><span>hoy</span></p>')
+            f'<circle cx="{x(imin):.1f}" cy="{y(ps[imin]):.1f}" r="6" class="graf__min"/>'
+            f'<circle cx="{x(len(ps)-1):.1f}" cy="{y(ps[-1]):.1f}" r="6" class="graf__hoy"/></svg>'
+            f'<p class="graf__pie"><span>{_h(_fecha_es(serie[0][0]))}</span>'
+            f'<span><i class="graf__ley graf__ley--min"></i>Mínimo <i class="graf__ley graf__ley--hoy"></i>Hoy</span></p>')
 
 
+# Mismo sistema que index.html y cupones.html (design_guidelines): Nunito para la UI,
+# Playfair Display en el nombre del producto, rojo de marca en CTA, precio en azul
+# #0581FC (#4FA8FF en oscuro), turquesa para el sello positivo, mismo header/footer
+# y modo oscuro con data-theme + localStorage "flipazo_theme".
 _VIG_CSS = """
-:root{--brand:#F52834;--azul:#0581FC;--ink:#111827;--muted:#6B7280;--bg:#FFFDF7;--card:#fff;--border:#E5E7EB;--ok:#0F7A4A;--sans:'Nunito',system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root{--ink:#F9FAFB;--muted:#9CA3AF;--bg:#0F1115;--card:#171A21;--border:#2A2F3A;--ok:#34D399}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 var(--sans)}
-a{color:inherit}.wrap{max-width:880px;margin:0 auto;padding:0 16px 48px}
-.top{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
-.top a{font-weight:900;font-size:22px;text-decoration:none;color:var(--brand)}
-.top nav a{font-size:14px;font-weight:700;color:var(--muted);margin-left:14px}
-.migas{font-size:13px;color:var(--muted);margin:4px 0 12px}.migas a{text-decoration:none}
-h1{font-size:clamp(26px,5vw,38px);line-height:1.15;margin:0 0 6px;font-weight:900}
-.sub{color:var(--muted);margin:0 0 20px}
-.ficha{display:grid;grid-template-columns:220px 1fr;gap:24px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px}
-.ficha img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px}
-.precio{font-size:44px;font-weight:900;color:var(--azul);line-height:1}
-.donde{margin:6px 0 14px;color:var(--muted);font-weight:700}
-.sello{display:inline-block;font-weight:800;font-size:13px;padding:6px 10px;border-radius:999px;background:#E7F6EE;color:var(--ok)}
-.sello--neutro{background:rgba(107,114,128,.12);color:var(--muted)}
-.cta{display:inline-block;margin-top:14px;background:var(--brand);color:#fff;text-decoration:none;font-weight:900;padding:13px 20px;border-radius:999px}
-h2{font-size:22px;margin:32px 0 10px;font-weight:900}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
-td,th{padding:12px 14px;border-bottom:1px solid var(--border);text-align:left}th{font-size:13px;color:var(--muted)}
-td.p{font-weight:900;color:var(--azul);white-space:nowrap}td a{font-weight:800}
-.datos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.dato{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
-.dato b{display:block;font-size:22px;font-weight:900}.dato span{font-size:13px;color:var(--muted)}
-.graf{width:100%;height:auto;background:var(--card);border:1px solid var(--border);border-radius:14px}
-.graf__linea{fill:none;stroke:var(--azul);stroke-width:3;stroke-linejoin:round}
-.graf__guia{stroke:var(--border);stroke-dasharray:4 4}.graf__txt{fill:var(--muted);font:700 12px var(--sans)}
-.graf__min{fill:var(--ok)}.graf__hoy{fill:var(--brand)}
-.graf__pie{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:4px 2px 0}
-.nota{font-size:14px;color:var(--muted)}
-.rel{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.rel a{display:block;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;text-decoration:none}
-.rel img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px}
-.rel b{display:block;font-size:14px;line-height:1.3;margin-top:8px}.rel i{font-style:normal;font-weight:900;color:var(--azul)}
-footer{margin-top:40px;font-size:13px;color:var(--muted)}
-@media (max-width:640px){.ficha{grid-template-columns:1fr}.ficha img{max-width:240px;margin:0 auto}.datos{grid-template-columns:1fr 1fr}.precio{font-size:38px}}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --brand: #F52834; --brand-hover: #D41F2A; --ink: #111827; --ink-light: #4B5563; --bg: #FEFEF8;
+  --surface: #F3F4F6; --card-bg: #FFFFFF; --border: #E5E7EB; --text-mid: #6B7280; --text-dim: #9CA3AF;
+  --text-faint: #9CA3AF; --teal: #14C1AE; --teal-ink: #0D7A6F; --teal-light: #E6F9F7; --price: #0581FC;
+  --sans: 'Nunito', system-ui, sans-serif; --serif: 'Playfair Display', Georgia, serif;
+  --card-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.06);
+  --card-shadow-hover: 0 8px 24px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.05);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #F9FAFB; --ink-light: #D1D5DB; --bg: #111827; --surface: #1F2937; --card-bg: #1F2937;
+  --border: #374151; --text-mid: #9CA3AF; --text-dim: #6B7280; --text-faint: #6B7280;
+  --teal-ink: #5EEAD4; --teal-light: #0D2420; --price: #4FA8FF; --card-shadow: none; --card-shadow-hover: none;
+}
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.site-header { position: sticky; top: 0; z-index: 100; background: var(--bg); border-bottom: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+[data-theme="dark"] .site-header { background: #111827; border-color: #1F2937; }
+.site-header__inner { display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 64px; gap: 24px; }
+.site-logo { flex-shrink: 0; display: flex; align-items: center; }
+.site-logo__img { display: block; height: 49px; width: auto; mix-blend-mode: multiply; }
+[data-theme="dark"] .site-logo__img { mix-blend-mode: screen; }
+.header-nav { display: flex; align-items: center; gap: 18px; flex-shrink: 0; }
+.header-nav__link { font-size: 13px; font-weight: 600; color: var(--text-mid); white-space: nowrap; }
+.header-nav__link:hover { color: var(--ink); text-decoration: none; }
+.header-nav__link--active { color: var(--brand); }
+.theme-toggle { background: none; border: none; cursor: pointer; font-size: 15px; color: var(--text-mid); padding: 6px; border-radius: 8px; line-height: 1; }
+.theme-toggle:hover { color: var(--ink); background: var(--surface); }
+
+.page-hero { padding: 48px 40px 32px; max-width: 900px; margin: 0 auto; text-align: center; }
+.page-hero__eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--brand); margin-bottom: 14px; }
+.page-hero__title { font-weight: 800; font-size: clamp(22px, 2.8vw, 30px); line-height: 1.25; margin-bottom: 14px; }
+.page-hero__subtitle { font-size: 15.5px; font-weight: 500; color: var(--ink-light); line-height: 1.7; max-width: 580px; margin: 0 auto; }
+
+.content { max-width: 1040px; margin: 0 auto; padding: 8px 40px 72px; }
+.content--ficha { max-width: 920px; }
+.migas { font-size: 12px; font-weight: 700; color: var(--text-dim); margin: 24px 0 16px; }
+.migas a { color: var(--text-mid); }
+.sec-title { font-size: 18px; font-weight: 800; margin: 40px 0 14px; }
+.sec-note { font-size: 14px; font-weight: 500; color: var(--ink-light); line-height: 1.7; }
+
+/* ── Chips de categoría (índice) ── */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 auto 8px; max-width: 900px; }
+.chip { font-size: 13px; font-weight: 700; color: var(--ink-light); background: var(--surface); border: 1.5px solid var(--border); border-radius: 9999px; padding: 7px 14px; }
+.chip:hover { border-color: var(--teal); text-decoration: none; }
+.chip b { font-weight: 800; color: var(--text-dim); font-size: 11px; margin-left: 2px; }
+
+/* ── Tarjeta de producto (como .deal del listado) ── */
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+.card { display: flex; flex-direction: column; background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--card-shadow); overflow: hidden; transition: box-shadow .2s, transform .2s; color: inherit; }
+.card:hover { box-shadow: var(--card-shadow-hover); transform: translateY(-2px); text-decoration: none; }
+.card__img { position: relative; aspect-ratio: 1; background: #fff; display: flex; align-items: center; justify-content: center; padding: 14px; }
+.card__img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.card__min { position: absolute; top: 10px; left: 10px; font-size: 10.5px; font-weight: 800; color: #fff; background: var(--teal); padding: 4px 9px; border-radius: 9999px; }
+.card__store { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); padding: 12px 16px 0; }
+.card__title { font-family: var(--serif); font-weight: 700; font-size: 15px; line-height: 1.3; color: var(--ink); padding: 4px 16px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.card__price { font-weight: 900; font-size: 24px; color: var(--price); padding: 8px 16px 16px; line-height: 1; }
+.card__price small { font-size: 11px; font-weight: 700; color: var(--text-mid); margin-left: 4px; }
+
+/* ── Ficha ── */
+.ficha { display: grid; grid-template-columns: 340px 1fr; gap: 32px; align-items: center; background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--card-shadow); padding: 24px; }
+.ficha__img { aspect-ratio: 1; background: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.ficha__img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ficha__store { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); }
+.ficha__title { font-family: var(--serif); font-weight: 700; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; margin: 6px 0 18px; }
+.ficha__label { font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--price); }
+.ficha__price { font-weight: 900; font-size: 44px; color: var(--price); line-height: 1.05; margin-top: 2px; }
+.ficha__donde { font-size: 13px; font-weight: 600; color: var(--text-mid); margin: 6px 0 14px; }
+.sello { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 9999px; color: var(--teal-ink); background: var(--teal-light); }
+.sello--neutro { color: var(--ink-light); background: var(--surface); }
+.cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; background: var(--brand); color: #fff; font-size: 15px; font-weight: 800; padding: 13px 26px; border-radius: 12px; transition: background .15s; }
+.cta:hover { background: var(--brand-hover); text-decoration: none; }
+
+.tiendas { display: flex; flex-direction: column; gap: 10px; }
+.tienda { display: flex; align-items: center; gap: 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; box-shadow: var(--card-shadow); }
+.tienda__name { flex: 1; font-weight: 800; font-size: 15px; }
+.tienda__best { font-size: 10px; font-weight: 800; color: var(--teal-ink); background: var(--teal-light); padding: 3px 8px; border-radius: 9999px; margin-left: 8px; vertical-align: middle; }
+.tienda__price { font-weight: 900; font-size: 20px; color: var(--price); white-space: nowrap; }
+.tienda__go { font-size: 13px; font-weight: 800; color: var(--brand); border: 1.5px solid var(--brand); padding: 7px 14px; border-radius: 9999px; white-space: nowrap; }
+.tienda__go:hover { background: var(--brand); color: #fff; text-decoration: none; }
+
+.datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+.dato { background: var(--surface); border-radius: 14px; padding: 16px; }
+.dato b { display: block; font-size: 22px; font-weight: 900; }
+.dato span { font-size: 12px; font-weight: 700; color: var(--text-mid); }
+.dato--min b { color: var(--teal-ink); }
+.graf { display: block; width: 100%; height: auto; background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; }
+.graf__linea { fill: none; stroke: var(--price); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.graf__area { fill: var(--price); opacity: .08; }
+.graf__guia { stroke: var(--border); stroke-dasharray: 4 5; }
+.graf__txt { fill: var(--text-mid); font: 700 12px var(--sans); }
+.graf__min { fill: var(--teal); }
+.graf__hoy { fill: var(--brand); }
+.graf__pie { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--text-mid); margin: 8px 2px 0; }
+.graf__ley { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 5px 0 12px; vertical-align: middle; }
+.graf__ley--min { background: var(--teal); }
+.graf__ley--hoy { background: var(--brand); }
+.aviso { background: var(--surface); border-radius: 14px; padding: 16px 18px; font-size: 14px; font-weight: 500; color: var(--ink-light); line-height: 1.6; }
+
+.footer { border-top: 1.5px solid var(--border); padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+[data-theme="dark"] .footer { border-color: #374151; }
+.footer__links { display: flex; gap: 22px; flex-wrap: wrap; }
+.footer__links a { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-mid); }
+.footer__links a:hover { color: var(--brand); text-decoration: none; }
+.footer__copy { font-size: 11px; color: var(--text-dim); }
+.legal { font-size: 12px; color: var(--text-dim); text-align: center; margin-top: 40px; }
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ficha { grid-template-columns: 1fr; }
+  .ficha__img { max-width: 320px; margin: 0 auto; }
+}
+@media (max-width: 640px) {
+  .site-header__inner { padding: 0 16px; gap: 12px; }
+  .header-nav { gap: 12px; }
+  .page-hero { padding: 32px 16px 20px; }
+  .content, .footer { padding-left: 16px; padding-right: 16px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .card__store { padding: 10px 12px 0; }
+  .card__title { font-size: 14px; padding: 4px 12px 0; }
+  .card__price { font-size: 20px; padding: 6px 12px 12px; }
+  .ficha { padding: 16px; gap: 18px; }
+  .ficha__price { font-size: 38px; }
+  .cta { width: 100%; }
+  .tienda { flex-wrap: wrap; padding: 12px 14px; gap: 8px 12px; }
+  .tienda__name { flex-basis: 100%; }
+  .tienda__price { flex: 1; }
+  .datos { gap: 8px; }
+  .dato { padding: 12px; }
+  .dato b { font-size: 17px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; margin: 0 -16px 8px; padding: 0 16px 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex-shrink: 0; }
+}
 """
 
+_VIG_TEMA_JS = ("<script>(function(){ var t = localStorage.getItem('flipazo_theme')||'light'; "
+                "if(t==='dark') document.documentElement.setAttribute('data-theme','dark'); })();</script>"
+                "<script>(function(){ var s = localStorage.getItem('flipazo_consent'); if (!s) return;"
+                " try { if (!JSON.parse(s).analytics) return; } catch(e){ return; }"
+                " var el = document.createElement('script'); el.async = true;"
+                " el.src = 'https://www.googletagmanager.com/gtag/js?id=G-KF6VN7G349'; document.head.appendChild(el);"
+                " window.dataLayer = window.dataLayer || []; window.gtag = function(){ dataLayer.push(arguments); };"
+                " gtag('js', new Date()); gtag('config', 'G-KF6VN7G349', { anonymize_ip: true }); })();</script>")
 
-def _vig_pagina(titulo: str, descripcion: str, canonical: str, cuerpo: str, jsonld: str = "") -> HTMLResponse:
-    html = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{_h(titulo)}</title><meta name="description" content="{_h(descripcion)}">
-<link rel="canonical" href="{canonical}"><link rel="icon" href="https://www.flipazo.es/favicon.png">
-<meta property="og:title" content="{_h(titulo)}"><meta property="og:description" content="{_h(descripcion)}">
-<meta property="og:url" content="{canonical}"><meta property="og:type" content="website">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-<style>{_VIG_CSS}</style>{jsonld}</head><body><div class="wrap">
-<header class="top"><a href="https://www.flipazo.es/">Flipazo</a><nav><a href="{_VIG_BASE}">Precios vigilados</a><a href="https://www.flipazo.es/">Chollos</a></nav></header>
+
+def _vig_pagina(titulo: str, descripcion: str, canonical: str, cuerpo: str, jsonld: str = "",
+                imagen: str = "") -> HTMLResponse:
+    og_img = imagen or "https://www.flipazo.es/og-image.png"
+    html = f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{_h(titulo)}</title>
+  <meta name="description" content="{_h(descripcion)}" />
+  <link rel="canonical" href="{canonical}" />
+  <meta property="og:title" content="{_h(titulo)}" />
+  <meta property="og:description" content="{_h(descripcion)}" />
+  <meta property="og:url" content="{canonical}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="{_h(og_img)}" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:site_name" content="Flipazo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" sizes="512x512" href="https://www.flipazo.es/favicon.png">
+  <link rel="apple-touch-icon" href="https://www.flipazo.es/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>{_VIG_CSS}</style>
+  {_VIG_TEMA_JS}
+  {jsonld}
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a href="https://www.flipazo.es/" class="site-logo" title="Flipazo — inicio">
+        <img src="https://www.flipazo.es/flipazo-logo.png" alt="Flipazo" height="49" class="site-logo__img">
+      </a>
+      <nav class="header-nav" aria-label="Navegación principal">
+        <a href="https://www.flipazo.es/" class="header-nav__link">Ofertas</a>
+        <a href="{_VIG_BASE}" class="header-nav__link header-nav__link--active">Precios</a>
+        <a href="https://www.flipazo.es/cupones" class="header-nav__link">Cupones</a>
+        <a href="https://www.flipazo.es/blog" class="header-nav__link">Blog</a>
+        <button class="theme-toggle" onclick="(function(){{var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',t);localStorage.setItem('flipazo_theme',t);this.textContent=t==='dark'?'☀':'☾';}}).call(this)" aria-label="Cambiar tema">☾</button>
+      </nav>
+    </div>
+  </header>
 {cuerpo}
-<footer>Flipazo vigila cada día el precio de estos productos en varias tiendas. Algunos enlaces son de afiliado: si compras, la tienda nos paga una comisión y a ti no te cuesta más.</footer>
-</div></body></html>"""
+  <footer class="footer">
+    <nav class="footer__links" aria-label="Legal">
+      <a href="https://www.flipazo.es/">Ofertas</a>
+      <a href="{_VIG_BASE}">Precios</a>
+      <a href="https://www.flipazo.es/cupones">Cupones</a>
+      <a href="https://www.flipazo.es/blog">Blog</a>
+      <a href="https://www.flipazo.es/faq">FAQ</a>
+      <a href="https://www.flipazo.es/sobre">Sobre</a>
+      <a href="https://www.flipazo.es/privacidad">Privacidad</a>
+      <a href="mailto:hola@flipazo.es">Contacto</a>
+    </nav>
+    <span class="footer__copy">© 2026 Flipazo · Barcelona, España</span>
+  </footer>
+  <script>if (document.documentElement.getAttribute('data-theme') === 'dark') document.querySelector('.theme-toggle').textContent = '☀';</script>
+</body>
+</html>"""
     return HTMLResponse(html, headers={"Cache-Control": "public, max-age=1800"})
+
+
+def _vig_tarjeta(x: dict) -> str:
+    m = x["mejor"]
+    tienda = (f"Más barato en {m['tienda']}" if len(x["tiendas"]) > 1 else m["tienda"])
+    sello = '<span class="card__min">En su mínimo</span>' if x["en_minimo"] else ""
+    return (f'<a class="card" href="{_VIG_BASE}/{x["slug"]}">'
+            f'<div class="card__img">{sello}<img src="{_h(_vig_img(x["imagen"]))}" alt="{_h(x["nombre"])}" loading="lazy"></div>'
+            f'<span class="card__store">{_h(tienda)}</span>'
+            f'<span class="card__title">{_h(x["nombre"])}</span>'
+            f'<span class="card__price">{_h(_eur(m["precio"]))}</span></a>')
 
 
 @app.get("/precio/{slug}")
@@ -4551,31 +4726,35 @@ def pagina_precio(slug: str):
     datos = _vig_datos()
     d = datos.get(slug)
     if slug not in _VIG_INFO or not d or not d["mejor"]:
-        return HTMLResponse("<!doctype html><title>No encontrado</title><p>Este producto no está en la lista.</p>"
-                            f'<p><a href="{_VIG_BASE}">Ver los precios vigilados</a></p>', status_code=404)
+        cuerpo = ('<div class="page-hero"><p class="page-hero__eyebrow">Precios vigilados</p>'
+                  '<h1 class="page-hero__title">Este producto no está en la lista</h1>'
+                  f'<p class="page-hero__subtitle"><a href="{_VIG_BASE}">Ver todos los precios vigilados</a></p></div>')
+        r = _vig_pagina("Producto no encontrado | Flipazo", "Producto no encontrado.", _VIG_BASE, cuerpo)
+        r.status_code = 404
+        return r
     m, nombre = d["mejor"], d["nombre"]
     canonical = f"{_VIG_BASE}/{slug}"
     if d["en_minimo"]:
-        sello = f'<span class="sello">En su precio mínimo desde que lo vigilamos ({d["dias"]} días)</span>'
+        sello = f'<span class="sello">📉 En su precio mínimo · lo vigilamos hace {d["dias"]} días</span>'
     elif d["dias"] >= _VIG_MIN_DIAS and m["precio"] > d["minimo"]:
         sello = f'<span class="sello sello--neutro">Lo hemos visto a {_h(_eur(d["minimo"]))}</span>'
     else:
         sello = f'<span class="sello sello--neutro">Lo vigilamos desde el {_h(_fecha_es(d["desde"]))}</span>'
     filas = "".join(
-        f'<tr><td>{_h(t["tienda"])}</td><td class="p">{_h(_eur(t["precio"]))}</td>'
-        f'<td><a href="{_h(t["url"])}" rel="sponsored nofollow noopener" target="_blank">Ver en {_h(t["tienda"])} →</a></td></tr>'
-        for t in d["tiendas"])
+        f'<div class="tienda"><span class="tienda__name">{_h(t["tienda"])}'
+        f'{"<span class=tienda__best>Más barato</span>" if i == 0 and len(d["tiendas"]) > 1 else ""}</span>'
+        f'<span class="tienda__price">{_h(_eur(t["precio"]))}</span>'
+        f'<a class="tienda__go" href="{_h(t["url"])}" rel="sponsored nofollow noopener" target="_blank">Ir a la tienda →</a></div>'
+        for i, t in enumerate(d["tiendas"]))
     datos_html = (f'<div class="datos"><div class="dato"><b>{_h(_eur(m["precio"]))}</b><span>Mejor precio hoy</span></div>'
-                  f'<div class="dato"><b>{_h(_eur(d["minimo"]))}</b><span>Mínimo visto</span></div>'
+                  f'<div class="dato dato--min"><b>{_h(_eur(d["minimo"]))}</b><span>Mínimo visto</span></div>'
                   f'<div class="dato"><b>{_h(_eur(d["maximo"]))}</b><span>Máximo visto</span></div></div>')
-    graf = _vig_grafica(d["serie"])
-    if not graf:
-        graf = (f'<p class="nota">Empezamos a vigilarlo el {_h(_fecha_es(d["desde"]))}. La gráfica aparece en cuanto '
-                f'tengamos más de un día de precios; antes de {_VIG_MIN_DIAS} días no diremos si está en su mínimo.</p>')
-    rel = [x for s, x in datos.items() if s != slug and x["cat"] == d["cat"] and x["mejor"]][:8]
-    rel_html = "".join(
-        f'<a href="{_VIG_BASE}/{x["slug"]}"><img src="{_h(_vig_img(x["imagen"]))}" alt="" loading="lazy">'
-        f'<b>{_h(x["nombre"])}</b><i>{_h(_eur(x["mejor"]["precio"]))}</i></a>' for x in rel)
+    graf = _vig_grafica(d["serie"]) or (
+        f'<p class="aviso">Empezamos a vigilarlo el {_h(_fecha_es(d["desde"]))}. La gráfica aparece en cuanto '
+        f'tengamos más de un día de precios, y no diremos que está en su mínimo hasta llevar '
+        f'{_VIG_MIN_DIAS} días mirándolo.</p>')
+    rel = [x for s, x in datos.items() if s != slug and x["cat"] == d["cat"] and x["mejor"]][:4]
+    tiendas_txt = ", ".join(sorted({t["tienda"] for t in d["tiendas"]}))
     jsonld = json.dumps({
         "@context": "https://schema.org", "@type": "Product", "name": nombre, "image": d["imagen"] or None,
         "url": canonical,
@@ -4583,40 +4762,63 @@ def pagina_precio(slug: str):
                    "highPrice": round(d["tiendas"][-1]["precio"], 2), "offerCount": len(d["tiendas"])},
     }, ensure_ascii=False)
     cuerpo = f"""
-<p class="migas"><a href="{_VIG_BASE}">Precios vigilados</a> › {_h(d["cat_label"])}</p>
-<h1>{_h(nombre)}: precio hoy</h1>
-<p class="sub">Precio de hoy en {len(d["tiendas"])} tienda{"s" if len(d["tiendas"]) != 1 else ""} y cómo ha cambiado desde que lo vigilamos.</p>
-<section class="ficha">{f'<img src="{_h(_vig_img(d["imagen"], True))}" alt="{_h(nombre)}">' if d["imagen"] else '<div></div>'}
-<div><div class="precio">{_h(_eur(m["precio"]))}</div><p class="donde">en {_h(m["tienda"])} · actualizado el {_h(_fecha_es(m["fecha"]))}</p>
-{sello}<br><a class="cta" href="{_h(m["url"])}" rel="sponsored nofollow noopener" target="_blank">Ver en {_h(m["tienda"])}</a></div></section>
-<h2>Precio en cada tienda</h2><table><tr><th>Tienda</th><th>Precio</th><th></th></tr>{filas}</table>
-<h2>Evolución del precio</h2>{datos_html}<div style="height:12px"></div>{graf}
-<h2>Cómo lo calculamos</h2>
-<p class="nota">Cada día miramos el precio de este modelo en {", ".join(sorted({t["tienda"] for t in d["tiendas"]}))}. Si hay varios colores contamos el más barato. «En su precio mínimo» solo aparece cuando llevamos al menos {_VIG_MIN_DIAS} días vigilándolo y el precio de hoy es el más bajo que hemos visto. No es un chollo de los nuestros (esos exigen un −40% real): es para que sepas si es buen momento para comprar algo que ya ibas a comprar.</p>
-{f'<h2>Más precios vigilados en {_h(d["cat_label"].lower())}</h2><div class="rel">{rel_html}</div>' if rel_html else ""}"""
+  <main class="content content--ficha">
+    <p class="migas"><a href="{_VIG_BASE}">Precios vigilados</a> · <a href="{_VIG_BASE}#{d["cat"]}">{_h(d["cat_label"])}</a></p>
+    <section class="ficha">
+      <div class="ficha__img">{f'<img src="{_h(_vig_img(d["imagen"], True))}" alt="{_h(nombre)}">' if d["imagen"] else ""}</div>
+      <div>
+        <span class="ficha__store">{_h(d["cat_label"])}</span>
+        <h1 class="ficha__title">{_h(nombre)}</h1>
+        <span class="ficha__label">Mejor precio hoy</span>
+        <div class="ficha__price">{_h(_eur(m["precio"]))}</div>
+        <p class="ficha__donde">en {_h(m["tienda"])} · actualizado el {_h(_fecha_es(m["fecha"]))}</p>
+        {sello}<br>
+        <a class="cta" href="{_h(m["url"])}" rel="sponsored nofollow noopener" target="_blank">Ver en {_h(m["tienda"])}</a>
+      </div>
+    </section>
+
+    <h2 class="sec-title">Precio en cada tienda</h2>
+    <div class="tiendas">{filas}</div>
+
+    <h2 class="sec-title">Cómo ha cambiado el precio</h2>
+    {datos_html}
+    {graf}
+
+    <h2 class="sec-title">Cómo lo calculamos</h2>
+    <p class="sec-note">Cada día miramos el precio de este modelo en {_h(tiendas_txt)}; si hay varios colores, contamos el más barato. «En su precio mínimo» solo aparece cuando llevamos al menos {_VIG_MIN_DIAS} días vigilándolo y el de hoy es el precio más bajo que le hemos visto. No es uno de nuestros chollos (esos exigen un −40% real): sirve para saber si es buen momento de comprar algo que ya ibas a comprar.</p>
+    {f'<h2 class="sec-title">Más en {_h(d["cat_label"].lower())}</h2><div class="grid">{"".join(_vig_tarjeta(x) for x in rel)}</div>' if rel else ""}
+    <p class="legal">Algunos enlaces son de afiliado: si compras, la tienda nos paga una comisión y a ti no te cuesta más.</p>
+  </main>"""
     titulo = f"{nombre}: precio hoy {_eur(m['precio'])} | Flipazo"
-    desc = (f"{nombre} a {_eur(m['precio'])} hoy en {m['tienda']}. Comparamos {len(d['tiendas'])} tiendas y "
-            f"vigilamos su precio cada día desde el {_fecha_es(d['desde'])}.")
-    return _vig_pagina(titulo, desc, canonical, cuerpo, f'<script type="application/ld+json">{jsonld}</script>')
+    desc = (f"{nombre} a {_eur(m['precio'])} hoy en {m['tienda']}. Comparamos {len(d['tiendas'])} tienda"
+            f"{'s' if len(d['tiendas']) != 1 else ''} y vigilamos su precio cada día desde el {_fecha_es(d['desde'])}.")
+    return _vig_pagina(titulo, desc, canonical, cuerpo, f'<script type="application/ld+json">{jsonld}</script>',
+                       _vig_img(d["imagen"], True))
 
 
 @app.get("/precio")
 def indice_precios():
     datos = _vig_datos()
-    bloques = []
+    chips, bloques = [], []
     for cat, label in _VIG_CATS.items():
         items = [datos[s] for s, *_ in _VIG_LISTA if s in datos and datos[s]["cat"] == cat and datos[s]["mejor"]]
         if not items:
             continue
-        tarjetas = "".join(
-            f'<a href="{_VIG_BASE}/{x["slug"]}"><img src="{_h(_vig_img(x["imagen"]))}" alt="" loading="lazy">'
-            f'<b>{_h(x["nombre"])}</b><i>{_h(_eur(x["mejor"]["precio"]))}</i>'
-            f'{"<br><span class=sello>En su mínimo</span>" if x["en_minimo"] else ""}</a>' for x in items)
-        bloques.append(f'<h2 id="{cat}">{_h(label)}</h2><div class="rel">{tarjetas}</div>')
+        chips.append(f'<a class="chip" href="#{cat}">{_h(label)} <b>{len(items)}</b></a>')
+        bloques.append(f'<h2 class="sec-title" id="{cat}">{_h(label)}</h2>'
+                       f'<div class="grid">{"".join(_vig_tarjeta(x) for x in items)}</div>')
     n = sum(1 for x in datos.values() if x["mejor"])
-    cuerpo = (f'<h1>Precios vigilados</h1><p class="sub">{n} productos muy vendidos cuyo precio miramos cada día en '
-              f'varias tiendas. Entra en cualquiera para ver dónde está más barato hoy y cómo ha cambiado.</p>'
-              + "".join(bloques))
+    cuerpo = f"""
+  <div class="page-hero">
+    <p class="page-hero__eyebrow">📉 Precios vigilados · España</p>
+    <h1 class="page-hero__title">Lo que más se compra, con su precio de hoy</h1>
+    <p class="page-hero__subtitle">{n} productos muy vendidos cuyo precio miramos cada día en varias tiendas. Entra en cualquiera para ver dónde está más barato y cómo ha cambiado.</p>
+  </div>
+  <main class="content">
+    <nav class="chips" aria-label="Categorías">{"".join(chips)}</nav>
+    {"".join(bloques)}
+    <p class="legal">Algunos enlaces son de afiliado: si compras, la tienda nos paga una comisión y a ti no te cuesta más.</p>
+  </main>"""
     return _vig_pagina("Precios vigilados: móviles, tablets, Dyson, consolas y más | Flipazo",
                        f"Precio de hoy de {n} productos muy vendidos en varias tiendas y su evolución diaria.",
                        _VIG_BASE, cuerpo)

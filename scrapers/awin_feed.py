@@ -62,6 +62,8 @@ ultimo_fetch_truncado: str | None = None
 ultimo_fetch_cacheado: bool = False
 
 # merchant_name (tal cual viene en el feed) → nombre de tienda interno de Flipazo
+_RE_NO_NUEVO = re.compile(r"reacondicionad|segunda mano|seminuev|\brenewed\b|\brefurbished\b", re.I)
+
 _MERCHANT_MAP = {
     "Padel Market":         "Padel Market",
     "adidas ES":            "Adidas",            # product_price_old == precio (no es "antes") → histórico
@@ -328,6 +330,14 @@ def fetch_awin_productos(
                 continue
             cur = _to_float(row.get("search_price"))
             if cur <= 0:
+                continue
+            # Solo producto NUEVO. TodoConsolas manda 19.754 de sus 24.871 filas como
+            # "used" (y 89 "refurbished"): un iPhone 17 Pro de segunda mano a 939,95 €
+            # salía como "el más barato" en los precios vigilados (1-dic-2026), y su
+            # histórico mezclaba usados con nuevos.
+            if (row.get("condition") or "").strip().lower() in ("used", "refurbished"):
+                continue
+            if _RE_NO_NUEVO.search(row.get("product_name") or ""):
                 continue
             if _vig_idx:
                 _e = (row.get("ean") or "").strip().lstrip("0")
