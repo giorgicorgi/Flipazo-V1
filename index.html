@@ -4254,11 +4254,10 @@
     { id: "hogar",        label: "Hogar y cocina", test: d => !_RX_APPAREL.test(d.titulo) && !_RX_PELO.test(d.titulo) && !_DEPORTE_STORES.has(d.tienda) && (_scat(d,"hogar") || _RX.hogar.test(d.titulo)) },
     { id: "belleza",      label: "Belleza",       test: d => !_RX_APPAREL.test(d.titulo) && !_RX_KITCHEN.test(d.titulo) && !_RX_FOOTWEAR.test(d.titulo) && (d.tienda === "Paco Perfumerias" || _scat(d,"belleza") || _RX.belleza.test(d.titulo)) },
     { id: "juguetes",     label: "Juguetes y juegos", test: d => !_RX_CONSOLE.test(d.titulo) && !_RX_MUNECA_CUERPO.test(d.titulo) && (_scat(d,"juguetes") || _RX.juguetes.test(d.titulo)) },
-    // Oculta mientras no haya ofertas (29-nov: 1 sola, y era un juguete). Vuelve sola
-    // quitando `hidden` cuando Tiendanimal publique. "… de juguete" es un juguete con
-    // forma de animal (Play-Doh Kit Veterinario, "Cachorro de Juguete"), no un producto
-    // para mascotas; "juguete para perro" sí lo es y sigue entrando.
-    { id: "mascotas",     label: "Productos para mascotas", hidden: true, test: d => !/play-?doh|\bhasbro\b|\blego\b|playmobil|mattel|\bde juguete\b/i.test(d.titulo) && (_scat(d,"mascotas") || _RX.mascotas.test(d.titulo) || d.tienda === "Tiendanimal") },
+    // Visible desde el 1-dic-2026 (Tiendanimal ya publica). "… de juguete" es un juguete
+    // con forma de animal (Play-Doh Kit Veterinario), no un producto para mascotas;
+    // "juguete para perro" sí lo es y sigue entrando.
+    { id: "mascotas",     label: "Mascotas",  test: d => !/play-?doh|\bhasbro\b|\blego\b|playmobil|mattel|\bde juguete\b/i.test(d.titulo) && (_scat(d,"mascotas") || _RX.mascotas.test(d.titulo) || d.tienda === "Tiendanimal") },
     { id: "moda",         label: "Moda",          test: d => {
         if (_esCalzadoDeportivo(d)) return false;          // calzado deportivo → Deportes
         if (_esCalzadoModa(d)) return true;                // calzado de moda → Moda
@@ -7495,7 +7494,8 @@
     { id: "hogar",        label: "Hogar y cocina",   light: "#FFF8EE", dark: "#B45309" },
     { id: "belleza",      label: "Belleza",          light: "#FFEDED", dark: "#B91C1C" },
     { id: "juguetes",     label: "Juguetes y juegos", light: "#FFFADF", dark: "#A16207" },
-    // Mascotas y Bricolaje fuera mientras no tengan ofertas (1 y 4 el 29-nov).
+    { id: "mascotas",     label: "Mascotas",         light: "#EAF7F5", dark: "#0F766E" },
+    // Bricolaje fuera mientras no tenga ofertas (4 el 29-nov).
   ];
 
   function _renderCategoryGrid() {

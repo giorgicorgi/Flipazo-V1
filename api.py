@@ -3629,9 +3629,10 @@ def _tg_send(chat_id: str, texto: str, markup: dict | None = None) -> bool:
 _CATS_BOT = [
     ("tecnologia", "Electrónica"), ("moda", "Moda"), ("deportes", "Deportes y aire libre"),
     ("hogar", "Hogar y cocina"), ("belleza", "Belleza"), ("juguetes", "Juguetes y juegos"),
+    ("mascotas", "Mascotas"),
 ]
-_CATS_VALIDAS = {c for c, _ in _CATS_BOT} | {"mascotas"}
-_CAT_LABEL = dict(_CATS_BOT) | {"mascotas": "Productos para mascotas"}
+_CATS_VALIDAS = {c for c, _ in _CATS_BOT}
+_CAT_LABEL = dict(_CATS_BOT)
 
 # El pipeline guarda algunas categorías con más detalle del que la web enseña
 # (1.083 deals son "calzado" y 361 "low_cost"). Sin esto, quien elija Moda no

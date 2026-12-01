@@ -2228,6 +2228,21 @@ _MARCAS_TITULO = sorted([
     "Taurus","Orbegozo","Ufesa","Fagor","Tristar","Palson",
 ], key=len, reverse=True)  # multi-palabra primero
 
+# "Vichy" es una marca de cosmética… y también el estampado de cuadros ("cama de cuadros
+# vichy", "ropa vichy a juego"). Sin esto, una cama para perros de Tiendanimal salía como
+# "Vichy - Leeby cama…" y acababa en Belleza (1-dic-2026). Solo es la marca si el título
+# habla de cosmética.
+_COSMETICA_RE = re.compile(
+    r"crema|s[eé]rum|\bgel\b|protector|spf|fps|loci[oó]n|leche|agua termal|champ[uú]|"
+    r"desodorante|ampollas?|liftactiv|min[eé]ral ?89|capital soleil|dercos|normaderm|"
+    r"neovadiol|aqualia|maquillaje|b[aá]lsamo|limpiador|t[oó]nico|mascarilla|fluido|"
+    r"contorno|antiedad|hidratante|dermo", re.I)
+
+
+def _sin_vichy_tela(t: str) -> str:
+    return t if _COSMETICA_RE.search(t or "") else re.sub(r"\bvichy\b", " ", t or "", flags=re.I)
+
+
 def _brand_pat(b: str) -> str:
     return re.escape(b).replace("'", "['´’]?")
 
@@ -2237,8 +2252,9 @@ def _marca_al_frente(titulo: str) -> str:
     t = (titulo or "").strip()
     if not t:
         return t
+    t_marca = _sin_vichy_tela(t)
     brand = next((b for b in _MARCAS_TITULO
-                  if re.search(r'\b' + _brand_pat(b) + r'\b', t, re.I)), None)
+                  if re.search(r'\b' + _brand_pat(b) + r'\b', t_marca, re.I)), None)
     if not brand:
         return t
     if re.match(r'^\s*' + _brand_pat(brand) + r'\b', t, re.I):
@@ -2390,8 +2406,15 @@ _TIENDAS_DEPORTE = {"Decathlon", "Barrabes", "Mammoth Bikes", "PrivateSportShop"
                     "Deporte Outlet", "Padel Market", "Adidas", "Bikila"}
 
 
+# Tiendas de una sola categoría: manda la tienda, no el título ni el precio. Un "sofá
+# para perros" o una "cama viscoelástica" de Tiendanimal es Mascotas, no Hogar ni Low cost.
+_TIENDAS_CATEGORIA_FIJA = {"Tiendanimal": "mascotas"}
+
+
 def _inferir_categoria(p: "Producto") -> str:
     """Asigna una categoría al producto basándose en título y tienda."""
+    if p.tienda in _TIENDAS_CATEGORIA_FIJA:
+        return _TIENDAS_CATEGORIA_FIJA[p.tienda]
     # Low cost tiene prioridad — precio < PRECIO_MINIMO con descuento exigente
     if PRECIO_MINIMO_LC <= p.precio_actual < PRECIO_MINIMO and p.descuento_pct >= DESCUENTO_LC_MINIMO:
         return "low_cost"
@@ -2408,8 +2431,9 @@ def _inferir_categoria(p: "Producto") -> str:
     else:
         tienda_cat = None
 
+    titulo_cat = _sin_vichy_tela(p.titulo)
     for cat, rx in _CAT_RE.items():
-        if rx.search(p.titulo):
+        if rx.search(titulo_cat):
             return cat
 
     return tienda_cat or "otras"
