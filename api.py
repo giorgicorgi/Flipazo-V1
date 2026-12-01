@@ -341,6 +341,7 @@ def _upsert_user(user_id: str, email: str, name: str, avatar_url: str, provider:
 _td_price_cache: dict[str, float] = {}   # url_key → precio_actual
 _td_price_cache_ts: dict[str, float] = {} # fid → timestamp de última descarga
 _TD_PRICE_CACHE_TTL = 6 * 3600           # 6 horas
+_td_feed_cargado: dict[str, bool] = {}   # fid → la última descarga fue buena
 
 
 def _load_td_prices(fid: str) -> None:
@@ -352,8 +353,11 @@ def _load_td_prices(fid: str) -> None:
         url = f"https://api.tradedoubler.com/1.0/productsUnlimited.json;fid={fid}?token={token}"
         r = _http.get(url, timeout=60)
         if r.status_code != 200:
-            return
-        for p in r.json().get("products", []):
+            raise RuntimeError(f"HTTP {r.status_code}")
+        productos = r.json().get("products", [])
+        if not productos:
+            raise RuntimeError("feed sin productos")
+        for p in productos:
             offers = p.get("offers") or []
             if not offers:
                 continue
@@ -370,9 +374,16 @@ def _load_td_prices(fid: str) -> None:
             if m:
                 _td_price_cache[f"{m.group(1)}-{m.group(2)}"] = price
         _td_price_cache_ts[fid] = time.time()
+        _td_feed_cargado[fid] = True
         print(f"📦 TD price cache fid={fid}: {len(_td_price_cache)} productos cargados")
     except Exception as e:
-        print(f"⚠️ TD price cache fid={fid} error: {e}")
+        # 1-dic-2026: un 429 dejaba la caché vacía SIN marcar el intento, así que cada
+        # oferta volvía a pedir el feed (cientos de peticiones seguidas → más 429) y
+        # todas parecían "fuera del feed" → la revisión las expiraba como retiradas.
+        # Ahora: se reintenta en 15 min y, mientras, el precio es "desconocido".
+        _td_price_cache_ts[fid] = time.time() - _TD_PRICE_CACHE_TTL + 900
+        _td_feed_cargado[fid] = False
+        print(f"⚠️ TD price cache fid={fid} error: {e} — reintento en 15 min")
 
 
 def _td_current_price(click_url: str) -> float | None:
@@ -417,8 +428,10 @@ def _check_price_expired(url_afiliado: str, precio_stored: float = 0, timeout: i
         if "tradedoubler.com" in url_afiliado and _re.search(r'product\(\d+-\d+\)', url_afiliado):
             td_current = _td_current_price(url_afiliado)
             if td_current is None:
-                # Producto no encontrado en feed → retirado / expirado
-                return True
+                # Fuera del feed = retirado… SOLO si el feed se descargó bien. Si la
+                # descarga falló (429), no sabemos nada: no se expira.
+                fid = _re.search(r'product\((\d+)-', url_afiliado).group(1)
+                return True if _td_feed_cargado.get(fid) else None
             if precio_stored > 0 and td_current > precio_stored * 1.15:
                 # Precio subió más del 15% respecto al precio del deal → expirado
                 return True
