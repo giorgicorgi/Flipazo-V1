@@ -1884,12 +1884,20 @@ async def scrape_todas_las_tiendas(context: BrowserContext) -> list[Producto]:
     todos: list[Producto] = []
     vistos: set[str] = set()
 
-    scrapers = [
+    # Cloudflare bloquea la IP del servidor (Hetzner) en estas tres: 403 "Just a moment…"
+    # en TODA la web, robots.txt incluido, mientras desde una conexión doméstica cargan
+    # bien. PcComponentes desde jul-2026, Barrabes y Mammoth desde el 9/10-oct-2026.
+    # Cada ciclo gastaba ~6 min en 3 reintentos por tienda para sacar 0 ofertas, y el
+    # vigilante avisaba todos los días de algo que no tiene arreglo desde aquí.
+    # Para reactivar una: quitarla de _SCRAPERS_PAUSADOS (vía de vuelta: feed de afiliado
+    # o proxy residencial — ver CLAUDE.md, "Tiendas").
+    _SCRAPERS_PAUSADOS = {"scrape_pccomponentes", "scrape_mammoth", "scrape_barrabes"}
+    scrapers = [s for s in (
         scrape_amazon_deals,
         scrape_pccomponentes,
         scrape_mammoth,
         scrape_barrabes,
-    ]
+    ) if s.__name__ not in _SCRAPERS_PAUSADOS]
 
     for scraper in scrapers:
         try:
@@ -3865,6 +3873,10 @@ def broadcast_whatsapp(p: Producto) -> int:
     return ok
 
 
+# Tiendas que no deben contar como "avería" en el vigilante de frescura (1-dic-2026)
+_TIENDAS_PAUSADAS = {"Beep", "PcComponentes", "Barrabes", "Mammoth Bikes"}
+
+
 def alertar_admin(titulo: str, detalle: str = ""):
     """
     Envía una alerta de error/aviso al chat personal del admin (TELEGRAM_ADMIN_CHAT_ID).
@@ -3968,6 +3980,9 @@ def vigilar_frescura_feeds(db_path: str = DB_PATH) -> list[tuple]:
                         filas = [f for f in filas if f[0] != tienda] + [(tienda, ult)]
                 except sqlite3.Error:
                     pass   # la tabla puede no existir aún
+            # Retiradas o pausadas a propósito: no son una avería, no hay que avisar
+            # cada día (Beep: sin feed válido; las otras tres: bloqueo de Cloudflare).
+            filas = [f for f in filas if f[0] not in _TIENDAS_PAUSADAS]
             hoy    = datetime.now().date()
             hoy_iso = hoy.isoformat()
             avisados = dict(con.execute("SELECT tienda, ultimo_aviso FROM feed_watchdog").fetchall())

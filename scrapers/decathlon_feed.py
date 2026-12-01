@@ -366,6 +366,14 @@ def fetch_decathlon_productos() -> list[dict]:
         try:
             path = _descargar_a_fichero()
             modelos, total = _parsear(path)
+            if total == 0:
+                # Del 26-nov al 1-dic el proveedor sirvió un XML sin productos y se daba
+                # por bueno 23 h seguidas: 6 días sin precios ni ofertas de Decathlon.
+                # Ese mismo feed, pedido a mano el 1-dic, traía 77.231. Vacío = fallo:
+                # se reintenta en ~2 h y se mantiene la caché anterior.
+                print("⚠️  Decathlon feed: XML sin productos — reintento en ~2 h")
+                _last_fetch = now - timedelta(hours=21)
+                return _cache
             _registrar_precios(modelos)
             deals = _detectar_deals(modelos)
 

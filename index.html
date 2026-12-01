@@ -5387,7 +5387,9 @@
 
   // Paso 1 del "cómo funciona": el nombre de la tienda va cambiando
   let _ihTickTimer = null, _ihTickIdx = 0;
-  const _IH_TIENDAS_BASE = ["Amazon", "MediaMarkt", "El Corte Inglés", "Decathlon", "Foot Locker", "PcComponentes", "Carrefour", "Desigual"];
+  // Solo tiendas que publican de verdad (1-dic-2026: fuera PcComponentes, bloqueada,
+  // y Carrefour, que nunca ha publicado una oferta)
+  const _IH_TIENDAS_BASE = ["Amazon", "MediaMarkt", "El Corte Inglés", "Decathlon", "Foot Locker", "Adidas", "Desigual", "Padel Market"];
   function _ihTiendas() {
     try {
       const reales = [..._allStores()].filter(Boolean).map(_storeLabel).filter(s => s && s.length <= 16);
@@ -6250,11 +6252,13 @@
   // ── Store bar ─────────────────────────────────────────────────
   // Pre-poblamos con las tiendas activas para que aparezcan en el filtro aunque no tengan deals en el primer lote.
   const _KNOWN_STORES = [
-    "Amazon", "MediaMarkt", "PCBox", "PcComponentes", "Decathlon", "Mammoth Bikes",
-    "Barrabes", "Padel Market", "Esdemarca", "Desigual",
+    // 1-dic-2026: fuera PcComponentes, Mammoth Bikes y Barrabes (Cloudflare bloquea el
+    // servidor y sus scrapers están pausados) y Carrefour (0 ofertas publicadas nunca)
+    "Amazon", "MediaMarkt", "PCBox", "Decathlon",
+    "Padel Market", "Esdemarca", "Desigual", "Tiendanimal",
     // Faltaban: sin deals en el primer lote no salían nunca en el filtro
     "ElCorteIngles", "Adidas", "Deporte Outlet", "Brico Depot",
-    "Paco Perfumerias", "OneBioShop", "Carrefour",
+    "Paco Perfumerias", "OneBioShop",
     "Foot Locker", "TodoConsolas", "Bauhaus",
     // Tenían ofertas vivas y aun así no aparecían en el filtro
     "Quiksilver", "Tefal", "Element", "DC Shoes", "Eureka Electrodomésticos",
@@ -7511,11 +7515,11 @@
     { name: "MediaMarkt",     abbr: "MM",  color: "#DF0000" },
     { name: "Esdemarca",      abbr: "ESD", color: "#1A3C6E" },
     { name: "Desigual",       abbr: "DSG", color: "#E8652A" },
-    { name: "Barrabes",       abbr: "BAR", color: "#D2232A" },
+    { name: "Foot Locker",    abbr: "FTL", color: "#1F2937" },
     { name: "Padel Market",   abbr: "PAD", color: "#7CB342" },
     { name: "ElCorteIngles",  abbr: "ECI", color: "#0A8A3F", label: "El Corte Inglés" },
     { name: "PCBox",          abbr: "PCB", color: "#F7941D" },
-    { name: "Mammoth Bikes",  abbr: "MAM", color: "#2E7D32", label: "Mammoth" },
+    { name: "Adidas",         abbr: "ADI", color: "#111111" },
     { name: "Deporte Outlet", abbr: "DPT", color: "#EF4444", label: "Deporte Outlet" },
     { name: "OneBioShop",     abbr: "BIO", color: "#5B9A3E" },
     { name: "Decathlon",      abbr: "DEC", color: "#0082C3" },

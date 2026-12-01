@@ -1540,9 +1540,12 @@ def get_tiendas():
     Suunto, nov-2026). Con esto la lista es siempre la real.
     """
     with _get_db() as con:
+        # Solo tiendas con ofertas VIVAS: contar también las expiradas dejaba en el
+        # filtro tiendas muertas (Barrabes, Mammoth, PcComponentes) que al elegirlas
+        # daban una lista vacía o de ofertas de hace meses (1-dic-2026).
         rows = con.execute(
             "SELECT tienda, COUNT(*) FROM deals_publicados "
-            "WHERE tienda IS NOT NULL AND tienda != '' "
+            "WHERE tienda IS NOT NULL AND tienda != '' AND COALESCE(expirado,0) = 0 "
             "GROUP BY tienda ORDER BY COUNT(*) DESC"
         ).fetchall()
     return JSONResponse(
