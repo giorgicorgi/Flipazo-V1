@@ -1707,8 +1707,8 @@ def _navidad_lista(tema: str, rows: list, solo_vivas: bool = True) -> list:
     for r in rows:
         t = r["titulo"] or ""
         if tema == "juguetes":
-            if _NAV_NO.search(t):
-                continue
+            if _NAV_NO.search(t) or r["categoria"] == "mascotas":
+                continue     # "Árbol rascador con juguetes para gatos" no es un juguete
             # Videojuego primero: "Nintendo Switch LEGO Ninjago" es un videojuego, no un LEGO
             tipo = "videojuego" if _NAV_VIDEOJUEGO.search(t) else ("juguete" if _NAV_JUGUETE.search(t) else None)
             if not tipo:
