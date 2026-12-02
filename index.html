@@ -3860,84 +3860,103 @@
   <div id="js-load-indicator" style="display:none">Cargando más ofertas…</div>
   <div id="js-sentinel" style="height:1px;"></div>
 
-  <!-- ── SEO INTRO (contenido estático rastreable: las deals son JS) ── -->
+  <!-- ── FOOTER (rediseño 2-dic-2026: logo grande + eslogan, sin párrafos explicativos) ──
+       Las guías del blog siguen enlazadas aquí (enlazado interno para Google). -->
   <style>
-    .seo-intro { max-width: 860px; margin: 56px auto 8px; padding: 32px 22px 0; border-top: 1px solid var(--border-faint, #eee); }
-    .seo-intro__title { font-family: var(--sans); font-size: 21px; font-weight: 800; color: var(--ink, #1a1a1a); line-height: 1.3; margin-bottom: 16px; }
-    .seo-intro p { font-family: var(--sans); font-size: 15px; line-height: 1.7; color: var(--text-mid, #555); margin-bottom: 14px; }
-    .seo-intro p strong { color: var(--ink, #1a1a1a); font-weight: 700; }
-    .seo-intro a { color: #0581FC; font-weight: 600; }
-    .seo-intro__guides { margin-top: 22px; }
-    .seo-intro__guides h3 { font-family: var(--sans); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-mid, #777); margin-bottom: 12px; }
-    .seo-intro__links { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 24px; }
-    .seo-intro__links li { font-family: var(--sans); font-size: 14px; line-height: 1.5; }
-    .seo-intro__links a { color: var(--ink, #1a1a1a); font-weight: 600; }
-    .seo-intro__links a:hover { color: #0581FC; }
+    .footer.ffoot {
+      display: block; margin-top: 56px; padding: 56px 40px 88px;
+      background: var(--surface); border-top: none; border-radius: 28px 28px 0 0;
+    }
+    [data-theme="dark"] .footer.ffoot { background: #0B1220; }
+    .ffoot__brand { text-align: center; }
+    .ffoot__logo { display: block; height: 92px; width: auto; margin: 0 auto; mix-blend-mode: multiply; }
+    [data-theme="dark"] .ffoot__logo { mix-blend-mode: screen; }
+    .ffoot__slogan {
+      margin-top: 10px; font-family: var(--sans); font-weight: 800; letter-spacing: -0.01em;
+      font-size: clamp(20px, 2.4vw, 28px); color: var(--ink);
+    }
+    .ffoot__slogan span { color: var(--brand); }
+    .ffoot__social { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
+    .ffoot__social a {
+      width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+      background: var(--card-bg); border: 1px solid var(--border); color: var(--ink);
+      transition: transform .15s, background .15s, color .15s, border-color .15s;
+    }
+    .ffoot__social a:hover { background: var(--brand); border-color: var(--brand); color: #fff; transform: translateY(-2px); }
+    .ffoot__social svg { width: 19px; height: 19px; fill: currentColor; }
+    .ffoot__cols {
+      display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px;
+      max-width: 880px; margin: 44px auto 0; padding-top: 32px; border-top: 1px solid var(--border);
+    }
+    .ffoot__col h3 {
+      font-family: var(--sans); font-size: 11px; font-weight: 800; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--text-dim); margin: 0 0 12px;
+    }
+    .ffoot__col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+    .ffoot__col--guias ul { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+    .ffoot__col a { font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--ink-light); text-decoration: none; }
+    .ffoot__col a:hover { color: var(--brand); }
+    .ffoot__legal {
+      max-width: 880px; margin: 32px auto 0; text-align: center;
+      font-family: var(--sans); font-size: 11.5px; line-height: 1.7; color: var(--text-dim);
+    }
+    @media (max-width: 767px) {
+      .footer.ffoot { padding: 44px 20px 96px; border-radius: 22px 22px 0 0; }
+      .ffoot__logo { height: 72px; }
+      .ffoot__cols { grid-template-columns: 1fr 1fr; gap: 28px 20px; margin-top: 36px; }
+      .ffoot__col--guias { grid-column: 1 / -1; }
+      .ffoot__col--guias ul { grid-template-columns: 1fr; }
+    }
   </style>
-  <section class="seo-intro" aria-label="Sobre Flipazo">
-    <h2 class="seo-intro__title">Chollos y ofertas reales en España, verificados uno a uno</h2>
-    <p>
-      <strong>Flipazo</strong> es un buscador de chollos que monitoriza precios en tiempo real en
-      Amazon.es, MediaMarkt, PcComponentes, Decathlon, El Corte Inglés, Barrabes, Esdemarca y más de
-      10 tiendas españolas. Solo publicamos <strong>descuentos reales superiores al 40%</strong> sobre
-      el precio mínimo histórico de los últimos 30 días, en tecnología, electrónica, deportes, hogar,
-      moda, calzado y belleza. Las ofertas se actualizan automáticamente cada hora.
-    </p>
-    <p>
-      A diferencia de otras webs de ofertas, comparamos cada precio contra su histórico para
-      descartar <strong>descuentos falsos</strong> y precios tachados inflados: si la referencia está
-      hinchada, recalculamos el descuento real o descartamos la oferta. Pocas ofertas, las correctas.
-      Resolvemos tus dudas en las <a href="/faq">preguntas frecuentes</a> y te contamos cómo funciona
-      el sistema en <a href="/sobre">Sobre Flipazo</a>.
-    </p>
-    <div class="seo-intro__guides">
-      <h3>Guías para comprar mejor</h3>
-      <ul class="seo-intro__links">
-        <li><a href="/blog/calendario-rebajas-espana-2026">Calendario de rebajas en España 2026</a></li>
-        <li><a href="/blog/cuando-comprar-mas-barato-espana">¿Cuándo es más barato comprar cada cosa?</a></li>
-        <li><a href="/blog/outlet-tiendas-espana-donde-encontrar">Dónde está el outlet de cada tienda</a></li>
-        <li><a href="/blog/como-saber-si-una-oferta-es-real">Cómo saber si una oferta es real</a></li>
-        <li><a href="/blog/amazon-precio-historico-como-verificarlo">Ver el precio histórico en Amazon</a></li>
-        <li><a href="/blog/efecto-black-friday-como-suben-precios">¿Suben los precios antes del Black Friday?</a></li>
-      </ul>
+  <footer class="footer ffoot" id="js-footer">
+    <div class="ffoot__brand">
+      <img class="ffoot__logo" src="/flipazo-logo.png" alt="Flipazo" height="92" loading="lazy">
+      <p class="ffoot__slogan">Pocas ofertas. <span>Las correctas.</span></p>
+      <nav class="ffoot__social" aria-label="Redes sociales">
+        <a href="https://t.me/flipazo" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 2.8c.9-.3 1.7.2 1.4 1.5z"/></svg></a>
+        <a href="https://www.threads.net/@flipazo.es" target="_blank" rel="noopener" aria-label="Threads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.3 11.1c-.1 0-.2-.1-.3-.1-.2-3-1.8-4.8-4.6-4.8h-.1c-1.7 0-3.1.7-3.9 2l1.5 1c.6-.9 1.5-1.1 2.3-1.1 1 0 1.7.3 2.2.9.3.4.6 1 .7 1.7-.8-.1-1.7-.2-2.6-.1-2.6.2-4.3 1.7-4.2 3.8.1 1.1.6 2 1.5 2.6.8.5 1.8.8 2.8.7 1.4-.1 2.5-.6 3.2-1.6.6-.8.9-1.7 1-2.9.7.4 1.2.9 1.4 1.6.5 1.1.5 2.9-.9 4.3-1.3 1.3-2.8 1.8-5.1 1.8-2.6 0-4.5-.8-5.7-2.4-1.2-1.5-1.8-3.6-1.8-6.3s.6-4.8 1.8-6.3c1.2-1.6 3.1-2.4 5.7-2.4 2.6 0 4.6.8 5.9 2.4.6.8 1.1 1.8 1.4 2.9l1.8-.5c-.4-1.4-1-2.6-1.8-3.6C17.8 1.6 15.4.6 12.3.6h-.1C9.1.6 6.7 1.6 5.1 3.6 3.6 5.4 2.9 7.9 2.9 11v.1c0 3.1.7 5.6 2.2 7.4 1.6 2 4 3 7.1 3h.1c2.8 0 4.7-.7 6.4-2.4 2.2-2.2 2.1-4.9 1.4-6.6-.5-1.2-1.5-2.2-2.8-2.9zm-4.7 4.6c-1.2.1-2.4-.5-2.5-1.5 0-.8.6-1.7 2.4-1.8h.6c.7 0 1.3.1 1.9.2-.2 2.4-1.4 3-2.4 3.1z"/></svg></a>
+        <a href="https://instagram.com/flipazo.es" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zm0 4.6a5.2 5.2 0 1 0 0 10.4 5.2 5.2 0 0 0 0-10.4zm0 8.6a3.4 3.4 0 1 1 0-6.8 3.4 3.4 0 0 1 0 6.8zm5.4-9.9a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg></a>
+        <a href="https://x.com/flipazoES" target="_blank" rel="noopener" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.3l7.9-9L.9 2.3h7l4.8 6.4 5.5-6.4zm-1.2 17.9h1.9L7.1 4.2H5.1L17 20.2z"/></svg></a>
+      </nav>
     </div>
-  </section>
 
-  <!-- ── FOOTER ────────────────────────────────────────────────── -->
-  <footer class="footer" id="js-footer">
-    <div class="footer__bottom">
-      <div class="footer__top">
-        <nav class="footer__links" aria-label="Legal">
-          <a href="/sobre">Sobre</a>
-          <a href="/faq">FAQ</a>
-          <a href="/privacidad">Privacidad</a>
-          <a href="/cookies">Cookies</a>
-          <a href="/aviso-legal">Aviso Legal</a>
-          <a href="mailto:hola@flipazo.es">Contacto</a>
-          <a href="https://t.me/flipazo" target="_blank" rel="noopener">Telegram</a>
-          <a href="https://instagram.com/flipazo.es" target="_blank" rel="noopener">Instagram</a>
-          <a href="https://x.com/flipazoES" target="_blank" rel="noopener">X</a>
-        </nav>
+    <div class="ffoot__cols">
+      <div class="ffoot__col ffoot__col--guias">
+        <h3>Guías</h3>
+        <ul>
+          <li><a href="/blog/como-saber-si-una-oferta-es-real">Cómo saber si una oferta es real</a></li>
+          <li><a href="/blog/calendario-rebajas-espana-2026">Calendario de rebajas 2026</a></li>
+          <li><a href="/blog/cuando-comprar-mas-barato-espana">Cuándo es más barato comprar</a></li>
+          <li><a href="/blog/amazon-precio-historico-como-verificarlo">Precio histórico en Amazon</a></li>
+          <li><a href="/blog/outlet-tiendas-espana-donde-encontrar">El outlet de cada tienda</a></li>
+          <li><a href="/blog/que-puedo-regalar">¿Qué puedo regalar?</a></li>
+        </ul>
       </div>
-      <p class="footer__affiliate">
-        Algunos enlaces son de afiliado: si compras a través de ellos podemos recibir una comisión
-        sin coste adicional para ti. Participamos en Amazon Associates (tag: flipazo-21), Tradedoubler y Awin.
-        Los precios y la disponibilidad pueden cambiar.
-      </p>
-      <div class="footer__seo">
-        <p>
-          <strong>Flipazo</strong> es el filtro de chollos y <a href="/blog/ofertas-en-espana-hoy">ofertas de hoy en España</a>. Seguimos el precio de más de 1,4 millones de productos de 35 tiendas (Amazon.es, MediaMarkt, El Corte Inglés, Decathlon, Foot Locker y más) y solo publicamos las ofertas con al menos un 40 % de descuento frente a lo que el producto ha costado normalmente, no frente al precio tachado. Si buscas chollos de electrónica, ofertas en deportes, gangas en herramientas, <a href="/blog/que-puedo-regalar">regalos originales baratos</a> o los mejores descuentos del día en España, Flipazo filtra el ruido para que solo veas lo que merece la pena.
-        </p>
-        <nav style="margin-top:8px;display:flex;flex-wrap:wrap;gap:12px;font-size:11px;font-weight:600;color:var(--text-mid)" aria-label="Artículos del blog">
-          <a href="/blog/como-saber-si-una-oferta-es-real" style="color:var(--text-mid)">Cómo detectar ofertas falsas</a>
-          <a href="/blog/ofertas-en-espana-hoy" style="color:var(--text-mid)">Ofertas en España hoy</a>
-          <a href="/blog/que-puedo-regalar" style="color:var(--text-mid)">¿Qué puedo regalar?</a>
-          <a href="/blog/calendario-rebajas-espana-2026" style="color:var(--text-mid)">Black Friday 2026</a>
-          <a href="/blog/amazon-precio-historico-como-verificarlo" style="color:var(--text-mid)">Historial precios Amazon</a>
-        </nav>
+      <div class="ffoot__col">
+        <h3>Flipazo</h3>
+        <ul>
+          <li><a href="/sobre">Sobre nosotros</a></li>
+          <li><a href="/precio">Precios vigilados</a></li>
+          <li><a href="/cupones">Cupones</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/faq">Preguntas frecuentes</a></li>
+          <li><a href="mailto:hola@flipazo.es">Contacto</a></li>
+        </ul>
       </div>
-      <p class="footer__copy">© 2026 Flipazo · Barcelona, España · Precios sujetos a cambio sin previo aviso</p>
+      <div class="ffoot__col">
+        <h3>Legal</h3>
+        <ul>
+          <li><a href="/privacidad">Privacidad</a></li>
+          <li><a href="/cookies">Cookies</a></li>
+          <li><a href="/aviso-legal">Aviso legal</a></li>
+        </ul>
+      </div>
     </div>
+
+    <p class="ffoot__legal">
+      Algunos enlaces son de afiliado (Amazon, Tradedoubler y Awin): si compras a través de ellos podemos recibir una comisión sin coste para ti. Los precios pueden cambiar.<br>
+      © 2026 Flipazo · Barcelona, España
+    </p>
   </footer>
 
   <!-- ── SCROLL BUTTONS ─────────────────────────────────────────── -->
