@@ -377,10 +377,20 @@ _TD_FAMILIA = {"256429": 12}
 
 
 def _td_num(v) -> float | None:
+    """Mismo criterio que tradedoubler_feed._parse_precio: Tiendanimal manda
+    "19.99 EUR" y un float() a pelo lo daba por ilegible → se leía el precio regular y
+    se expiraban ofertas buenas (3-dic-2026)."""
+    if isinstance(v, (int, float)):
+        return float(v) if v > 0 else None
+    t = _re.sub(r"[^\d.,]", "", str(v or ""))
+    if "," in t and "." in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif "," in t:
+        t = t.replace(",", ".")
     try:
-        f = float(str(v).replace(",", ".").replace("€", "").strip())
+        f = float(t)
         return f if f > 0 else None
-    except (ValueError, TypeError):
+    except ValueError:
         return None
 
 
