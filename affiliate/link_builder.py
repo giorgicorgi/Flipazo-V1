@@ -14,12 +14,14 @@ Soporta:
   - ToysRus ES          → Tradedoubler deep link
   - Esdemarca ES        → Tradedoubler deep link (PID 380890)
   - Toni Pons ES        → URL feed TD (ya incluye tracking — fallthrough)
-  - Desigual ES         → URL feed TD (ya incluye tracking — fallthrough)
+  - Desigual ES         → URL feed TD (ya incluye tracking) con el destino a la ficha
+                          del modelo+color, no de una talla (ver desigual_sin_talla)
 
 Si faltan credenciales devuelve la URL directa (el pipeline sigue funcionando).
 """
 
 import os
+import re
 import urllib.parse
 
 from dotenv import load_dotenv
@@ -101,6 +103,18 @@ def _tradedoubler_deep_link(program_id: str, product_url: str) -> str:
 
 # ── API pública ───────────────────────────────────────────────────────────────
 
+# Referencia Desigual: modelo (8) + color (4) + talla ("S", "XS", "U", "36", "3/4"…).
+# El feed da un enlace por TALLA, y cuando esa talla se agota Desigual sirve su home
+# (3-dic-2026: 56 de 60 ofertas vivas probadas acababan en la portada). La URL de
+# modelo+color (25WWEWX31001.html) abre siempre la ficha, con las tallas que queden.
+_DESIGUAL_DEST_RE = re.compile(r"(es_ES(?:%2F|/))(\d{2}[A-Z0-9]{6}\d{4})[^.()]*?\.html", re.I)
+
+
+def desigual_sin_talla(url: str) -> str:
+    """Enlace TD de Desigual con el destino url(...) a la ficha de modelo+color."""
+    return _DESIGUAL_DEST_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}.html", url or "", count=1)
+
+
 def build_affiliate_url(tienda: str, asin_or_url: str) -> str:
     """
     Devuelve la URL de afiliado correcta según la tienda.
@@ -174,6 +188,9 @@ def build_affiliate_url(tienda: str, asin_or_url: str) -> str:
 
     if tienda == "Barrabes":
         return _awin_deep_link(BARRABES_AWIN_MID, asin_or_url)
+
+    if tienda == "Desigual":
+        return desigual_sin_talla(asin_or_url)
 
     # Tienda desconocida → URL directa (sin perder el deal)
     return asin_or_url

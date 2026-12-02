@@ -344,6 +344,69 @@ _TD_PRICE_CACHE_TTL = 6 * 3600           # 6 horas
 _td_feed_cargado: dict[str, bool] = {}   # fid → la última descarga fue buena
 
 
+# Id de producto en un enlace TD: product(<fid>-<id>). El id NO siempre es numérico:
+# Desigual (25WAKA132000U), The Beauty Corner, Eureka, Braun, Tiendanimal y Suunto lo
+# tienen alfanumérico, y hasta el 3-dic-2026 el patrón exigía dígitos → ninguna de sus
+# ofertas se verificaba contra el feed. El verificador abría el enlace, Desigual servía
+# su home con un 200 para los productos retirados y la oferta seguía viva meses.
+_TD_PID_RE = _re.compile(r'product\((\d+)-([^)]+)\)')
+_TD_AGOTADO = ("out of stock", "outofstock", "sold out", "unavailable", "not available",
+               "no disponible", "sin stock", "agotado")
+
+
+def _td_campo(fields, nombre: str) -> str:
+    n = nombre.lower()
+    if isinstance(fields, dict):
+        return str(next((v for k, v in fields.items() if str(k).lower() == n), "") or "")
+    if isinstance(fields, list):
+        for f in fields:
+            if isinstance(f, dict) and str(f.get("name") or "").lower() == n:
+                return str(f.get("value") or "")
+    return ""
+
+
+# Feeds con estructura INVERTIDA (formato Google Shopping): priceHistory es el precio
+# REGULAR y el rebajado va en un campo (Desigual "Sale price", Tiendanimal "sale_price").
+# Mismo criterio que el pipeline que los publica (tradedoubler_feed._filtrar_desigual /
+# _filtrar_sale_price); en el resto manda priceHistory, como en _observacion_historial.
+_TD_FEEDS_INVERTIDOS = {"256429": "sale price", "50625": "sale_price"}
+# Feeds con un producto por TALLA: la oferta sigue viva mientras quede alguna talla del
+# mismo modelo+color (Desigual: los 12 primeros caracteres de la referencia; el enlace ya
+# va a la ficha del modelo+color, ver affiliate/link_builder.desigual_sin_talla)
+_TD_FAMILIA = {"256429": 12}
+
+
+def _td_num(v) -> float | None:
+    try:
+        f = float(str(v).replace(",", ".").replace("€", "").strip())
+        return f if f > 0 else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _td_precio_hoy(p: dict, fid: str) -> float | None:
+    """Precio de hoy de un producto del feed TD, o None si está agotado o sin precio.
+    En un feed invertido sin precio rebajado el producto ya no está en oferta: se
+    devuelve el regular (más caro que lo publicado → la oferta expira)."""
+    o = (p.get("offers") or [{}])[0]
+    disp = (o.get("availability") or "").lower().replace("_", " ").strip()
+    if disp and (disp in ("0", "false", "no") or any(x in disp for x in _TD_AGOTADO)):
+        return None
+    ph = o.get("priceHistory") or []
+    regular = _td_num((ph[0].get("price") or {}).get("value")) if ph else None
+    campos = p.get("fields", {})
+    if fid in _TD_FEEDS_INVERTIDOS:
+        rebajado = _td_num(_td_campo(campos, _TD_FEEDS_INVERTIDOS[fid]))
+        return min(x for x in (regular, rebajado) if x) if (regular or rebajado) else None
+    if regular:
+        return regular
+    for c in ("sale_price", "sale price", "discount_price", "price"):
+        v = _td_num(_td_campo(campos, c))
+        if v:
+            return v
+    return None
+
+
 def _load_td_prices(fid: str) -> None:
     """Descarga el feed completo de un fid y rellena la caché de precios."""
     token = os.getenv("TRADEDOUBLER_TOKEN", "")
@@ -357,22 +420,26 @@ def _load_td_prices(fid: str) -> None:
         productos = r.json().get("products", [])
         if not productos:
             raise RuntimeError("feed sin productos")
+        nuevos: dict[str, float] = {}
         for p in productos:
-            offers = p.get("offers") or []
-            if not offers:
-                continue
-            p_url = offers[0].get("productUrl", "")
-            ph    = offers[0].get("priceHistory") or []
-            if not p_url or not ph:
-                continue
-            price_str = (ph[0].get("price") or {}).get("value", "")
-            try:
-                price = float(price_str)
-            except (ValueError, TypeError):
-                continue
-            m = _re.search(r'product\((\d+)-(\d+)\)', p_url)
-            if m:
-                _td_price_cache[f"{m.group(1)}-{m.group(2)}"] = price
+            p_url = ((p.get("offers") or [{}])[0]).get("productUrl", "")
+            m = _TD_PID_RE.search(p_url or "")
+            price = _td_precio_hoy(p, fid) if m else None
+            if m and price:
+                nuevos[f"{m.group(1)}-{m.group(2)}"] = price
+        if not nuevos:
+            raise RuntimeError("feed sin precios legibles")
+        if fid in _TD_FAMILIA:
+            n = _TD_FAMILIA[fid]
+            for k, v in list(nuevos.items()):
+                fk = f"{fid}-~{k.split('-', 1)[1][:n]}"
+                nuevos[fk] = min(v, nuevos.get(fk, v))
+        # Primero se añade lo nuevo y DESPUÉS se quita lo que ya no está: así un hilo que
+        # consulte a la vez nunca ve "fuera del feed" un producto que sigue en él.
+        viejos = [k for k in _td_price_cache if k.startswith(f"{fid}-") and k not in nuevos]
+        _td_price_cache.update(nuevos)
+        for k in viejos:
+            _td_price_cache.pop(k, None)
         _td_price_cache_ts[fid] = time.time()
         _td_feed_cargado[fid] = True
         print(f"📦 TD price cache fid={fid}: {len(_td_price_cache)} productos cargados")
@@ -392,7 +459,7 @@ def _td_current_price(click_url: str) -> float | None:
     Descarga el feed completo la primera vez (caché 6h).
     Retorna None si el producto no está en el feed (puede haber sido retirado).
     """
-    m = _re.search(r'product\((\d+)-(\d+)\)', click_url)
+    m = _TD_PID_RE.search(click_url or "")
     if not m:
         return None
     fid, pid = m.group(1), m.group(2)
@@ -400,7 +467,10 @@ def _td_current_price(click_url: str) -> float | None:
     ts = _td_price_cache_ts.get(fid, 0)
     if time.time() - ts > _TD_PRICE_CACHE_TTL:
         _load_td_prices(fid)
-    return _td_price_cache.get(f"{fid}-{pid}")  # None si producto no en feed
+    precio = _td_price_cache.get(f"{fid}-{pid}")  # None si producto no en feed
+    if precio is None and fid in _TD_FAMILIA:
+        precio = _td_price_cache.get(f"{fid}-~{pid[:_TD_FAMILIA[fid]]}")   # otra talla
+    return precio
 
 
 # ── Verificación ligera de precio expirado ─────────────────────────────────────
@@ -425,20 +495,23 @@ def _check_price_expired(url_afiliado: str, precio_stored: float = 0, timeout: i
         # Links Tradedoubler estándar (pdt.tradedoubler.com) — verificación doble:
         # 1) Precio actual via TD API (caché 6h): si subió >15% → expirado
         # 2) URL directa MediaMarkt para check de disponibilidad (404)
-        if "tradedoubler.com" in url_afiliado and _re.search(r'product\(\d+-\d+\)', url_afiliado):
+        if "tradedoubler.com" in url_afiliado and _TD_PID_RE.search(url_afiliado):
             td_current = _td_current_price(url_afiliado)
             if td_current is None:
                 # Fuera del feed = retirado… SOLO si el feed se descargó bien. Si la
                 # descarga falló (429), no sabemos nada: no se expira.
-                fid = _re.search(r'product\((\d+)-', url_afiliado).group(1)
+                fid = _TD_PID_RE.search(url_afiliado).group(1)
                 return True if _td_feed_cargado.get(fid) else None
             if precio_stored > 0 and td_current > precio_stored * 1.15:
                 # Precio subió más del 15% respecto al precio del deal → expirado
                 return True
-            # Precio sin cambio significativo → construir URL directa para check disponibilidad
-            td_m = _re.search(r'product\(\d+-(\d+)\)', url_afiliado)
-            if td_m:
-                url = f"https://www.mediamarkt.es/es/product/_{td_m.group(1)}.html"
+            # En el feed y al precio → viva. Solo en MediaMarkt se mira además su web (el
+            # feed puede ir por detrás del stock). Antes se construía la URL de MediaMarkt
+            # con el id de CUALQUIER tienda TD (Quiksilver, Tefal, PCBox…).
+            td_m = _TD_PID_RE.search(url_afiliado)
+            if td_m.group(1) != "24915":
+                return False
+            url = f"https://www.mediamarkt.es/es/product/_{td_m.group(2)}.html"
 
         elif "clk.tradedoubler.com" in url_afiliado and "&url=" in url_afiliado:
             # Deep links propios (clk.tradedoubler.com/click?p=PID&a=AID&url=DEST_URL)
@@ -567,7 +640,7 @@ def _background_check_expiry(deal_id: str, url_afiliado: str, titulo: str, preci
 
 # ── Verificación automática de precio a 3/7 días ───────────────────────────────
 
-def _precio_actual_amazon(url_afiliado: str) -> float | None:
+def _precio_actual_amazon(url_afiliado: str, dias: int = 4) -> float | None:
     """Precio actual de un deal Amazon leído del propio historial (sin CAPTCHA).
 
     El pipeline registra precios Amazon en price_history continuamente; usamos la
@@ -578,7 +651,7 @@ def _precio_actual_amazon(url_afiliado: str) -> float | None:
     if not m:
         return None
     asin = m.group(1)
-    desde = (datetime.now(timezone.utc) - timedelta(days=4)).strftime("%Y-%m-%d")
+    desde = (datetime.now(timezone.utc) - timedelta(days=dias)).strftime("%Y-%m-%d")
     try:
         with _get_db() as con:
             row = con.execute(
@@ -594,7 +667,7 @@ def _precio_actual_amazon(url_afiliado: str) -> float | None:
     return None
 
 
-def _precio_actual_deal(url_afiliado: str, tienda: str) -> float | None:
+def _precio_actual_deal(url_afiliado: str, tienda: str, dias: int = 4) -> float | None:
     """Devuelve el precio numérico actual de un deal según su tienda, o None si no se puede.
 
     - Tiendas TD (pdt.tradedoubler.com): precio del feed (caché 6h).
@@ -602,10 +675,10 @@ def _precio_actual_deal(url_afiliado: str, tienda: str) -> float | None:
     - Resto: None (solo se podrá hacer check de disponibilidad).
     """
     url = url_afiliado or ""
-    if "tradedoubler.com" in url and _re.search(r'product\(\d+-\d+\)', url):
+    if "tradedoubler.com" in url and _TD_PID_RE.search(url):
         return _td_current_price(url)
     if tienda == "Amazon" or "amazon.es/dp/" in url or "/dp/" in url:
-        return _precio_actual_amazon(url)
+        return _precio_actual_amazon(url, dias)
     return None
 
 
@@ -713,7 +786,7 @@ def _verificar_precios_pendientes() -> int:
     return procesados
 
 
-def _precio_en_historial(url_afiliado: str, tienda: str) -> float | None:
+def _precio_en_historial(url_afiliado: str, tienda: str, dias: int = 3, pid: str = "") -> float | None:
     """Último precio del producto en price_history (últimos 3 días), por su enlace.
 
     Los feeds (AWIN, TD, Barrabes, Mammoth…) guardan el precio diario con el propio
@@ -721,20 +794,25 @@ def _precio_en_historial(url_afiliado: str, tienda: str) -> float | None:
     sin abrir la web de la tienda."""
     if not url_afiliado:
         return None
-    desde = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%d")
+    desde = (datetime.now(timezone.utc) - timedelta(days=dias)).strftime("%Y-%m-%d")
     try:
         with _get_db() as con:
-            row = con.execute(
-                "SELECT precio FROM price_history WHERE asin = ? AND tienda = ? "
-                "AND fecha >= ? AND precio > 0 ORDER BY fecha DESC LIMIT 1",
-                (url_afiliado, tienda, desde),
-            ).fetchone()
-        return float(row["precio"]) if row and row["precio"] else None
+            # Por el enlace, y si no, por la clave de producto del histórico (hist_pid:
+            # las ofertas por bajada propia de ECI/Adidas/Deporte Outlet se guardan así)
+            for clave in [c for c in (url_afiliado, pid) if c]:
+                row = con.execute(
+                    "SELECT precio FROM price_history WHERE asin = ? AND tienda = ? "
+                    "AND fecha >= ? AND precio > 0 ORDER BY fecha DESC LIMIT 1",
+                    (clave, tienda, desde),
+                ).fetchone()
+                if row and row["precio"]:
+                    return float(row["precio"])
+        return None
     except Exception:
         return None
 
 
-def _revisar_vigente(con, deal: dict) -> str:
+def _revisar_vigente(con, deal: dict, web: bool = True, dias: int | None = None) -> str:
     """Revisión recurrente de una oferta viva. Devuelve 'expirado', 'subio', 'bajo' o 'igual'.
 
     - Por encima del precio del 1er descuento (+2%) → expirada: el chollo ya no existe.
@@ -743,6 +821,9 @@ def _revisar_vigente(con, deal: dict) -> str:
       quita la etiqueta.
     - Bajó más → precio nuevo y "¡Aún más rebajado!", comprobado hoy.
     - Sin precio numérico → comprobación de disponibilidad; solo expira con un sí claro.
+      Con web=False (banner de Navidad) no se abre la web: devuelve 'sin_dato'.
+    Un precio leído (feed o histórico reciente) que no la expira deja `vivo_confirmado_en`:
+    es la prueba de vida que exige el banner de Navidad.
     """
     deal_id  = deal["deal_id"]
     tienda   = deal["tienda"] or ""
@@ -751,7 +832,8 @@ def _revisar_vigente(con, deal: dict) -> str:
     primero  = float(deal["precio_publicado"] or 0) or mostrado
     ahora    = datetime.now(timezone.utc).isoformat()
 
-    precio_act = _precio_actual_deal(url, tienda) or _precio_en_historial(url, tienda)
+    precio_act = (_precio_actual_deal(url, tienda, dias or 4)
+                  or _precio_en_historial(url, tienda, dias or 3, deal.get("hist_pid") or ""))
 
     if precio_act and precio_act > 0 and mostrado > 0:
         if precio_act > primero * _VERIFIER_SUBIDA_TOL:
@@ -769,14 +851,23 @@ def _revisar_vigente(con, deal: dict) -> str:
             desc = round((1 - precio_act / p_orig) * 100) if p_orig > 0 else deal["descuento_pct"]
             con.execute(
                 "UPDATE deals_publicados SET precio = ?, descuento_pct = ?, mas_rebajado = ?, "
-                "precio_verificado = ?, precio_verificado_en = ?, precio_actualizado_en = ? "
-                "WHERE deal_id = ?",
-                (precio_act, desc, rebajado, precio_act, ahora, ahora, deal_id))
+                "precio_verificado = ?, precio_verificado_en = ?, precio_actualizado_en = ?, "
+                "vivo_confirmado_en = ? WHERE deal_id = ?",
+                (precio_act, desc, rebajado, precio_act, ahora, ahora, ahora, deal_id))
             return cambio
         con.execute(
-            "UPDATE deals_publicados SET precio_verificado = ?, precio_verificado_en = ? "
-            "WHERE deal_id = ?", (precio_act, ahora, deal_id))
+            "UPDATE deals_publicados SET precio_verificado = ?, precio_verificado_en = ?, "
+            "vivo_confirmado_en = ? WHERE deal_id = ?", (precio_act, ahora, ahora, deal_id))
         return "igual"
+
+    if not web:
+        # TD con el feed bien descargado y el producto fuera de él = retirado
+        m = _TD_PID_RE.search(url) if "tradedoubler.com" in url else None
+        if m and _td_feed_cargado.get(m.group(1)) and _td_current_price(url) is None:
+            con.execute("UPDATE deals_publicados SET expirado = 1, precio_verificado_en = ? "
+                        "WHERE deal_id = ?", (ahora, deal_id))
+            return "expirado"
+        return "sin_dato"
 
     if _check_price_expired(url, precio_stored=mostrado, timeout=5) is True:
         con.execute(
@@ -828,8 +919,16 @@ def _verificar_recientes() -> dict:
             d = dict(r)
             url, tienda = d["url_afiliado"] or "", d["tienda"] or ""
             try:
-                if "tradedoubler.com" in url and _re.search(r'product\(\d+-\d+\)', url):
+                m_td = _TD_PID_RE.search(url) if "tradedoubler.com" in url else None
+                if m_td:
                     act = _td_current_price(url)
+                    if act is None and _td_feed_cargado.get(m_td.group(1)):
+                        # Fuera del feed (o agotado) con el feed bien descargado: retirada
+                        con.execute("UPDATE deals_publicados SET expirado = 1, precio_verificado_en = ? "
+                                    "WHERE deal_id = ?", (ahora.isoformat(), d["deal_id"]))
+                        con.commit()
+                        cuenta["expirado"] += 1
+                        continue
                 else:
                     act = _precio_historial_tras(url, tienda, (d["publicado_en"] or "")[:10])
                 if not act:
@@ -848,12 +947,13 @@ def _verificar_recientes() -> dict:
                     desc = round((1 - act / p_orig) * 100) if p_orig > 0 else d["descuento_pct"]
                     bajo = act < mostrado
                     con.execute("UPDATE deals_publicados SET precio = ?, descuento_pct = ?, mas_rebajado = ?, "
-                                "precio_verificado = ?, precio_verificado_en = ?, precio_actualizado_en = ? "
-                                "WHERE deal_id = ?", (act, desc, 1 if bajo else 0, act, ts, ts, d["deal_id"]))
+                                "precio_verificado = ?, precio_verificado_en = ?, precio_actualizado_en = ?, "
+                                "vivo_confirmado_en = ? WHERE deal_id = ?",
+                                (act, desc, 1 if bajo else 0, act, ts, ts, ts, d["deal_id"]))
                     cuenta["bajo" if bajo else "subio"] += 1
                 else:
-                    con.execute("UPDATE deals_publicados SET precio_verificado = ?, precio_verificado_en = ? "
-                                "WHERE deal_id = ?", (act, ts, d["deal_id"]))
+                    con.execute("UPDATE deals_publicados SET precio_verificado = ?, precio_verificado_en = ?, "
+                                "vivo_confirmado_en = ? WHERE deal_id = ?", (act, ts, ts, d["deal_id"]))
                     cuenta["igual"] += 1
                 con.commit()
             except Exception as e:
@@ -868,7 +968,7 @@ def _verificar_vigentes() -> dict:
     cuya última comprobación tiene ≥_VERIFIER_REC_DIAS días. Las más olvidadas primero.
     Sin aviso al admin por cada una (serían cientos): solo el resumen en el log."""
     cols = ("deal_id, titulo, tienda, url_afiliado, precio, precio_publicado, "
-            "precio_original, descuento_pct")
+            "precio_original, descuento_pct, hist_pid")
     cuenta = {"expirado": 0, "subio": 0, "bajo": 0, "igual": 0}
     with _get_db() as con:
         deals = con.execute(
@@ -896,6 +996,10 @@ def _price_verifier_loop() -> None:
     """Loop daemon: ejecuta una pasada de verificación cada _VERIFIER_INTERVAL_S."""
     time.sleep(_VERIFIER_FIRST_DELAY_S)
     while True:
+        try:
+            _verificar_navidad()
+        except Exception as e:
+            print(f"❌ Prueba de vida banner Navidad error: {e}")
         try:
             _verificar_recientes()
         except Exception as e:
@@ -949,6 +1053,9 @@ def _ensure_schema():
             "precio_publicado     REAL",
             "precio_verificado    REAL",
             "precio_verificado_en TEXT DEFAULT NULL",
+            # Última vez que un precio real (feed o histórico reciente) confirmó que la
+            # oferta sigue: el banner de Navidad solo enseña ofertas con prueba de vida
+            "vivo_confirmado_en   TEXT DEFAULT NULL",
             "mas_rebajado         INTEGER DEFAULT 0",
             "verif_3d             INTEGER DEFAULT 0",
             "verif_7d             INTEGER DEFAULT 0",
@@ -1552,31 +1659,41 @@ _NAV_TIENDAS_DEPORTE = {"Barrabes", "Decathlon", "Mammoth Bikes", "PrivateSportS
 _NAV_TOPE_TIENDA = 60     # Esdemarca tiene 8.000 vivas: que no se coma la pestaña de Moda
 
 
-@app.get("/api/deals/navidad")
-def deals_navidad(tema: str = Query(default="juguetes")):
-    """Escaparate de regalos de Navidad. tema = juguetes (juguetes + videojuegos),
-    tecnologia, moda o deportes. Vivas, ≥40% y con foto, como el de Black Friday."""
-    tema = tema if tema in ("juguetes", "tecnologia", "moda", "deportes") else "juguetes"
-    sql = """
-        SELECT deal_id AS id, titulo, tienda, tipo,
-               precio AS precio_actual, precio_original, descuento_pct, imagen_url,
-               url_afiliado AS url_affiliate,
-               COALESCE(categoria,'') AS categoria,
-               COALESCE(deal_score,0) AS deal_score,
-               COALESCE(expirado,0) AS expirado,
-               publicado_en AS timestamp
-        FROM deals_publicados
-        WHERE COALESCE(expirado,0) = 0 AND descuento_pct >= 40 AND precio > 0
-          AND COALESCE(imagen_url,'') != ''
-        ORDER BY deal_score DESC, publicado_en DESC
-    """
-    try:
-        with _get_db() as con:
-            rows = con.execute(sql).fetchall()
-    except Exception as e:
-        print(f"⚠️  deals_navidad: {e}")
-        return JSONResponse(content=[])
-    out, por_tienda = [], {}
+# Prueba de vida para el banner (3-dic-2026): enseñaba ofertas de hace 30-150 días que
+# en la tienda ya no existían (227 de 477 en Deportes pasaban del mes). Solo sale lo
+# publicado en las últimas _NAV_VIVA_H horas (el pipeline acaba de verlo en su feed) o lo
+# que un precio real de las últimas _NAV_VIVA_H horas confirma vivo (`vivo_confirmado_en`,
+# que pone `_verificar_navidad` cada 3 h sobre los candidatos de las 4 pestañas).
+_NAV_VIVA_H = 48
+_NAV_VERIF_POR_TEMA = 400      # candidatos sin confirmar que se revisan por pestaña y pasada (solo BD y caché del feed)
+
+
+def _navidad_filas() -> list:
+    with _get_db() as con:
+        return con.execute("""
+            SELECT deal_id AS id, titulo, tienda, tipo,
+                   precio AS precio_actual, precio_original, descuento_pct, imagen_url,
+                   url_afiliado AS url_affiliate,
+                   COALESCE(categoria,'') AS categoria,
+                   COALESCE(deal_score,0) AS deal_score,
+                   COALESCE(expirado,0) AS expirado,
+                   publicado_en AS timestamp, vivo_confirmado_en
+            FROM deals_publicados
+            WHERE COALESCE(expirado,0) = 0 AND descuento_pct >= 40 AND precio > 0
+              AND COALESCE(imagen_url,'') != ''
+            ORDER BY deal_score DESC, publicado_en DESC
+        """).fetchall()
+
+
+def _navidad_viva(r, limite: str) -> bool:
+    return (r["timestamp"] or "") >= limite or (r["vivo_confirmado_en"] or "") >= limite
+
+
+def _navidad_lista(tema: str, rows: list, solo_vivas: bool = True) -> list:
+    """[(fila, tipo)] de la pestaña, en orden. solo_vivas=False: todos los candidatos
+    (para verificarlos), sin tope por tienda ni quitar repetidas."""
+    limite = (datetime.now(timezone.utc) - timedelta(hours=_NAV_VIVA_H)).isoformat()
+    out, por_tienda, vistos = [], {}, set()
     for r in rows:
         t = r["titulo"] or ""
         if tema == "juguetes":
@@ -1597,15 +1714,79 @@ def deals_navidad(tema: str = Query(default="juguetes")):
                 continue
             if tema == "tecnologia" and _NAV_JUGUETE.search(t):
                 continue
-            n = por_tienda.get(r["tienda"], 0)
-            if n >= _NAV_TOPE_TIENDA:
-                continue
-            por_tienda[r["tienda"]] = n + 1
             tipo = tema
-        d = _normalize_deal_row(r)
+        if solo_vivas:
+            if not _navidad_viva(r, limite):
+                continue
+            # El mismo producto republicado (Esdemarca: un jersey 4 veces) sale una vez
+            clave = (r["tienda"], _re.sub(r"[^a-z0-9]", "", t.lower())[:60])
+            if clave in vistos:
+                continue
+            if tema != "juguetes":
+                n = por_tienda.get(r["tienda"], 0)
+                if n >= _NAV_TOPE_TIENDA:
+                    continue
+                por_tienda[r["tienda"]] = n + 1
+            vistos.add(clave)
+        out.append((r, tipo))
+    return out
+
+
+@app.get("/api/deals/navidad")
+def deals_navidad(tema: str = Query(default="juguetes")):
+    """Escaparate de regalos de Navidad. tema = juguetes (juguetes + videojuegos),
+    tecnologia, moda o deportes. Vivas, ≥40%, con foto y con prueba de vida reciente."""
+    tema = tema if tema in ("juguetes", "tecnologia", "moda", "deportes") else "juguetes"
+    try:
+        rows = _navidad_filas()
+    except Exception as e:
+        print(f"⚠️  deals_navidad: {e}")
+        return JSONResponse(content=[])
+    out = []
+    for r, tipo in _navidad_lista(tema, rows):
+        d = _normalize_deal_row({k: r[k] for k in r.keys() if k != "vivo_confirmado_en"})
         d["regalo"] = tipo
         out.append(d)
     return JSONResponse(content=out, headers={"Cache-Control": "public, max-age=600"})
+
+
+def _verificar_navidad() -> dict:
+    """Prueba de vida de los candidatos del banner de Navidad: precio de hoy en el feed
+    TD o en el histórico de las últimas _NAV_VIVA_H horas. Sin abrir webs (rápido);
+    lo que no tiene precio legible simplemente no sale en el banner (no se expira)."""
+    cuenta = {"expirado": 0, "subio": 0, "bajo": 0, "igual": 0, "sin_dato": 0}
+    ahora = datetime.now(timezone.utc)
+    limite_pub = (ahora - timedelta(hours=_NAV_VIVA_H)).isoformat()
+    limite_conf = (ahora - timedelta(hours=20)).isoformat()
+    rows = _navidad_filas()
+    ids = []
+    for tema in ("juguetes", "tecnologia", "moda", "deportes"):
+        n = 0
+        for r, _t in _navidad_lista(tema, rows, solo_vivas=False):
+            if (r["timestamp"] or "") >= limite_pub or (r["vivo_confirmado_en"] or "") >= limite_conf:
+                continue
+            if r["id"] not in ids:
+                ids.append(r["id"])
+            n += 1
+            if n >= _NAV_VERIF_POR_TEMA:
+                break
+    dias = max(1, _NAV_VIVA_H // 24)
+    with _get_db() as con:
+        for did in ids:
+            r = con.execute(
+                "SELECT deal_id, titulo, tienda, url_afiliado, precio, precio_publicado, "
+                "precio_original, descuento_pct, hist_pid FROM deals_publicados "
+                "WHERE deal_id = ? AND COALESCE(expirado,0) = 0", (did,)).fetchone()
+            if not r:
+                continue
+            try:
+                cuenta[_revisar_vigente(con, dict(r), web=False, dias=dias)] += 1
+                con.commit()
+            except Exception as e:
+                print(f"⚠️ banner Navidad {did[:8]}: {e}")
+    if ids:
+        print(f"🎄 Prueba de vida banner Navidad: {len(ids)} candidatos — {cuenta}")
+    return cuenta
 
 
 @app.get("/api/deals/indice")
