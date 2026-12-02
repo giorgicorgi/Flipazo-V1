@@ -9882,8 +9882,6 @@
     .rg-op__e { font-size: 20px; flex-shrink: 0; }
     .rg-op--on { border-color: var(--teal); background: var(--teal-light, #E6F9F7); color: #0D7A6F; }
     [data-theme="dark"] .rg-op--on { background: rgba(20,193,174,.14); color: #5EEAD4; }
-    .rg-txt { width: 100%; min-height: 96px; resize: vertical; border: 1.5px solid var(--border); border-radius: 14px; padding: 12px 14px; font: 600 15px/1.5 var(--sans); background: var(--card-bg, #fff); color: var(--ink); }
-    .rg-txt:focus { outline: none; border-color: var(--teal); }
     .rg-foot { display: flex; align-items: center; gap: 10px; padding: 12px 18px 18px; }
     .rg-btn { border: 0; cursor: pointer; border-radius: 12px; font: 800 15px/1 var(--sans); padding: 14px 20px; }
     .rg-btn--sec { background: var(--surface); color: var(--ink); }
@@ -10158,17 +10156,8 @@
           if (esYo()) return [["Algo útil para el día a día", "🧰", "Algo útil para el día a día"], ["Un capricho de marca", "💎", "Un capricho que me apetece"], ["Algo original", "💡", "Algo distinto, original"], ["", "✨", "Me da igual"]];
           return [["Algo práctico para el día a día", "🧰", "Algo práctico, que use a diario"], ["Algo original que sorprenda", "💡", "Algo original, que sorprenda"],
                   ["Un capricho de marca", "💎", "Un capricho de marca"], ["", "✨", "Me da igual"]];
-        } },
-      { id: "detalle", tipo: "texto",
-        q: function () { return esYo() ? "¿Algo más que debamos saber?" : "¿Algo más sobre " + (esPl() ? "ellos" : nom()) + "?"; },
-        sub: function () {
-          var ej = esYo() ? "«quiero algo para el gimnasio», «ya tengo AirPods»"
-            : oc().hogar ? "«se acaban de mudar a un piso pequeño», «les encanta cocinar juntos»"
-            : esBebe() ? "«nace en enero», «los papás son muy deportistas»"
-            : esNino() ? "«le encantan los dinosaurios», «ya tiene la Switch»"
-            : "«le encanta el café», «ya tiene AirPods», «sale a correr los domingos»";
-          return "Opcional. Por ejemplo: " + ej + ".";
         } }
+      // El estilo es la última pregunta: elegirlo lanza la búsqueda
     ];
     function visibles() { return PASOS.filter(function (p) { return !p.aplica || p.aplica(); }); }
 
@@ -10179,22 +10168,20 @@
       $("js-rg-prog").style.transform = "scaleX(" + ((st.paso + 1) / (vs.length + 1)) + ")";
       var sub = p.sub ? p.sub() : "";
       var html = '<h2 class="rg-q" id="js-rg-q">' + e(p.q()) + "</h2>" + (sub ? '<p class="rg-sub">' + e(sub) + "</p>" : '<div style="height:14px"></div>');
-      if (p.tipo === "texto") {
-        html += '<textarea class="rg-txt" id="js-rg-txt" maxlength="200" placeholder="Escríbelo aquí (opcional)">' + e(st.r.detalle || "") + "</textarea>";
-      } else {
-        html += '<div class="rg-ops">' + p.ops().map(function (o) {
-          var on = p.tipo === "varios" ? st.r.gustos.indexOf(o[0]) >= 0 : (p.id in st.r && st.r[p.id] === o[0]);
-          return '<button type="button" class="rg-op' + (on ? " rg-op--on" : "") + '" aria-pressed="' + on + '" data-v="' + e(o[0]) + '">' +
-                 '<span class="rg-op__e" aria-hidden="true">' + o[1] + "</span>" + e(o[2]) + "</button>";
-        }).join("") + "</div>";
-      }
+      html += '<div class="rg-ops">' + p.ops().map(function (o) {
+        var on = p.tipo === "varios" ? st.r.gustos.indexOf(o[0]) >= 0 : (p.id in st.r && st.r[p.id] === o[0]);
+        return '<button type="button" class="rg-op' + (on ? " rg-op--on" : "") + '" aria-pressed="' + on + '" data-v="' + e(o[0]) + '">' +
+               '<span class="rg-op__e" aria-hidden="true">' + o[1] + "</span>" + e(o[2]) + "</button>";
+      }).join("") + "</div>";
       body.innerHTML = html;
       body.scrollTop = 0;
+      var ultimo = st.paso === vs.length - 1;
       var atras = st.paso > 0 ? '<button type="button" class="rg-btn rg-btn--sec" onclick="rgPaso(-1)">← Atrás</button>' : "";
       var sig = "";
       if (p.tipo === "varios") sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">' + (st.r.gustos.length ? "Siguiente →" : (esYo() ? "No lo tengo claro →" : "No lo sé, sigue →")) + "</button>";
-      if (p.tipo === "texto") sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgBuscar()">✨ Buscar regalos</button>';
-      if (p.tipo === "uno" && p.id in st.r) sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">Siguiente →</button>';
+      if (p.tipo === "uno" && p.id in st.r) sig = ultimo
+        ? '<button type="button" class="rg-btn rg-btn--pri" onclick="rgBuscar()">✨ Buscar regalos</button>'
+        : '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">Siguiente →</button>';
       foot.innerHTML = atras + sig;
       body.querySelectorAll(".rg-op").forEach(function (b) {
         b.addEventListener("click", function () { elegir(p, b.dataset.v); });
@@ -10215,12 +10202,13 @@
       if (st.r[p.id] !== v) (DEPENDEN[p.id] || []).forEach(function (k) { if (k === "gustos") st.r.gustos = []; else delete st.r[k]; });
       st.r[p.id] = v;
       pintar();
-      setTimeout(function () { window.rgPaso(1); }, 170);   // un toque y avanza
+      // un toque y avanza; en la última pregunta, un toque y busca
+      var ultimo = st.paso === visibles().length - 1;
+      setTimeout(function () { if (ultimo) window.rgBuscar(); else window.rgPaso(1); }, 170);
     }
 
     window.rgPaso = function (d) {
       var vs = visibles();
-      if (vs[st.paso] && vs[st.paso].tipo === "texto") st.r.detalle = ($("js-rg-txt") || {}).value || "";
       st.paso = Math.max(0, Math.min(vs.length - 1, st.paso + d));
       pintar();
     };
@@ -10228,7 +10216,7 @@
     var MSGS = ["Mirando entre todos los chollos verificados…", "Pensando como alguien que le conoce…",
                 "Descartando lo que no le haría ilusión…", "Eligiendo los mejores regalos…"];
     window.rgBuscar = function () {
-      st.r.detalle = (($("js-rg-txt") || {}).value || "").trim().slice(0, 200);
+      if (st.cargando) return;
       st.cargando = true;
       var msgs = esYo() ? ["Mirando entre todos los chollos verificados…", "Pensando en lo que te puede gustar…", "Descartando lo que no va contigo…", "Eligiendo los mejores…"] : MSGS;
       $("js-rg-prog").style.transform = "scaleX(1)";
@@ -10241,7 +10229,7 @@
       var cuerpo = {
         ocasion: st.r.ocasion || "", para: rk() || "", quien: p.desc || "", plural: !!p.pl,
         edad: edadFija() || st.r.edad || "", genero: genero(), gustos: gustos,
-        presupuesto: st.r.presupuesto || "libre", estilo: st.r.estilo || "", detalle: st.r.detalle || ""
+        presupuesto: st.r.presupuesto || "libre", estilo: st.r.estilo || ""
       };
       try { localStorage.setItem("flipazo_regalo_ultimo", JSON.stringify(cuerpo)); } catch (x) {}
       fetch(API_BASE + "/api/regalo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })
@@ -10279,7 +10267,7 @@
       body.scrollTop = 0;
     }
 
-    window.rgAfinar = function () { var vs = visibles(); var i = vs.findIndex(function (p) { return p.id === "gustos"; }); st.paso = i >= 0 ? i : Math.max(0, vs.length - 3); pintar(); };
+    window.rgAfinar = function () { var vs = visibles(); var i = vs.findIndex(function (p) { return p.id === "gustos"; }); st.paso = i >= 0 ? i : Math.max(0, vs.length - 2); pintar(); };
     window.rgReiniciar = function () { st.paso = 0; st.r = { gustos: [] }; pintar(); };
 
     window.rgAbrir = function () {
