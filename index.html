@@ -3215,7 +3215,7 @@
   <!-- ── SEARCH ACTIVE BANNER ──────────────────────────────────── -->
   <div class="search-active-banner" id="js-search-banner" style="display:none">
     <span id="js-search-banner-text"></span>
-    <button onclick="clearSearch()">Limpiar búsqueda ×</button>
+    <button id="js-search-banner-btn" onclick="clearSearch()">Limpiar búsqueda ×</button>
   </div>
 
   <!-- ── LOW-COST ACTIVE BANNER (filtro "Menos de 25€") ──────────── -->
@@ -5828,6 +5828,7 @@
 
   function clearSearch() {
     searchQuery = "";
+    const _bb = document.getElementById("js-search-banner-btn"); if (_bb) _bb.textContent = "Limpiar búsqueda ×";
     document.getElementById("js-search-input").value = "";
     document.getElementById("js-search-clear").style.display = "none";
     document.getElementById("js-search-dropdown").hidden = true;
@@ -8188,6 +8189,36 @@
     if (arriba && delta) window.scrollBy({ top: delta, behavior: "instant" });
   }
 
+  // "Ver todo" de una tarjeta del banner: la lista COMPLETA de la que sale esa tarjeta
+  // (2-dic-2026). Antes llevaba a la categoría general ("LEGO y Playmobil" → todo
+  // Juguetes y juegos). Se usa el mismo conjunto que pinta el banner (vivas, ≥40%, con
+  // foto, el mismo test), así que lo que se ve en la tarjeta es lo que se encuentra al
+  // entrar. Reutiliza la vista de resultados del buscador: título, aviso y "volver".
+  function _navVerTodo(temaId) {
+    const P = _NAV_PESTANAS[_navTema], pool = _navCache[_navTema] || [];
+    const t = temaId === "__todo" ? { h: P.eyebrow.replace(/ para regalar$/, ""), test: () => true }
+                                  : P.temas.find(x => x.id === temaId);
+    if (!t) return;
+    const vistos = new Set();
+    let lista = pool.filter(d => t.test(d) && !d.expirado && !vistos.has(d.id) && vistos.add(d.id))
+      .sort((a, b) => (b.deal_score || 0) - (a.deal_score || 0) || (b.descuento_pct || 0) - (a.descuento_pct || 0));
+    if (_isMobileViewport()) _showRegularGrid();
+    if (typeof _desktopDiscovery !== "undefined" && _desktopDiscovery) setDesktopView("todos");
+    searchQuery = "🎁 " + t.h;            // modo "lista fija": loadMore no añade nada más
+    const banner = document.getElementById("js-search-banner");
+    document.getElementById("js-search-banner-text").textContent =
+      `🎁 Regalos de Navidad · ${t.h}: ${lista.length} oferta${lista.length !== 1 ? "s" : ""}`;
+    const bb = document.getElementById("js-search-banner-btn"); if (bb) bb.textContent = "Ver todas las ofertas ×";
+    banner.style.display = "";
+    const grid = document.getElementById("js-grid");
+    _gridResto = [];
+    grid.innerHTML = lista.length ? lista.map(renderDeal).join("") : `<div class="empty">Ahora mismo no hay ofertas aquí</div>`;
+    document.getElementById("js-section-title").textContent = t.h;
+    document.getElementById("js-count").textContent = `${lista.length} oferta${lista.length !== 1 ? "s" : ""}`;
+    const sh = document.querySelector(".section-header");
+    if (sh) window.scrollTo({ top: Math.max(0, sh.getBoundingClientRect().top + window.scrollY - 90), behavior: "smooth" });
+  }
+
   function _navPestana(tema) {
     if (!_NAV_PESTANAS[tema] || tema === _navTema) return;
     _navTema = tema;
@@ -8248,7 +8279,7 @@
       <div class="bf__stack" aria-hidden="true">${floats.map((d, k) =>
         `<a class="bf__float" style="--d:${k * -1.6}s" href="${esc(d.url_affiliate)}" data-track="${esc(d.id)}" target="_blank" rel="noopener sponsored" tabindex="-1">
           ${_bfImgTag(d, true, `alt="" onerror="_bfFloatRota(this)"`)}<span class="bf__badge">−${d.descuento_pct}%</span></a>`).join("")}</div>
-      <button class="bf__cta" type="button" onclick="${P.go}">${P.cta} <span aria-hidden="true">→</span></button>
+      <button class="bf__cta" type="button" onclick="_navVerTodo('__todo')">${P.cta} <span aria-hidden="true">→</span></button>
     </div>`];
 
     let n = 0;
@@ -8260,7 +8291,7 @@
       _navPools[t.id] = { cola: pool.filter(d => !salida.includes(d)).concat(salida), ptr: 0 };
       const maxPct = Math.max(...pool.map(d => d.descuento_pct || 0));
       const tono = ["", " bf__tile--red", "", " bf__tile--oro"][n++ % 4];
-      const go = t.go || P.go;
+      const go = `_navVerTodo('${t.id}')`;
       tiles.push(`<div class="bf__tile${tono}" style="--i:${i++}" data-tema="${t.id}">
         <a class="bf__head" href="#" onclick="event.preventDefault();${go}">
           <h3 class="bf__h">${t.h}</h3><span class="bf__upto">hasta −${maxPct}%</span>

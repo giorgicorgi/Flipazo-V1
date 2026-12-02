@@ -1581,7 +1581,8 @@ def deals_navidad(tema: str = Query(default="juguetes")):
         if tema == "juguetes":
             if _NAV_NO.search(t):
                 continue
-            tipo = "juguete" if _NAV_JUGUETE.search(t) else ("videojuego" if _NAV_VIDEOJUEGO.search(t) else None)
+            # Videojuego primero: "Nintendo Switch LEGO Ninjago" es un videojuego, no un LEGO
+            tipo = "videojuego" if _NAV_VIDEOJUEGO.search(t) else ("juguete" if _NAV_JUGUETE.search(t) else None)
             if not tipo:
                 continue
         else:
