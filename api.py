@@ -1499,7 +1499,7 @@ _NAV_JUGUETE = _re.compile(
     r"juego de mesa|juego de cartas|juego para \d|puzzle|puzle|scalextric|teledirigid|"
     r"radiocontrol|play-?doh|monopoly|cluedo|jenga|vtech|fisher.?price|clementoni|"
     r"\beduca\b|ravensburger|cefatoys|famosa|pinypon|nenuco|bandai|peluche|super soaker|"
-    r"pok[eé]mon|jurassic world|mu[ñn]eca", _re.I)
+    r"pok[eé]mon|jurassic world|\bmu[ñn]ecas?\b", _re.I)     # \b: "Reposamuñecas" no es una muñeca
 _NAV_VIDEOJUEGO = _re.compile(
     r"^(?:juego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation|xbox)\b|"
     r"^[\w'’ ]{1,20}\s+-\s+(?:nintendo switch|switch 2|ps[45]|playstation|xbox)\b|"

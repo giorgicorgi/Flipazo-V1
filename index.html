@@ -8122,7 +8122,7 @@
         { id: "nav_lego",  h: "LEGO y Playmobil",       test: d => d.regalo === "juguete" && /\blego\b|playmobil/i.test(d.titulo) },
         { id: "nav_mesa",  h: "Juegos de mesa y puzzles", test: d => d.regalo === "juguete" && /juego de mesa|juego de dados|juego de cartas|juego para \d|juego electr[oó]nico|monopoly|cluedo|jenga|puzzle|puzle|\d\s*jugadores/i.test(d.titulo) },
         { id: "nav_video", h: "Videojuegos",            test: d => d.regalo === "videojuego", go: "mhomeSubcat('juguetes','videojuegos')" },
-        { id: "nav_munec", h: "Muñecas y peluches",     test: d => d.regalo === "juguete" && /barbie|mu[ñn]eca|peluche|nenuco|pinypon|fuzzy|casa de mu/i.test(d.titulo) },
+        { id: "nav_munec", h: "Muñecas y peluches",     test: d => d.regalo === "juguete" && /barbie|\bmu[ñn]ecas?\b|peluche|nenuco|pinypon|fuzzy|casa de mu/i.test(d.titulo) },
         { id: "nav_figur", h: "Figuras y coches",       test: d => d.regalo === "juguete" && /funko|figura|hot wheels|jurassic|bandai|coche|veh[ií]culo|cami[oó]n/i.test(d.titulo) },
         { id: "nav_peque", h: "Para los más peques",    test: d => d.regalo === "juguete" && /fisher|vtech|clementoni|play-?doh|beb[eé]|\bmeses\b|baby/i.test(d.titulo) },
         { id: "nav_aire",  h: "Nerf y al aire libre",   test: d => d.regalo === "juguete" && /nerf|super soaker|lanzador|teledirigid|radiocontrol/i.test(d.titulo) },
@@ -9809,6 +9809,318 @@
     <button class="filter-coach__close" onclick="_hideFilterCoach()" aria-label="Cerrar aviso">×</button>
     👉 Filtra por tienda, categoría o precio
   </div>
+
+
+  <!-- ══ ¿QUÉ REGALAR? — asistente de regalos con IA (2-dic-2026) ═══════════════
+       Botón de regalo que brilla abajo a la izquierda → cuestionario corto en una
+       ventana → /api/regalo (preselección en el servidor + Claude elige y explica).
+       Animaciones solo con transform/opacity (fluidas en iPhone). -->
+  <style>
+    .rg-fab {
+      position: fixed; left: 18px; bottom: 22px; z-index: 140;
+      width: 60px; height: 60px; border-radius: 50%; border: 0; cursor: pointer;
+      background: linear-gradient(145deg, #FF4752 0%, #F52834 55%, #C8102E 100%);
+      box-shadow: 0 10px 26px rgba(245,40,52,.38), 0 2px 6px rgba(0,0,0,.12);
+      display: flex; align-items: center; justify-content: center; color: #fff;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .rg-fab::before, .rg-fab::after {
+      content: ""; position: absolute; inset: 0; border-radius: 50%;
+      border: 2px solid rgba(245,40,52,.55); pointer-events: none;
+      animation: rgPulso 2.6s ease-out infinite; will-change: transform, opacity;
+    }
+    .rg-fab::after { animation-delay: 1.3s; }
+    @keyframes rgPulso { from { transform: scale(1); opacity: .9; } to { transform: scale(1.75); opacity: 0; } }
+    .rg-fab__icon { font-size: 28px; line-height: 1; animation: rgMeneo 5s ease-in-out infinite; will-change: transform; }
+    @keyframes rgMeneo { 0%, 82%, 100% { transform: rotate(0) scale(1); } 86% { transform: rotate(-14deg) scale(1.12); } 90% { transform: rotate(12deg) scale(1.12); } 94% { transform: rotate(-6deg) scale(1.05); } }
+    .rg-fab__chispa { position: absolute; font-size: 13px; line-height: 1; pointer-events: none; animation: rgChispa 2.4s ease-in-out infinite; will-change: transform, opacity; }
+    .rg-fab__chispa--1 { top: -4px; right: -2px; }
+    .rg-fab__chispa--2 { bottom: 2px; left: -6px; font-size: 10px; animation-delay: 1.2s; }
+    @keyframes rgChispa { 0%, 100% { transform: scale(.4) rotate(0); opacity: 0; } 50% { transform: scale(1) rotate(20deg); opacity: 1; } }
+    @media (hover: hover) { .rg-fab:hover { transform: translateY(-2px); } }
+    .rg-fab { transition: transform .2s ease; }
+    .rg-tip {
+      position: fixed; left: 88px; bottom: 34px; z-index: 140; max-width: 220px;
+      background: var(--card-bg, #fff); color: var(--ink); border: 1px solid var(--border);
+      font-family: var(--sans); font-size: 13.5px; font-weight: 700; line-height: 1.35;
+      padding: 10px 14px; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.14);
+      opacity: 0; transform: translateX(-8px); transition: opacity .35s ease, transform .35s ease; pointer-events: none;
+    }
+    .rg-tip::before { content: ""; position: absolute; left: -7px; bottom: 14px; width: 12px; height: 12px; background: inherit; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: rotate(45deg); }
+    .rg-tip--on { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
+    .rg-abierto .rg-fab, .rg-abierto .rg-tip { opacity: 0; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { .rg-fab::before, .rg-fab::after, .rg-fab__icon, .rg-fab__chispa { animation: none !important; } }
+
+    /* ── Ventana ── */
+    .rg-velo { position: fixed; inset: 0; z-index: 9400; background: rgba(15,17,21,.55); opacity: 0; transition: opacity .25s ease; }
+    .rg-velo--on { opacity: 1; }
+    .rg-modal {
+      position: fixed; z-index: 9401; left: 50%; top: 50%; width: min(620px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 48px));
+      transform: translate(-50%, -46%) scale(.98); opacity: 0; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .25s ease;
+      background: var(--bg); color: var(--ink); border-radius: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.28);
+      display: flex; flex-direction: column; overflow: hidden; font-family: var(--sans);
+    }
+    .rg-modal--on { transform: translate(-50%, -50%); opacity: 1; }
+    .rg-modal[hidden], .rg-velo[hidden] { display: none; }
+    .rg-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px; }
+    .rg-head__t { font-weight: 900; font-size: 17px; flex: 1; }
+    .rg-head__t span { color: var(--brand); }
+    .rg-x { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface); color: var(--ink); font-size: 20px; cursor: pointer; line-height: 1; }
+    .rg-prog { height: 4px; margin: 0 18px; background: var(--surface); border-radius: 99px; overflow: hidden; }
+    .rg-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--brand)); border-radius: 99px; transform-origin: left; transition: transform .35s ease; }
+    .rg-body { padding: 18px 18px 8px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+    .rg-q { font-weight: 900; font-size: clamp(21px, 3.2vw, 26px); line-height: 1.2; margin: 2px 0 4px; }
+    .rg-sub { font-size: 14px; font-weight: 600; color: var(--text-mid); margin-bottom: 16px; }
+    .rg-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; }
+    .rg-op {
+      display: flex; align-items: center; gap: 9px; text-align: left; cursor: pointer;
+      background: var(--card-bg, #fff); color: var(--ink); border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 12px 13px; font: 700 14.5px/1.25 var(--sans); transition: border-color .15s, background .15s, transform .12s;
+    }
+    .rg-op:active { transform: scale(.97); }
+    @media (hover: hover) { .rg-op:hover { border-color: var(--teal); } }
+    .rg-op__e { font-size: 20px; flex-shrink: 0; }
+    .rg-op--on { border-color: var(--teal); background: var(--teal-light, #E6F9F7); color: #0D7A6F; }
+    [data-theme="dark"] .rg-op--on { background: rgba(20,193,174,.14); color: #5EEAD4; }
+    .rg-txt { width: 100%; min-height: 96px; resize: vertical; border: 1.5px solid var(--border); border-radius: 14px; padding: 12px 14px; font: 600 15px/1.5 var(--sans); background: var(--card-bg, #fff); color: var(--ink); }
+    .rg-txt:focus { outline: none; border-color: var(--teal); }
+    .rg-foot { display: flex; align-items: center; gap: 10px; padding: 12px 18px 18px; }
+    .rg-btn { border: 0; cursor: pointer; border-radius: 12px; font: 800 15px/1 var(--sans); padding: 14px 20px; }
+    .rg-btn--sec { background: var(--surface); color: var(--ink); }
+    .rg-btn--pri { background: var(--brand); color: #fff; margin-left: auto; }
+    @media (hover: hover) { .rg-btn--pri:hover { background: var(--brand-hover, #D41F2A); } }
+    .rg-cargando { text-align: center; padding: 34px 10px 30px; }
+    .rg-cargando__regalo { font-size: 64px; display: inline-block; animation: rgSalto 1.1s ease-in-out infinite; will-change: transform; }
+    @keyframes rgSalto { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-14px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
+    .rg-cargando__msg { margin-top: 14px; font-weight: 800; font-size: 16px; min-height: 1.4em; transition: opacity .3s; }
+    .rg-res-t { font-weight: 900; font-size: 20px; line-height: 1.25; margin-bottom: 4px; }
+    .rg-res-s { font-size: 13px; font-weight: 600; color: var(--text-mid); margin-bottom: 14px; }
+    .rg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .rg-card { display: flex; flex-direction: column; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; color: inherit; text-decoration: none; }
+    .rg-card__img { position: relative; aspect-ratio: 4 / 3; background: #fff; display: flex; align-items: center; justify-content: center; padding: 10px; }
+    .rg-card__img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .rg-card__pct { position: absolute; top: 8px; left: 8px; background: var(--brand); color: #fff; font-weight: 900; font-size: 12px; padding: 3px 7px; border-radius: 7px; }
+    .rg-card__b { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
+    .rg-card__store { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+    .rg-card__title { font-family: var(--serif); font-weight: 700; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .rg-card__razon { font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--ink-light, #4B5563); background: var(--surface); border-radius: 10px; padding: 7px 9px; }
+    .rg-card__p { display: flex; align-items: baseline; gap: 7px; margin-top: auto; }
+    .rg-card__p b { font-weight: 900; font-size: 20px; color: #0581FC; }
+    [data-theme="dark"] .rg-card__p b { color: #4FA8FF; }
+    .rg-card__p s { font-size: 12.5px; font-weight: 700; color: var(--text-mid); text-decoration-color: var(--brand); }
+    .rg-card__cta { margin-top: 4px; text-align: center; background: var(--brand); color: #fff; font-weight: 800; font-size: 13px; padding: 9px; border-radius: 10px; }
+    .rg-vacio { text-align: center; padding: 26px 8px; font-weight: 700; color: var(--text-mid); line-height: 1.5; }
+    @media (max-width: 767px) {
+      .rg-fab { left: 14px; bottom: 18px; width: 54px; height: 54px; }
+      .rg-fab__icon { font-size: 25px; }
+      .rg-tip { left: 78px; bottom: 28px; }
+      .rg-modal { left: 0; right: 0; top: auto; bottom: 0; width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0;
+                  transform: translateY(100%); }
+      .rg-modal--on { transform: translateY(0); }
+      .rg-ops { grid-template-columns: 1fr 1fr; }
+      .rg-op { padding: 11px 10px; font-size: 13.5px; }
+      .rg-grid { gap: 9px; }
+      .rg-card__title { font-size: 13px; }
+      .rg-foot { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+    }
+  </style>
+
+  <button class="rg-fab" id="js-rg-fab" type="button" aria-label="¿Qué regalar? Te ayudamos a encontrar un regalo" onclick="rgAbrir()">
+    <span class="rg-fab__icon" aria-hidden="true">🎁</span>
+    <span class="rg-fab__chispa rg-fab__chispa--1" aria-hidden="true">✨</span>
+    <span class="rg-fab__chispa rg-fab__chispa--2" aria-hidden="true">✨</span>
+  </button>
+  <div class="rg-tip" id="js-rg-tip" role="status" onclick="rgAbrir()">¿Buscas un regalo? Te ayudo a elegirlo 🎁</div>
+  <div class="rg-velo" id="js-rg-velo" hidden onclick="rgCerrar()"></div>
+  <div class="rg-modal" id="js-rg-modal" hidden role="dialog" aria-modal="true" aria-labelledby="js-rg-q">
+    <div class="rg-head">
+      <span class="rg-head__t">🎁 ¿Qué <span>regalar</span>?</span>
+      <button class="rg-x" type="button" aria-label="Cerrar" onclick="rgCerrar()">×</button>
+    </div>
+    <div class="rg-prog" aria-hidden="true"><i id="js-rg-prog" style="transform:scaleX(0)"></i></div>
+    <div class="rg-body" id="js-rg-body"></div>
+    <div class="rg-foot" id="js-rg-foot"></div>
+  </div>
+
+  <script>
+  (function () {
+    var PASOS = [
+      { id: "ocasion", q: "¿Para qué ocasión es?", tipo: "uno", ops: [
+        ["cumpleanos", "🎂", "Cumpleaños"], ["navidad", "🎄", "Navidad"], ["reyes", "👑", "Reyes"],
+        ["amigoinvisible", "🎁", "Amigo invisible"], ["aniversario", "💞", "Aniversario"], ["sanvalentin", "❤️", "San Valentín"],
+        ["boda", "💍", "Boda"], ["nacimiento", "👶", "Nacimiento"], ["bautizo", "🕊️", "Bautizo"],
+        ["comunion", "🤍", "Comunión"], ["padre", "👨", "Día del Padre"], ["madre", "👩", "Día de la Madre"],
+        ["graduacion", "🎓", "Graduación"], ["casa", "🏡", "Casa nueva"], ["jubilacion", "👋", "Jubilación o despedida"],
+        ["gracias", "🙏", "Para dar las gracias"], ["porquesi", "✨", "Porque sí"] ] },
+      { id: "para", q: "¿Para quién es?", tipo: "uno", ops: [
+        ["pareja", "💑", "Mi pareja"], ["madre", "👩", "Mi madre"], ["padre", "👨", "Mi padre"], ["hijo", "🧒", "Mi hijo/a"],
+        ["hermano", "👫", "Mi hermano/a"], ["abuelo", "👵", "Mi abuelo/a"], ["amigo", "🤝", "Un amigo/a"],
+        ["sobrino", "🧸", "Mi sobrino/a"], ["bebe", "👶", "Un bebé"], ["companero", "💼", "Compañero/a de trabajo"],
+        ["jefe", "👔", "Mi jefe/a"], ["profe", "🍎", "Un profe"], ["yo", "😎", "Para mí"] ] },
+      { id: "edad", q: "¿Qué edad tiene?", tipo: "uno", saltar: function (r) { return r.para === "bebe"; }, ops: [
+        ["0-2", "🍼", "0 – 2 años"], ["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"],
+        ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"],
+        ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"] ] },
+      { id: "genero", q: "¿Chico o chica?", sub: "Opcional: nos ayuda a afinar.", tipo: "uno", saltar: function (r) { return r.para === "bebe"; }, ops: [
+        ["hombre", "🙋‍♂️", "Chico / hombre"], ["mujer", "🙋‍♀️", "Chica / mujer"], ["igual", "🤷", "Da igual"] ] },
+      { id: "gustos", q: "¿Qué le gusta?", sub: "Elige hasta 4. Si no lo sabes, sigue: te sorprendemos.", tipo: "varios", max: 4,
+        saltar: function (r) { return r.para === "bebe"; }, ops: [
+        ["tecnologia", "💻", "Tecnología"], ["videojuegos", "🎮", "Videojuegos"], ["deporte", "⚽", "Deporte"],
+        ["running", "🏃", "Correr"], ["padel", "🎾", "Pádel"], ["montana", "🏔️", "Montaña"], ["ciclismo", "🚴", "Bici"],
+        ["fitness", "💪", "Gimnasio"], ["cocina", "🍳", "Cocinar"], ["cafe", "☕", "Café"], ["hogar", "🛋️", "Hogar y deco"],
+        ["belleza", "💄", "Belleza"], ["cuidado", "🪒", "Cuidado personal"], ["moda", "👜", "Moda"],
+        ["zapatillas", "👟", "Zapatillas"], ["relojes", "⌚", "Relojes"], ["musica", "🎧", "Música"], ["lectura", "📚", "Leer"],
+        ["foto", "📷", "Fotografía"], ["viajes", "✈️", "Viajar"], ["mascotas", "🐶", "Su mascota"], ["juguetes", "🧸", "Juguetes"],
+        ["juegosmesa", "🎲", "Juegos de mesa"], ["bricolaje", "🛠️", "Bricolaje"], ["jardin", "🌱", "Jardín"] ] },
+      { id: "presupuesto", q: "¿Cuánto quieres gastar?", tipo: "uno", ops: [
+        ["20", "🪙", "Hasta 20 €"], ["50", "💶", "20 – 50 €"], ["100", "💶", "50 – 100 €"], ["200", "💳", "100 – 200 €"],
+        ["200+", "💎", "Más de 200 €"], ["libre", "🤷", "Sin límite"] ] },
+      { id: "estilo", q: "¿Qué tipo de regalo buscas?", tipo: "uno", ops: [
+        ["practico", "🧰", "Práctico, para el día a día"], ["original", "💡", "Original, que sorprenda"],
+        ["capricho", "💎", "Un capricho de marca"], ["igual", "✨", "Me da igual"] ] },
+      { id: "detalle", q: "¿Algo más que debamos saber?", sub: "Opcional. Por ejemplo: «acaba de mudarse», «le encanta el café», «ya tiene AirPods».", tipo: "texto" }
+    ];
+    var st = { paso: 0, r: { gustos: [] }, cargando: false };
+    var $ = function (id) { return document.getElementById(id); };
+    function visibles() { return PASOS.filter(function (p) { return !(p.saltar && p.saltar(st.r)); }); }
+    function e(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+    function pintar() {
+      var vs = visibles(), p = vs[st.paso], body = $("js-rg-body"), foot = $("js-rg-foot");
+      $("js-rg-prog").style.transform = "scaleX(" + ((st.paso + 1) / (vs.length + 1)) + ")";
+      var html = '<h2 class="rg-q" id="js-rg-q">' + p.q + "</h2>" + (p.sub ? '<p class="rg-sub">' + p.sub + "</p>" : '<div style="height:14px"></div>');
+      if (p.tipo === "texto") {
+        html += '<textarea class="rg-txt" id="js-rg-txt" maxlength="200" placeholder="Escríbelo aquí (opcional)">' + e(st.r.detalle || "") + "</textarea>";
+      } else {
+        html += '<div class="rg-ops">' + p.ops.map(function (o) {
+          var on = p.tipo === "varios" ? st.r.gustos.indexOf(o[0]) >= 0 : st.r[p.id] === o[0];
+          return '<button type="button" class="rg-op' + (on ? " rg-op--on" : "") + '" aria-pressed="' + on + '" data-v="' + o[0] + '">' +
+                 '<span class="rg-op__e" aria-hidden="true">' + o[1] + "</span>" + o[2] + "</button>";
+        }).join("") + "</div>";
+      }
+      body.innerHTML = html;
+      body.scrollTop = 0;
+      var atras = st.paso > 0 ? '<button type="button" class="rg-btn rg-btn--sec" onclick="rgPaso(-1)">← Atrás</button>' : "";
+      var sig = "";
+      if (p.tipo === "varios") sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">' + (st.r.gustos.length ? "Siguiente →" : "No lo sé, sigue →") + "</button>";
+      if (p.tipo === "texto") sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgBuscar()">✨ Buscar regalos</button>';
+      if (p.tipo === "uno" && st.r[p.id]) sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">Siguiente →</button>';
+      foot.innerHTML = atras + sig;
+      body.querySelectorAll(".rg-op").forEach(function (b) {
+        b.addEventListener("click", function () { elegir(p, b.dataset.v); });
+      });
+    }
+
+    function elegir(p, v) {
+      if (p.tipo === "varios") {
+        var i = st.r.gustos.indexOf(v);
+        if (i >= 0) st.r.gustos.splice(i, 1);
+        else if (st.r.gustos.length < (p.max || 4)) st.r.gustos.push(v);
+        pintar();
+        return;
+      }
+      st.r[p.id] = v;
+      pintar();
+      setTimeout(function () { window.rgPaso(1); }, 170);   // un toque y avanza
+    }
+
+    window.rgPaso = function (d) {
+      var vs = visibles();
+      if (vs[st.paso] && vs[st.paso].tipo === "texto") st.r.detalle = ($("js-rg-txt") || {}).value || "";
+      st.paso = Math.max(0, Math.min(vs.length - 1, st.paso + d));
+      pintar();
+    };
+
+    var MSGS = ["Mirando entre todos los chollos verificados…", "Pensando como alguien que le conoce…",
+                "Descartando lo que no le haría ilusión…", "Eligiendo los mejores regalos…"];
+    window.rgBuscar = function () {
+      st.r.detalle = (($("js-rg-txt") || {}).value || "").trim().slice(0, 200);
+      st.cargando = true;
+      $("js-rg-prog").style.transform = "scaleX(1)";
+      $("js-rg-foot").innerHTML = "";
+      $("js-rg-body").innerHTML = '<div class="rg-cargando"><span class="rg-cargando__regalo" aria-hidden="true">🎁</span>' +
+        '<p class="rg-cargando__msg" id="js-rg-msg" aria-live="polite">' + MSGS[0] + "</p></div>";
+      var k = 0, t = setInterval(function () { var m = $("js-rg-msg"); if (!m) return clearInterval(t); k = (k + 1) % MSGS.length; m.textContent = MSGS[k]; }, 1600);
+      var r = st.r, cuerpo = {
+        ocasion: r.ocasion || "", para: r.para || "", edad: r.para === "bebe" ? "0-2" : (r.edad || ""),
+        genero: r.genero || "", gustos: r.gustos || [], presupuesto: r.presupuesto || "libre",
+        estilo: r.estilo || "", detalle: r.detalle || ""
+      };
+      try { localStorage.setItem("flipazo_regalo_ultimo", JSON.stringify(cuerpo)); } catch (x) {}
+      fetch(API_BASE + "/api/regalo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })
+        .then(function (res) { return res.ok ? res.json() : Promise.reject(res.status); })
+        .then(function (d) { clearInterval(t); resultados(d); })
+        .catch(function () { clearInterval(t); resultados(null); })
+        .finally(function () { st.cargando = false; });
+    };
+
+    function img(u) { try { return typeof _bfImg === "function" ? _bfImg(u, false) : u; } catch (x) { return u; } }
+    function resultados(d) {
+      var body = $("js-rg-body"), foot = $("js-rg-foot");
+      var lista = (d && d.sugerencias) || [];
+      foot.innerHTML = '<button type="button" class="rg-btn rg-btn--sec" onclick="rgAfinar()">← Cambiar respuestas</button>' +
+                       '<button type="button" class="rg-btn rg-btn--pri" onclick="rgReiniciar()">Otro regalo</button>';
+      if (!lista.length) {
+        body.innerHTML = '<div class="rg-vacio">😕 Ahora mismo no tenemos chollos que encajen con todo eso.<br>' +
+          "Prueba con otro presupuesto o con menos gustos: entran ofertas nuevas cada hora.</div>";
+        return;
+      }
+      var titulo = (d.resumen || "Ideas de regalo") ;
+      body.innerHTML = '<p class="rg-res-t">' + e(titulo) + "</p>" +
+        '<p class="rg-res-s">' + lista.length + " chollos de verdad, con al menos un 40 % de descuento" + (d.ia ? ", elegidos para esta persona." : ".") + "</p>" +
+        '<div class="rg-grid">' + lista.map(function (x) {
+          return '<a class="rg-card" href="' + API_BASE + "/r/" + encodeURIComponent(x.id) + '?canal=regalo" target="_blank" rel="noopener sponsored">' +
+            '<span class="rg-card__img"><img src="' + e(img(x.imagen_url)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
+            (x.descuento_pct ? '<span class="rg-card__pct">−' + x.descuento_pct + "%</span>" : "") + "</span>" +
+            '<span class="rg-card__b"><span class="rg-card__store">' + e(x.tienda) + "</span>" +
+            '<span class="rg-card__title">' + e(x.titulo) + "</span>" +
+            (x.razon ? '<span class="rg-card__razon">✨ ' + e(x.razon) + "</span>" : "") +
+            '<span class="rg-card__p"><b>' + fmtPrice(x.precio_actual || 0) + "</b>" + (x.precio_original ? "<s>" + fmtPrice(x.precio_original) + "</s>" : "") + "</span>" +
+            '<span class="rg-card__cta">Ver en ' + e(x.tienda) + " →</span></span></a>";
+        }).join("") + "</div>";
+      body.scrollTop = 0;
+    }
+
+    window.rgAfinar = function () { var vs = visibles(); st.paso = Math.max(0, vs.findIndex(function (p) { return p.id === "gustos"; })); if (st.paso < 0) st.paso = 0; pintar(); };
+    window.rgReiniciar = function () { st.paso = 0; st.r = { gustos: [] }; pintar(); };
+
+    window.rgAbrir = function () {
+      ocultarTip(true);
+      document.documentElement.classList.add("rg-abierto");
+      var velo = $("js-rg-velo"), m = $("js-rg-modal");
+      velo.hidden = false; m.hidden = false;
+      requestAnimationFrame(function () { requestAnimationFrame(function () { velo.classList.add("rg-velo--on"); m.classList.add("rg-modal--on"); }); });
+      document.body.style.overflow = "hidden";
+      if (!st.cargando && !$("js-rg-body").innerHTML) pintar();
+      try { if (window.gtag) gtag("event", "regalo_abrir"); } catch (x) {}
+    };
+    window.rgCerrar = function () {
+      var velo = $("js-rg-velo"), m = $("js-rg-modal");
+      velo.classList.remove("rg-velo--on"); m.classList.remove("rg-modal--on");
+      document.documentElement.classList.remove("rg-abierto");
+      document.body.style.overflow = "";
+      setTimeout(function () { velo.hidden = true; m.hidden = true; }, 280);
+    };
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("js-rg-modal").hidden) window.rgCerrar(); });
+
+    // Bocadillo "¿Buscas un regalo?": una vez por visita, a los 4 s, durante 7 s.
+    var tipT = null;
+    function ocultarTip(siempre) {
+      var t = $("js-rg-tip"); if (t) t.classList.remove("rg-tip--on");
+      clearTimeout(tipT);
+      if (siempre) try { sessionStorage.setItem("flipazo_rg_tip", "1"); } catch (x) {}
+    }
+    try {
+      if (!sessionStorage.getItem("flipazo_rg_tip")) {
+        setTimeout(function () {
+          if (document.documentElement.classList.contains("rg-abierto")) return;
+          var t = $("js-rg-tip"); if (t) t.classList.add("rg-tip--on");
+          tipT = setTimeout(function () { ocultarTip(true); }, 7000);
+        }, 4000);
+      }
+    } catch (x) {}
+  })();
+  </script>
 
 </body>
 </html>
