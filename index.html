@@ -9944,73 +9944,266 @@
 
   <script>
   (function () {
-    var PASOS = [
-      { id: "ocasion", q: "¿Para qué ocasión es?", tipo: "uno", ops: [
-        ["cumpleanos", "🎂", "Cumpleaños"], ["navidad", "🎄", "Navidad"], ["reyes", "👑", "Reyes"],
-        ["amigoinvisible", "🎁", "Amigo invisible"], ["aniversario", "💞", "Aniversario"], ["sanvalentin", "❤️", "San Valentín"],
-        ["boda", "💍", "Boda"], ["nacimiento", "👶", "Nacimiento"], ["bautizo", "🕊️", "Bautizo"],
-        ["comunion", "🤍", "Comunión"], ["padre", "👨", "Día del Padre"], ["madre", "👩", "Día de la Madre"],
-        ["graduacion", "🎓", "Graduación"], ["casa", "🏡", "Casa nueva"], ["jubilacion", "👋", "Jubilación o despedida"],
-        ["gracias", "🙏", "Para dar las gracias"], ["porquesi", "✨", "Porque sí"] ] },
-      { id: "para", q: "¿Para quién es?", tipo: "uno", ops: [
-        ["pareja", "💑", "Mi pareja"], ["madre", "👩", "Mi madre"], ["padre", "👨", "Mi padre"], ["hijo", "🧒", "Mi hijo/a"],
-        ["hermano", "👫", "Mi hermano/a"], ["abuelo", "👵", "Mi abuelo/a"], ["amigo", "🤝", "Un amigo/a"],
-        ["sobrino", "🧸", "Mi sobrino/a"], ["bebe", "👶", "Un bebé"], ["companero", "💼", "Compañero/a de trabajo"],
-        ["jefe", "👔", "Mi jefe/a"], ["profe", "🍎", "Un profe"], ["yo", "😎", "Para mí"] ] },
-      { id: "edad", q: "¿Qué edad tiene?", tipo: "uno", saltar: function (r) { return r.para === "bebe"; }, ops: [
-        ["0-2", "🍼", "0 – 2 años"], ["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"],
-        ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"],
-        ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"] ] },
-      { id: "genero", q: "¿Chico o chica?", sub: "Opcional: nos ayuda a afinar.", tipo: "uno", saltar: function (r) { return r.para === "bebe"; }, ops: [
-        ["hombre", "🙋‍♂️", "Chico / hombre"], ["mujer", "🙋‍♀️", "Chica / mujer"], ["igual", "🤷", "Da igual"] ] },
-      { id: "gustos", q: "¿Qué le gusta?", sub: "Elige hasta 4. Si no lo sabes, sigue: te sorprendemos.", tipo: "varios", max: 4,
-        saltar: function (r) { return r.para === "bebe"; }, ops: [
-        ["tecnologia", "💻", "Tecnología"], ["videojuegos", "🎮", "Videojuegos"], ["deporte", "⚽", "Deporte"],
-        ["running", "🏃", "Correr"], ["padel", "🎾", "Pádel"], ["montana", "🏔️", "Montaña"], ["ciclismo", "🚴", "Bici"],
-        ["fitness", "💪", "Gimnasio"], ["cocina", "🍳", "Cocinar"], ["cafe", "☕", "Café"], ["hogar", "🛋️", "Hogar y deco"],
-        ["belleza", "💄", "Belleza"], ["cuidado", "🪒", "Cuidado personal"], ["moda", "👜", "Moda"],
-        ["zapatillas", "👟", "Zapatillas"], ["relojes", "⌚", "Relojes"], ["musica", "🎧", "Música"], ["lectura", "📚", "Leer"],
-        ["foto", "📷", "Fotografía"], ["viajes", "✈️", "Viajar"], ["mascotas", "🐶", "Su mascota"], ["juguetes", "🧸", "Juguetes"],
-        ["juegosmesa", "🎲", "Juegos de mesa"], ["bricolaje", "🛠️", "Bricolaje"], ["jardin", "🌱", "Jardín"] ] },
-      { id: "presupuesto", q: "¿Cuánto quieres gastar?", tipo: "uno", ops: [
-        ["20", "🪙", "Hasta 20 €"], ["50", "💶", "20 – 50 €"], ["100", "💶", "50 – 100 €"], ["200", "💳", "100 – 200 €"],
-        ["200+", "💎", "Más de 200 €"], ["libre", "🤷", "Sin límite"] ] },
-      { id: "estilo", q: "¿Qué tipo de regalo buscas?", tipo: "uno", ops: [
-        ["practico", "🧰", "Práctico, para el día a día"], ["original", "💡", "Original, que sorprenda"],
-        ["capricho", "💎", "Un capricho de marca"], ["igual", "✨", "Me da igual"] ] },
-      { id: "detalle", q: "¿Algo más que debamos saber?", sub: "Opcional. Por ejemplo: «acaba de mudarse», «le encanta el café», «ya tiene AirPods».", tipo: "texto" }
-    ];
+    // ── Cuestionario adaptativo (3-dic-2026) ─────────────────────────────────
+    // Cada respuesta condiciona las siguientes: la ocasión decide para quién puede ser
+    // (Día del Padre → papás; boda → los novios), el destinatario decide si hace falta
+    // preguntar género o edad (a tu padre no se le pregunta la edad; "mi hija" ya dice
+    // que es chica) y qué gustos tienen sentido (juguetes para un niño, cocina para una
+    // casa). Y las preguntas nombran a la persona y le hablan de tú a quien compra:
+    // "¿Qué le gusta a tu padre?", "¿Cuántos años tienes?".
+
+    // Destinatarios. nom: cómo nombrarle · g: género ya sabido · edad: fija (no se
+    // pregunta) o juego de opciones · pl: regalo para dos · desc: cómo se lo contamos a la IA
+    var R = {
+      pareja:       { e: "💑", t: "Mi pareja",            nom: "tu pareja",   g: null,     edad: "adulto",  desc: "su pareja" },
+      madre:        { e: "👩", t: "Mi madre",             nom: "tu madre",    g: "mujer",  edad: "40-75",   desc: "su madre" },
+      padre:        { e: "👨", t: "Mi padre",             nom: "tu padre",    g: "hombre", edad: "40-75",   desc: "su padre" },
+      hijo:         { e: "👦", t: "Mi hijo",              nom: "tu hijo",     g: "hombre", edad: "todas",   desc: "su hijo" },
+      hija:         { e: "👧", t: "Mi hija",              nom: "tu hija",     g: "mujer",  edad: "todas",   desc: "su hija" },
+      hermano:      { e: "🧑", t: "Mi hermano",           nom: "tu hermano",  g: "hombre", edad: "hermano", desc: "su hermano" },
+      hermana:      { e: "👩", t: "Mi hermana",           nom: "tu hermana",  g: "mujer",  edad: "hermano", desc: "su hermana" },
+      abuelo:       { e: "👴", t: "Mi abuelo",            nom: "tu abuelo",   g: "hombre", edad: "65-95",   desc: "su abuelo" },
+      abuela:       { e: "👵", t: "Mi abuela",            nom: "tu abuela",   g: "mujer",  edad: "65-95",   desc: "su abuela" },
+      amigo:        { e: "🤝", t: "Un amigo",             nom: "tu amigo",    g: "hombre", edad: "amigos",  desc: "un amigo" },
+      amiga:        { e: "🤝", t: "Una amiga",            nom: "tu amiga",    g: "mujer",  edad: "amigos",  desc: "una amiga" },
+      sobrino:      { e: "🧒", t: "Mi sobrino",           nom: "tu sobrino",  g: "hombre", edad: "menor",   desc: "su sobrino" },
+      sobrina:      { e: "👧", t: "Mi sobrina",           nom: "tu sobrina",  g: "mujer",  edad: "menor",   desc: "su sobrina" },
+      nieto:        { e: "🧒", t: "Mi nieto",             nom: "tu nieto",    g: "hombre", edad: "menor",   desc: "su nieto" },
+      nieta:        { e: "👧", t: "Mi nieta",             nom: "tu nieta",    g: "mujer",  edad: "menor",   desc: "su nieta" },
+      ahijado:      { e: "🕊️", t: "Mi ahijado",           nom: "tu ahijado",  g: "hombre", edad: "menor",   desc: "su ahijado" },
+      ahijada:      { e: "🕊️", t: "Mi ahijada",           nom: "tu ahijada",  g: "mujer",  edad: "menor",   desc: "su ahijada" },
+      bebe:         { e: "👶", t: "Un bebé",              nom: "el bebé",     g: null,     edad: "0-2",     desc: "un bebé", bebe: true },
+      companero:    { e: "💼", t: "Un compañero de trabajo", nom: "tu compañero", g: "hombre", edad: "adulto", desc: "un compañero de trabajo" },
+      companera:    { e: "💼", t: "Una compañera de trabajo", nom: "tu compañera", g: "mujer", edad: "adulto", desc: "una compañera de trabajo" },
+      jefe:         { e: "👔", t: "Mi jefe",              nom: "tu jefe",     g: "hombre", edad: "adulto",  desc: "su jefe" },
+      jefa:         { e: "👔", t: "Mi jefa",              nom: "tu jefa",     g: "mujer",  edad: "adulto",  desc: "su jefa" },
+      profesor:     { e: "🍎", t: "Un profesor",          nom: "tu profesor", g: "hombre", edad: "30-65",   desc: "un profesor" },
+      profesora:    { e: "🍎", t: "Una profesora",        nom: "tu profesora", g: "mujer", edad: "30-65",   desc: "una profesora" },
+      vecino:       { e: "🏠", t: "Un vecino",            nom: "tu vecino",   g: "hombre", edad: "adulto",  desc: "un vecino" },
+      vecina:       { e: "🏠", t: "Una vecina",           nom: "tu vecina",   g: "mujer",  edad: "adulto",  desc: "una vecina" },
+      familiar:     { e: "👨‍👩‍👧", t: "Alguien de mi familia", nom: "esa persona", g: null, edad: "todas",  desc: "un familiar" },
+      yo:           { e: "😎", t: "Para mí",              nom: "ti",          g: null,     edad: "yo",      desc: "sí mismo: es un autorregalo", yo: true },
+      // Día del Padre / de la Madre
+      pareja_padre: { e: "💑", t: "Mi pareja (es papá)",  nom: "tu pareja",   g: "hombre", edad: "30-60",   desc: "su pareja, que es padre" },
+      pareja_madre: { e: "💑", t: "Mi pareja (es mamá)",  nom: "tu pareja",   g: "mujer",  edad: "30-60",   desc: "su pareja, que es madre" },
+      otro_padre:   { e: "🤝", t: "Otro papá: suegro, amigo…", nom: "ese papá",     g: "hombre", edad: "35-75",   desc: "un padre cercano (suegro, amigo…)" },
+      otra_madre:   { e: "🤝", t: "Otra mamá: suegra, amiga…", nom: "esa mamá",   g: "mujer",  edad: "35-75",   desc: "una madre cercana (suegra, amiga…)" },
+      // Regalos para dos
+      padres:       { e: "👨‍👩", t: "Mis padres",          nom: "tus padres",  pl: true,   edad: "45-80",   desc: "sus padres (regalo para los dos)" },
+      pareja_amigos:{ e: "🥂", t: "Una pareja de amigos", nom: "ellos",       pl: true,   edad: "25-70",   desc: "una pareja de amigos (regalo para los dos)" },
+      novios_amigos:{ e: "🥂", t: "Unos amigos",          nom: "los novios",  pl: true,   edad: "25-60",   desc: "una pareja de amigos que se casa (regalo para los dos)" },
+      novios_familia:{ e: "👨‍👩‍👧", t: "Alguien de mi familia", nom: "los novios", pl: true, edad: "25-60", desc: "un familiar que se casa, con su pareja (regalo para los dos)" },
+      novios_trabajo:{ e: "💼", t: "Un compañero de trabajo", nom: "los novios", pl: true, edad: "25-60",  desc: "un compañero de trabajo que se casa (regalo para los dos)" },
+      casa_amigos:  { e: "🥂", t: "Unos amigos",          nom: "ellos",       pl: true,   edad: "25-70",   desc: "unos amigos que estrenan casa" },
+      casa_familia: { e: "👨‍👩‍👧", t: "Alguien de mi familia", nom: "ellos", pl: true,  edad: "25-70",   desc: "un familiar que estrena casa" },
+      casa_trabajo: { e: "💼", t: "Un compañero de trabajo", nom: "ellos",    pl: true,   edad: "25-70",   desc: "un compañero de trabajo que estrena casa" },
+      // Bebés
+      bebe_padrino: { e: "🕊️", t: "Soy su padrino o madrina", nom: "el bebé", g: null, edad: "0-2", desc: "un bebé del que es padrino o madrina", bebe: true },
+      bebe_familia: { e: "👨‍👩‍👧", t: "Es de mi familia",   nom: "el bebé",     g: null,     edad: "0-2",     desc: "un bebé de la familia", bebe: true },
+      bebe_amigos:  { e: "🥂", t: "Es de unos amigos",    nom: "el bebé",     g: null,     edad: "0-2",     desc: "el bebé de unos amigos", bebe: true },
+      bebe_trabajo: { e: "💼", t: "Es de un compañero de trabajo", nom: "el bebé", g: null, edad: "0-2",   desc: "el bebé de un compañero de trabajo", bebe: true },
+      nino_amigos:  { e: "🥂", t: "Hijo/a de unos amigos", nom: "el niño",    g: null,     edad: "menor",   desc: "el hijo o la hija de unos amigos", nino: true }
+    };
+    var TODOS = ["pareja", "madre", "padre", "hijo", "hija", "hermano", "hermana", "abuelo", "abuela", "amigo", "amiga",
+                 "sobrino", "sobrina", "nieto", "nieta", "bebe", "companero", "companera", "jefe", "jefa", "yo"];
+    // Ocasiones: qué destinatarios caben y qué se sabe ya
+    var O = {
+      cumpleanos:     { e: "🎂", t: "Cumpleaños",          pq: "¿Quién cumple años?", paras: TODOS, parasT: { yo: "Yo" } },
+      navidad:        { e: "🎄", t: "Navidad",             pq: "¿Para quién es el regalo?", paras: TODOS },
+      reyes:          { e: "👑", t: "Reyes",               pq: "¿Para quién es el regalo de Reyes?", paras: TODOS },
+      amigoinvisible: { e: "🎁", t: "Amigo invisible",     pq: "¿A quién te ha tocado?", paras: ["companero", "companera", "amigo", "amiga", "familiar"], amigoInv: true },
+      aniversario:    { e: "💞", t: "Aniversario",         pq: "¿De quién es el aniversario?", paras: ["pareja", "padres", "pareja_amigos"], parasT: { pareja: "Nuestro: es para mi pareja" } },
+      sanvalentin:    { e: "❤️", t: "San Valentín",        para: "pareja" },
+      boda:           { e: "💍", t: "Boda",                pq: "¿Quiénes se casan?", paras: ["novios_amigos", "novios_familia", "novios_trabajo"], hogar: true },
+      casa:           { e: "🏡", t: "Casa nueva",          pq: "¿Quién estrena casa?", paras: ["casa_amigos", "casa_familia", "casa_trabajo"], hogar: true },
+      nacimiento:     { e: "👶", t: "Nacimiento",          pq: "¿De quién es el bebé?", paras: ["bebe_familia", "bebe_amigos", "bebe_trabajo"] },
+      bautizo:        { e: "🕊️", t: "Bautizo",             pq: "¿Qué eres del bebé?", paras: ["bebe_padrino", "bebe_familia", "bebe_amigos"] },
+      comunion:       { e: "🤍", t: "Comunión",            pq: "¿Quién hace la comunión?", paras: ["hijo", "hija", "ahijado", "ahijada", "sobrino", "sobrina", "nieto", "nieta", "nino_amigos"], edad: "8-10" },
+      padre:          { e: "👨", t: "Día del Padre",       pq: "¿A qué papá se lo regalas?", paras: ["padre", "pareja_padre", "abuelo", "otro_padre"] },
+      madre:          { e: "👩", t: "Día de la Madre",     pq: "¿A qué mamá se lo regalas?", paras: ["madre", "pareja_madre", "abuela", "otra_madre"] },
+      graduacion:     { e: "🎓", t: "Graduación",          pq: "¿Quién se gradúa?", paras: ["hijo", "hija", "nieto", "nieta", "sobrino", "sobrina", "hermano", "hermana", "amigo", "amiga", "pareja"], edadOps: "grad" },
+      jubilacion:     { e: "👋", t: "Jubilación o despedida", pq: "¿Quién se jubila o se despide?", paras: ["padre", "madre", "companero", "companera", "jefe", "jefa", "amigo", "amiga"], edad: "60-70" },
+      gracias:        { e: "🙏", t: "Para dar las gracias", pq: "¿A quién quieres dar las gracias?", paras: ["profesor", "profesora", "companero", "companera", "vecino", "vecina", "amigo", "amiga", "familiar"] },
+      porquesi:       { e: "✨", t: "Porque sí",           pq: "¿A quién quieres sorprender?", paras: TODOS, parasT: { yo: "Darme un capricho" } }
+    };
+    var EDADES = {
+      todas:   [["0-2", "🍼", "0 – 2 años"], ["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"], ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "Más de 40"]],
+      menor:   [["0-2", "🍼", "0 – 2 años"], ["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"], ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-50", "💼", "Más de 25"]],
+      hermano: [["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"], ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
+      amigos:  [["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
+      adulto:  [["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
+      yo:      [["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
+      grad:    [["17-18", "📘", "Acaba el bachillerato o la FP"], ["21-25", "🎓", "Termina la universidad"], ["24-35", "📜", "Un máster o un doctorado"]]
+    };
+    var G = { // gustos: clave del servidor → [emoji, texto]
+      tecnologia: ["💻", "Tecnología"], videojuegos: ["🎮", "Videojuegos"], deporte: ["⚽", "Deporte"], running: ["🏃", "Correr"],
+      padel: ["🎾", "Pádel"], montana: ["🏔️", "Montaña"], ciclismo: ["🚴", "Bici"], fitness: ["💪", "Gimnasio"],
+      cocina: ["🍳", "Cocinar"], cafe: ["☕", "Café"], hogar: ["🛋️", "Hogar y deco"], belleza: ["💄", "Belleza"],
+      cuidado: ["🪒", "Cuidado personal"], moda: ["👜", "Moda"], zapatillas: ["👟", "Zapatillas"], relojes: ["⌚", "Relojes"],
+      musica: ["🎧", "Música"], lectura: ["📚", "Leer"], foto: ["📷", "Fotografía"], viajes: ["✈️", "Viajar"],
+      mascotas: ["🐶", "Animales"], juguetes: ["🧸", "Juguetes"], juegosmesa: ["🎲", "Juegos de mesa"],
+      bricolaje: ["🛠️", "Bricolaje"], jardin: ["🌱", "Jardín y terraza"]
+    };
+    var GUSTOS = {
+      nino:  ["juguetes", "juegosmesa", "videojuegos", "deporte", "lectura", "musica", "mascotas"],
+      nino10:["videojuegos", "juguetes", "juegosmesa", "deporte", "tecnologia", "lectura", "musica", "mascotas"],
+      teen:  ["videojuegos", "tecnologia", "musica", "deporte", "zapatillas", "moda", "belleza", "foto", "lectura", "juegosmesa"],
+      adulto:["tecnologia", "videojuegos", "deporte", "running", "padel", "montana", "ciclismo", "fitness", "cocina", "cafe", "hogar",
+              "belleza", "cuidado", "moda", "zapatillas", "relojes", "musica", "lectura", "foto", "viajes", "mascotas", "juegosmesa", "bricolaje", "jardin"],
+      mayor: ["cocina", "cafe", "hogar", "lectura", "musica", "jardin", "cuidado", "tecnologia", "foto", "viajes", "relojes", "juegosmesa", "bricolaje", "mascotas"],
+      casa:  ["cocina", "cafe", "hogar", "tecnologia", "jardin", "bricolaje", "musica", "viajes", "mascotas"]
+    };
+
     var st = { paso: 0, r: { gustos: [] }, cargando: false };
     var $ = function (id) { return document.getElementById(id); };
-    function visibles() { return PASOS.filter(function (p) { return !(p.saltar && p.saltar(st.r)); }); }
     function e(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
+    // ── Lo que sabemos de la persona a partir de las respuestas ──
+    function oc() { return O[st.r.ocasion] || {}; }
+    function rk() { return oc().para || st.r.para; }
+    function rec() { return R[rk()] || null; }
+    function esYo() { var p = rec(); return !!(p && p.yo); }
+    function esPl() { var p = rec(); return !!(p && p.pl); }
+    function edadFija() {                  // edad que NO se pregunta porque ya se sabe
+      var p = rec(); if (!p) return null;
+      if (oc().edad) return oc().edad;     // comunión 8-10, jubilación 60-70
+      if (oc().edadOps || EDADES[p.edad]) return null;
+      return p.edad;                       // padre 40-75, abuela 65-95, bebé 0-2…
+    }
+    function edadOps() { var p = rec(); if (!p) return null; if (oc().edad) return null; if (oc().edadOps) return EDADES[oc().edadOps]; return EDADES[p.edad] || null; }
+    function edadRango() {                 // [min, max] de la edad elegida o fijada
+      var v = edadFija() || st.r.edad || ""; var m = /^(\d+)-(\d+)$/.exec(v); if (m) return [+m[1], +m[2]];
+      m = /^(\d+)\+$/.exec(v); return m ? [+m[1], 99] : [18, 99];
+    }
+    function esBebe() { var p = rec(); return !!(p && (p.bebe || edadRango()[1] <= 2)); }
+    function esNino() { return edadRango()[1] <= 13 && !esBebe(); }
+    function genero() { var p = rec(); return (p && p.g) || st.r.genero || ""; }
+    function nom() { var p = rec(); return p ? p.nom : "esa persona"; }
+    function Nom() { var n = nom(); return n.charAt(0).toUpperCase() + n.slice(1); }
+    // "le gusta a tu padre" · "te gusta" · "les gusta"
+    function a_quien() {
+      if (esYo() || esPl()) return "";
+      var n = nom(); return n.indexOf("el ") === 0 ? " al " + n.slice(3) : " a " + n;
+    }
+    function cuantos() {
+      if (esYo()) return "¿Cuántos años tienes?";
+      var n = nom(); return "¿Cuántos años tiene " + n + "?";
+    }
+
+    function gustosLista() {
+      if (oc().hogar) return GUSTOS.casa;
+      var r = edadRango();
+      if (r[1] <= 9) return GUSTOS.nino;
+      if (r[1] <= 13) return GUSTOS.nino10;
+      if (r[1] <= 17) return GUSTOS.teen;
+      if (r[0] >= 60) return GUSTOS.mayor;
+      return GUSTOS.adulto;
+    }
+
+    // ── Los pasos (cada uno sabe si aplica y cómo preguntar) ──
+    var PASOS = [
+      { id: "ocasion", tipo: "uno",
+        q: function () { return "¿Qué celebramos?"; },
+        sub: function () { return "Así sabremos qué tipo de regalo encaja."; },
+        ops: function () { return Object.keys(O).map(function (k) { return [k, O[k].e, O[k].t]; }); } },
+      { id: "para", tipo: "uno",
+        aplica: function () { return !oc().para; },
+        q: function () { return oc().pq || "¿Para quién es el regalo?"; },
+        ops: function () { var o = oc(); return (o.paras || TODOS).map(function (k) { return [k, R[k].e, (o.parasT && o.parasT[k]) || R[k].t]; }); } },
+      { id: "genero", tipo: "uno",
+        aplica: function () { var p = rec(); return !!p && !p.pl && !p.g; },
+        q: function () {
+          if (esYo()) return "¿Eres chico o chica?";
+          if (esBebe()) return "¿Es niño o niña?";
+          var p = rec(); if (p && p.nino) return "¿Es niño o niña?";
+          return rk() === "pareja" ? "¿Tu pareja es chico o chica?" : "¿Es chico o chica?";
+        },
+        sub: function () { return esBebe() ? "Si aún no se sabe, no pasa nada." : "Nos ayuda a afinar."; },
+        ops: function () {
+          var peque = esBebe() || (rec() && rec().nino);
+          return [["hombre", peque ? "👦" : "🙋‍♂️", peque ? "Niño" : "Chico"], ["mujer", peque ? "👧" : "🙋‍♀️", peque ? "Niña" : "Chica"],
+                  ["", "🤷", esBebe() ? "Aún no se sabe" : (esYo() ? "Prefiero no decirlo" : "Da igual")]];
+        } },
+      { id: "edad", tipo: "uno",
+        aplica: function () { return !!edadOps(); },
+        q: function () { return oc().edadOps === "grad" ? (esYo() ? "¿Qué terminas?" : "¿Qué termina " + nom() + "?") : cuantos(); },
+        ops: function () { return edadOps() || []; } },
+      { id: "gustos", tipo: "varios", max: 4,
+        aplica: function () { return !esBebe(); },
+        q: function () {
+          if (esYo()) return "¿Qué te gusta?";
+          if (oc().hogar) return "¿Qué les gusta para su casa?";
+          if (esPl()) return "¿Qué les gusta?";
+          return "¿Qué le gusta" + a_quien() + "?";
+        },
+        sub: function () { return "Elige hasta 4. Si no lo " + (esYo() ? "tienes claro" : "sabes") + ", sigue y " + (esYo() ? "te" : "te") + " sorprendemos."; },
+        ops: function () { return gustosLista().map(function (k) { return [k, G[k][0], G[k][1]]; }); } },
+      { id: "presupuesto", tipo: "uno",
+        q: function () { return oc().amigoInv ? "¿Cuál es el presupuesto del amigo invisible?" : (esYo() ? "¿Cuánto te quieres gastar?" : "¿Cuánto quieres gastarte?"); },
+        ops: function () {
+          if (oc().amigoInv) return [["max10", "🪙", "Hasta 10 €"], ["max20", "💶", "Hasta 20 €"], ["max30", "💶", "Hasta 30 €"], ["max50", "💳", "Hasta 50 €"]];
+          if (st.r.ocasion === "boda") return [["max50", "💶", "Hasta 50 €"], ["50-100", "💶", "50 – 100 €"], ["100-200", "💳", "100 – 200 €"], ["200+", "💎", "Más de 200 €"]];
+          return [["max20", "🪙", "Hasta 20 €"], ["20-50", "💶", "20 – 50 €"], ["50-100", "💶", "50 – 100 €"], ["100-200", "💳", "100 – 200 €"], ["200+", "💎", "Más de 200 €"], ["libre", "🤷", "Sin límite"]];
+        } },
+      { id: "estilo", tipo: "uno",
+        q: function () {
+          if (esBebe()) return "¿Qué te apetece regalarle?";
+          if (esYo()) return "¿Qué te apetece?";
+          if (esNino()) return "¿Qué le haría más ilusión" + a_quien() + "?";
+          return "¿Qué crees que " + (esPl() ? "les" : "le") + " haría más ilusión?";
+        },
+        ops: function () {
+          if (esBebe()) return [["Un juguete o un peluche para el bebé", "🧸", "Un juguete o un peluche"], ["Algo práctico para los papás", "🍼", "Algo práctico para los papás"], ["Un detalle bonito de recuerdo", "✨", "Un detalle de recuerdo"]];
+          if (esNino()) return [["Algo para jugar y divertirse", "🎉", "Algo para jugar"], ["Algo para aprender o crear", "🧠", "Algo para aprender o crear"], ["Algo para moverse o jugar fuera", "⚽", "Algo para moverse"], ["", "✨", "Me da igual"]];
+          if (esYo()) return [["Algo útil para el día a día", "🧰", "Algo útil para el día a día"], ["Un capricho de marca", "💎", "Un capricho que me apetece"], ["Algo original", "💡", "Algo distinto, original"], ["", "✨", "Me da igual"]];
+          return [["Algo práctico para el día a día", "🧰", "Algo práctico, que use a diario"], ["Algo original que sorprenda", "💡", "Algo original, que sorprenda"],
+                  ["Un capricho de marca", "💎", "Un capricho de marca"], ["", "✨", "Me da igual"]];
+        } },
+      { id: "detalle", tipo: "texto",
+        q: function () { return esYo() ? "¿Algo más que debamos saber?" : "¿Algo más sobre " + (esPl() ? "ellos" : nom()) + "?"; },
+        sub: function () {
+          var ej = esYo() ? "«quiero algo para el gimnasio», «ya tengo AirPods»"
+            : oc().hogar ? "«se acaban de mudar a un piso pequeño», «les encanta cocinar juntos»"
+            : esBebe() ? "«nace en enero», «los papás son muy deportistas»"
+            : esNino() ? "«le encantan los dinosaurios», «ya tiene la Switch»"
+            : "«le encanta el café», «ya tiene AirPods», «sale a correr los domingos»";
+          return "Opcional. Por ejemplo: " + ej + ".";
+        } }
+    ];
+    function visibles() { return PASOS.filter(function (p) { return !p.aplica || p.aplica(); }); }
+
     function pintar() {
-      var vs = visibles(), p = vs[st.paso], body = $("js-rg-body"), foot = $("js-rg-foot");
+      var vs = visibles();
+      if (st.paso >= vs.length) st.paso = vs.length - 1;
+      var p = vs[st.paso], body = $("js-rg-body"), foot = $("js-rg-foot");
       $("js-rg-prog").style.transform = "scaleX(" + ((st.paso + 1) / (vs.length + 1)) + ")";
-      var html = '<h2 class="rg-q" id="js-rg-q">' + p.q + "</h2>" + (p.sub ? '<p class="rg-sub">' + p.sub + "</p>" : '<div style="height:14px"></div>');
+      var sub = p.sub ? p.sub() : "";
+      var html = '<h2 class="rg-q" id="js-rg-q">' + e(p.q()) + "</h2>" + (sub ? '<p class="rg-sub">' + e(sub) + "</p>" : '<div style="height:14px"></div>');
       if (p.tipo === "texto") {
         html += '<textarea class="rg-txt" id="js-rg-txt" maxlength="200" placeholder="Escríbelo aquí (opcional)">' + e(st.r.detalle || "") + "</textarea>";
       } else {
-        html += '<div class="rg-ops">' + p.ops.map(function (o) {
-          var on = p.tipo === "varios" ? st.r.gustos.indexOf(o[0]) >= 0 : st.r[p.id] === o[0];
-          return '<button type="button" class="rg-op' + (on ? " rg-op--on" : "") + '" aria-pressed="' + on + '" data-v="' + o[0] + '">' +
-                 '<span class="rg-op__e" aria-hidden="true">' + o[1] + "</span>" + o[2] + "</button>";
+        html += '<div class="rg-ops">' + p.ops().map(function (o) {
+          var on = p.tipo === "varios" ? st.r.gustos.indexOf(o[0]) >= 0 : (p.id in st.r && st.r[p.id] === o[0]);
+          return '<button type="button" class="rg-op' + (on ? " rg-op--on" : "") + '" aria-pressed="' + on + '" data-v="' + e(o[0]) + '">' +
+                 '<span class="rg-op__e" aria-hidden="true">' + o[1] + "</span>" + e(o[2]) + "</button>";
         }).join("") + "</div>";
       }
       body.innerHTML = html;
       body.scrollTop = 0;
       var atras = st.paso > 0 ? '<button type="button" class="rg-btn rg-btn--sec" onclick="rgPaso(-1)">← Atrás</button>' : "";
       var sig = "";
-      if (p.tipo === "varios") sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">' + (st.r.gustos.length ? "Siguiente →" : "No lo sé, sigue →") + "</button>";
+      if (p.tipo === "varios") sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">' + (st.r.gustos.length ? "Siguiente →" : (esYo() ? "No lo tengo claro →" : "No lo sé, sigue →")) + "</button>";
       if (p.tipo === "texto") sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgBuscar()">✨ Buscar regalos</button>';
-      if (p.tipo === "uno" && st.r[p.id]) sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">Siguiente →</button>';
+      if (p.tipo === "uno" && p.id in st.r) sig = '<button type="button" class="rg-btn rg-btn--pri" onclick="rgPaso(1)">Siguiente →</button>';
       foot.innerHTML = atras + sig;
       body.querySelectorAll(".rg-op").forEach(function (b) {
         b.addEventListener("click", function () { elegir(p, b.dataset.v); });
       });
     }
 
+    // Cambiar una respuesta borra las que dependen de ella (cambiar "Día del Padre" por
+    // "Boda" no puede arrastrar "mi padre" ni su edad)
+    var DEPENDEN = { ocasion: ["para", "genero", "edad", "gustos", "presupuesto", "estilo"], para: ["genero", "edad", "gustos", "estilo"], edad: ["gustos", "estilo"] };
     function elegir(p, v) {
       if (p.tipo === "varios") {
         var i = st.r.gustos.indexOf(v);
@@ -10019,6 +10212,7 @@
         pintar();
         return;
       }
+      if (st.r[p.id] !== v) (DEPENDEN[p.id] || []).forEach(function (k) { if (k === "gustos") st.r.gustos = []; else delete st.r[k]; });
       st.r[p.id] = v;
       pintar();
       setTimeout(function () { window.rgPaso(1); }, 170);   // un toque y avanza
@@ -10036,15 +10230,18 @@
     window.rgBuscar = function () {
       st.r.detalle = (($("js-rg-txt") || {}).value || "").trim().slice(0, 200);
       st.cargando = true;
+      var msgs = esYo() ? ["Mirando entre todos los chollos verificados…", "Pensando en lo que te puede gustar…", "Descartando lo que no va contigo…", "Eligiendo los mejores…"] : MSGS;
       $("js-rg-prog").style.transform = "scaleX(1)";
       $("js-rg-foot").innerHTML = "";
       $("js-rg-body").innerHTML = '<div class="rg-cargando"><span class="rg-cargando__regalo" aria-hidden="true">🎁</span>' +
-        '<p class="rg-cargando__msg" id="js-rg-msg" aria-live="polite">' + MSGS[0] + "</p></div>";
-      var k = 0, t = setInterval(function () { var m = $("js-rg-msg"); if (!m) return clearInterval(t); k = (k + 1) % MSGS.length; m.textContent = MSGS[k]; }, 1600);
-      var r = st.r, cuerpo = {
-        ocasion: r.ocasion || "", para: r.para || "", edad: r.para === "bebe" ? "0-2" : (r.edad || ""),
-        genero: r.genero || "", gustos: r.gustos || [], presupuesto: r.presupuesto || "libre",
-        estilo: r.estilo || "", detalle: r.detalle || ""
+        '<p class="rg-cargando__msg" id="js-rg-msg" aria-live="polite">' + msgs[0] + "</p></div>";
+      var k = 0, t = setInterval(function () { var m = $("js-rg-msg"); if (!m) return clearInterval(t); k = (k + 1) % msgs.length; m.textContent = msgs[k]; }, 1600);
+      var p = rec() || {}, gustos = st.r.gustos.slice();
+      if (esBebe() && /juguete/i.test(st.r.estilo || "")) gustos = ["juguetes"];
+      var cuerpo = {
+        ocasion: st.r.ocasion || "", para: rk() || "", quien: p.desc || "", plural: !!p.pl,
+        edad: edadFija() || st.r.edad || "", genero: genero(), gustos: gustos,
+        presupuesto: st.r.presupuesto || "libre", estilo: st.r.estilo || "", detalle: st.r.detalle || ""
       };
       try { localStorage.setItem("flipazo_regalo_ultimo", JSON.stringify(cuerpo)); } catch (x) {}
       fetch(API_BASE + "/api/regalo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })
@@ -10065,9 +10262,10 @@
           "Prueba con otro presupuesto o con menos gustos: entran ofertas nuevas cada hora.</div>";
         return;
       }
-      var titulo = (d.resumen || "Ideas de regalo") ;
+      var para = esYo() ? "para ti" : (esPl() ? "para " + nom() : "para " + nom());
+      var titulo = d.resumen || ("Ideas de regalo " + para);
       body.innerHTML = '<p class="rg-res-t">' + e(titulo) + "</p>" +
-        '<p class="rg-res-s">' + lista.length + " chollos de verdad, con al menos un 40 % de descuento" + (d.ia ? ", elegidos para esta persona." : ".") + "</p>" +
+        '<p class="rg-res-s">' + lista.length + " chollos de verdad, con al menos un 40 % de descuento" + (d.ia ? ", elegidos " + para + "." : ".") + "</p>" +
         '<div class="rg-grid">' + lista.map(function (x) {
           return '<a class="rg-card" href="' + API_BASE + "/r/" + encodeURIComponent(x.id) + '?canal=regalo" target="_blank" rel="noopener sponsored">' +
             '<span class="rg-card__img"><img src="' + e(img(x.imagen_url)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
@@ -10081,7 +10279,7 @@
       body.scrollTop = 0;
     }
 
-    window.rgAfinar = function () { var vs = visibles(); st.paso = Math.max(0, vs.findIndex(function (p) { return p.id === "gustos"; })); if (st.paso < 0) st.paso = 0; pintar(); };
+    window.rgAfinar = function () { var vs = visibles(); var i = vs.findIndex(function (p) { return p.id === "gustos"; }); st.paso = i >= 0 ? i : Math.max(0, vs.length - 3); pintar(); };
     window.rgReiniciar = function () { st.paso = 0; st.r = { gustos: [] }; pintar(); };
 
     window.rgAbrir = function () {

@@ -4929,12 +4929,29 @@ _REGALO_TALLA = _re.compile(r"talla|\(\s*(?:xs|s|m|l|xl|xxl)\s*\)|,\s*(?:xs|s|m|
 class RegaloBody(BaseModel):
     ocasion: str = ""
     para: str = ""
-    edad: str = ""
+    quien: str = ""        # descripción para la IA: "su padre", "una pareja de amigos que se casa"…
+    plural: bool = False   # regalo para dos (novios, casa nueva, aniversario de otros)
+    edad: str = ""         # "6-9", "40-75", "60+"… (la web la fija cuando es obvia)
     genero: str = ""
     gustos: list[str] = []
     presupuesto: str = "libre"
     estilo: str = ""
     detalle: str = ""
+
+
+def _regalo_rango(txt: str, por_defecto: tuple) -> tuple:
+    """'6-9' → (6, 9); '60+' → (60, 99); 'max20' → (0, 20); si no, el valor por defecto."""
+    t = (txt or "").strip().lower()
+    m = _re.fullmatch(r"(\d{1,4})\s*-\s*(\d{1,4})", t)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m = _re.fullmatch(r"(\d{1,4})\+", t)
+    if m:
+        return int(m.group(1)), 3000
+    m = _re.fullmatch(r"max(\d{1,4})", t)
+    if m:
+        return 0, int(m.group(1))
+    return por_defecto
 
 
 def _regalo_puede_ia(ip: str) -> bool:
@@ -4952,13 +4969,16 @@ def _regalo_puede_ia(ip: str) -> bool:
 def _regalo_candidatos(b: RegaloBody) -> list[dict]:
     """Preselección SIN IA: ofertas vivas con foto, dentro del presupuesto, adecuadas a
     la edad, puntuadas por gustos, variadas (tope por tienda y una por modelo)."""
-    pmin, pmax = _REGALO_PRESUPUESTO.get(b.presupuesto, (0, 3000))
-    emin, emax = _REGALO_EDADES.get(b.edad, (18, 99))
-    if b.para == "bebe":
+    pmin, pmax = _REGALO_PRESUPUESTO.get(b.presupuesto) or _regalo_rango(b.presupuesto, (0, 3000))
+    emin, emax = _REGALO_EDADES.get(b.edad) or _regalo_rango(b.edad, (18, 99))
+    emax = min(emax, 99)
+    if b.para.startswith("bebe"):
         emin, emax = 0, 2
     es_nino = emax <= 13
     para_bebe = emax <= 2 or b.ocasion in ("nacimiento", "bautizo")
     gustos = [g for g in b.gustos if g in _REGALO_GUSTOS]
+    if not gustos and b.ocasion in ("boda", "casa"):
+        gustos = ["hogar", "cocina", "cafe"]     # regalo para una casa
     with _get_db() as con:
         rows = con.execute(
             """SELECT deal_id AS id, titulo, tienda, tipo, precio AS precio_actual, precio_original,
@@ -5046,7 +5066,8 @@ def _regalo_ia(b: RegaloBody, cands: list[dict]) -> dict | None:
         return None
     perfil = {
         "ocasion": _REGALO_OCASIONES.get(b.ocasion, b.ocasion[:40]),
-        "para": _REGALO_PARA.get(b.para, b.para[:40]),
+        "para": (b.quien or "").strip()[:120] or _REGALO_PARA.get(b.para, b.para[:40]),
+        "regalo_para_dos": bool(b.plural),
         "edad": b.edad[:10], "genero": b.genero[:15],
         "gustos": [g for g in b.gustos if g in _REGALO_GUSTOS] or ["no lo sabe"],
         "presupuesto_eur": b.presupuesto[:10], "estilo": b.estilo[:20],
