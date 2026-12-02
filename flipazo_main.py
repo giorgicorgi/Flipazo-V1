@@ -2412,6 +2412,7 @@ _TIENDAS_CATEGORIA_FIJA = {"Tiendanimal": "mascotas"}
 _RX_VIDEOJUEGO = re.compile(
     r"^(?:juego\s+|videojuego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation(?:\s*[45])?|"
     r"xbox(?: series [xs](?: ?[&|y] ?(?:s|one))?)?)\b|\bvideojuego|\bconsola\b|game key card|"
+    r"^[\w'’ ]{1,20}\s+-\s+(?:nintendo switch|switch 2|ps[45]|playstation|xbox)\b|"
     r"c[oó]digo en la caja|\bdualsense\b|joy-?con|\bmando\b.*\b(?:ps[45]|playstation|xbox|switch|nintendo)\b|"
     r"^(?:sony\s*-\s*)?mando\b", re.I)
 

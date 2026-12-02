@@ -4223,7 +4223,7 @@
   // (1-dic-2026). Los periféricos gaming (auriculares, teclados, ratones, monitores)
   // siguen en Electrónica. El título del feed empieza por la plataforma:
   // "Nintendo Switch 2 Mario Kart World", "PS5 Yakuza…", "Xbox Series X NBA 2K27".
-  const _RX_VIDEOJUEGO = /^(?:juego\s+|videojuego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation(?:\s*[45])?|xbox(?: series [xs](?: ?[&|y] ?(?:s|one))?)?)\b|\bvideojuego|\bconsola\b|game key card|c[oó]digo en la caja|\bdualsense\b|joy-?con|\bmando\b.*\b(?:ps[45]|playstation|xbox|switch|nintendo)\b|^(?:sony\s*-\s*)?mando\b/i;
+  const _RX_VIDEOJUEGO = /^(?:juego\s+|videojuego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation(?:\s*[45])?|xbox(?: series [xs](?: ?[&|y] ?(?:s|one))?)?)\b|^[\w'’ ]{1,20}\s+-\s+(?:nintendo switch|switch 2|ps[45]|playstation|xbox)\b|\bvideojuego|\bconsola\b|game key card|c[oó]digo en la caja|\bdualsense\b|joy-?con|\bmando\b.*\b(?:ps[45]|playstation|xbox|switch|nintendo)\b|^(?:sony\s*-\s*)?mando\b/i;
   const _esVideojuego = d => _RX_VIDEOJUEGO.test(d.titulo || "") && !/\bauricular|monitor\b|televisor|\btv\b|teclado|rat[oó]n|silla/i.test(d.titulo || "");
   // "Muñeca" es un juguete… y también la parte del cuerpo donde va el reloj: los
   // deportivos anuncian "FC en la muñeca" y acababan en Juguetes (Polar Ignite 3,

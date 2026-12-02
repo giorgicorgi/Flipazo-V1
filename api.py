@@ -1502,6 +1502,7 @@ _NAV_JUGUETE = _re.compile(
     r"pok[eé]mon|jurassic world|mu[ñn]eca", _re.I)
 _NAV_VIDEOJUEGO = _re.compile(
     r"^(?:juego\s+)?(?:nintendo switch|switch 2|ps5|ps4|playstation|xbox)\b|"
+    r"^[\w'’ ]{1,20}\s+-\s+(?:nintendo switch|switch 2|ps[45]|playstation|xbox)\b|"
     r"\b(?:nintendo switch|switch 2|ps5|xbox series)\b.*(?:juego|edici[oó]n|c[oó]digo|game key)|"
     r"\bconsola\b|\bmando\b.*(?:ps5|xbox|switch|dualsense)|dualsense", _re.I)
 _NAV_NO = _re.compile(
