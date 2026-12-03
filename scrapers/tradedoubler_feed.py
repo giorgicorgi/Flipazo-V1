@@ -151,7 +151,8 @@ def _toca_feed(fid: str) -> bool:
 def _feed_ok(fid: str) -> None:
     _feed_fallos.pop(fid, None)
     _feed_next.pop(fid, None)
-    _feed_last[fid] = datetime.now()
+    # Si se usó la copia del disco, la foto es tan vieja como la copia
+    _feed_last[fid] = datetime.now() - timedelta(hours=_edad_copia.pop(fid, 0))
     _guardar_estado()
 
 
@@ -275,16 +276,33 @@ def _get_field(fields, nombre: str) -> str:
     return ""
 
 
+# Copia en disco compartida con el verificador de api.py (scrapers/td_cache.py): si la
+# bajó él hace poco, no se gasta otra petición. Más margen en los feeds diarios que en
+# MediaMarkt/Desigual (cada 6 h).
+_COPIA_MAX_H = {"24915": 2, "256429": 2}
+_COPIA_MAX_H_DEFECTO = 6
+_edad_copia: dict[str, float] = {}     # fid → horas de la copia usada (para _feed_ok)
+
+
 def _fetch_unlimited(fid: str) -> list[dict]:
     """Descarga el feed completo en una sola petición (productsUnlimited)."""
+    from scrapers import td_cache
+    copia, edad = td_cache.leer(fid, _COPIA_MAX_H.get(fid, _COPIA_MAX_H_DEFECTO))
+    if copia:
+        _edad_copia[fid] = edad
+        print(f"   💾 TD fid={fid}: copia en disco de hace {edad * 60:.0f} min ({len(copia)} productos)")
+        return copia
     url = f"{_API_BASE};fid={fid}?token={TRADEDOUBLER_TOKEN}"
     try:
         r = requests.get(url, timeout=120)
         r.raise_for_status()
         data = r.json()
-        return data.get("products", [])
+        productos = data.get("products", [])
+        td_cache.guardar(fid, productos)
+        return productos
     except Exception as e:
-        print(f"   ❌ TD fid={fid}: {e}")
+        # Sin el token en el log: la URL lo lleva en claro
+        print(f"   ❌ TD fid={fid}: {str(e).split('?token=')[0]}")
         return []
 
 

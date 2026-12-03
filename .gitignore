@@ -39,3 +39,4 @@ debug_*.png
 # Estado vivo del cron de Threads: lo escribe el servidor en cada publicación,
 # un git pull/reset lo pisaria con una version vieja y el cron duplicaria posts
 scripts/hilos_programados.json
+cache/

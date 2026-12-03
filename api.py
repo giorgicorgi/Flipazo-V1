@@ -341,6 +341,13 @@ def _upsert_user(user_id: str, email: str, name: str, avatar_url: str, provider:
 _td_price_cache: dict[str, float] = {}   # url_key → precio_actual
 _td_price_cache_ts: dict[str, float] = {} # fid → timestamp de última descarga
 _TD_PRICE_CACHE_TTL = 6 * 3600           # 6 horas
+# Feeds que el pipeline baja una vez al día (todos menos MediaMarkt y Desigual): su
+# copia en disco vale hasta 24 h; el feed de Tradedoubler tampoco cambia más a menudo
+_TD_COPIA_DIARIA_S = 24 * 3600
+
+
+def _td_ttl(fid: str) -> int:
+    return _TD_PRICE_CACHE_TTL if fid in ("24915", "256429") else _TD_COPIA_DIARIA_S
 _td_feed_cargado: dict[str, bool] = {}   # fid → la última descarga fue buena
 
 
@@ -423,13 +430,20 @@ def _load_td_prices(fid: str) -> None:
     if not token:
         return
     try:
-        url = f"https://api.tradedoubler.com/1.0/productsUnlimited.json;fid={fid}?token={token}"
-        r = _http.get(url, timeout=60)
-        if r.status_code != 200:
-            raise RuntimeError(f"HTTP {r.status_code}")
-        productos = r.json().get("products", [])
+        # Copia en disco del pipeline (scrapers/td_cache.py): si la bajó él hace menos de
+        # lo que vale esta caché, no se pide otra vez a Tradedoubler.
+        from scrapers import td_cache
+        productos, edad_h = td_cache.leer(fid, _td_ttl(fid) / 3600)
         if not productos:
-            raise RuntimeError("feed sin productos")
+            url = f"https://api.tradedoubler.com/1.0/productsUnlimited.json;fid={fid}?token={token}"
+            r = _http.get(url, timeout=60)
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            productos = r.json().get("products", [])
+            if not productos:
+                raise RuntimeError("feed sin productos")
+            td_cache.guardar(fid, productos)
+            edad_h = 0.0
         nuevos: dict[str, float] = {}
         for p in productos:
             p_url = ((p.get("offers") or [{}])[0]).get("productUrl", "")
@@ -450,15 +464,17 @@ def _load_td_prices(fid: str) -> None:
         _td_price_cache.update(nuevos)
         for k in viejos:
             _td_price_cache.pop(k, None)
-        _td_price_cache_ts[fid] = time.time()
+        # La caché caduca cuando la caduque la foto (si vino del disco, ya tenía edad)
+        _td_price_cache_ts[fid] = time.time() - edad_h * 3600
         _td_feed_cargado[fid] = True
-        print(f"📦 TD price cache fid={fid}: {len(_td_price_cache)} productos cargados")
+        print(f"📦 TD price cache fid={fid}: {len(nuevos)} precios"
+              + (f" (copia del pipeline de hace {edad_h * 60:.0f} min)" if edad_h else " (descargado)"))
     except Exception as e:
         # 1-dic-2026: un 429 dejaba la caché vacía SIN marcar el intento, así que cada
         # oferta volvía a pedir el feed (cientos de peticiones seguidas → más 429) y
         # todas parecían "fuera del feed" → la revisión las expiraba como retiradas.
         # Ahora: se reintenta en 15 min y, mientras, el precio es "desconocido".
-        _td_price_cache_ts[fid] = time.time() - _TD_PRICE_CACHE_TTL + 900
+        _td_price_cache_ts[fid] = time.time() - _td_ttl(fid) + 900
         _td_feed_cargado[fid] = False
         print(f"⚠️ TD price cache fid={fid} error: {e} — reintento en 15 min")
 
@@ -475,7 +491,7 @@ def _td_current_price(click_url: str) -> float | None:
     fid, pid = m.group(1), m.group(2)
     # Refrescar caché si es necesaria
     ts = _td_price_cache_ts.get(fid, 0)
-    if time.time() - ts > _TD_PRICE_CACHE_TTL:
+    if time.time() - ts > _td_ttl(fid):
         _load_td_prices(fid)
     precio = _td_price_cache.get(f"{fid}-{pid}")  # None si producto no en feed
     if precio is None and fid in _TD_FAMILIA:
