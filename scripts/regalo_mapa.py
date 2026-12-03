@@ -84,7 +84,8 @@ ESTILOS = {
 }
 ESTILOS_ADULTO = {"practico", "original", "capricho", "util", ""}
 EDAD_FIJA = {"padre", "madre", "abuelo", "abuela", "pareja_padre", "pareja_madre", "otro_padre",
-             "otra_madre", "profesor", "profesora", "padres"}
+             "otra_madre", "progenitor", "profe", "padres", "comulgante", "jubilado", "novios", "casa",
+             "pareja_amigos"}
 
 
 def rutas_desde_navegador() -> list:

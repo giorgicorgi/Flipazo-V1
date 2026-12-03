@@ -974,6 +974,32 @@ def fetch_tradedoubler_historial(precio_minimo: float = 8.0, precio_maximo: floa
     return obs, pub
 
 
+def _vivas_esdemarca(raw: list[dict]) -> None:
+    """Prueba de vida de las ofertas de Esdemarca publicadas (scrapers/vivas.py): su
+    URL de producto → precio de hoy, o 0 si el feed la da agotada."""
+    try:
+        from scrapers import vivas
+        pub = {vivas.clave_esdemarca(u) for u in vivas.publicadas("Esdemarca", "%esdemarca%")} - {""}
+        if not pub:
+            return
+        indice = {}
+        for item in raw:
+            off = (item.get("offers") or [{}])[0]
+            raw_url = off.get("productUrl", "")
+            i = raw_url.rfind("url(")
+            url = urllib.parse.unquote(raw_url[i + 4:-1]) if i != -1 and raw_url.endswith(")") else raw_url
+            url = url.split("?")[0]
+            if url not in pub:
+                continue
+            disp = (off.get("availability") or "").lower().replace("_", " ")
+            ph = off.get("priceHistory") or []
+            precio = _parse_precio((ph[0].get("price") or {}).get("value") if ph else None)
+            indice[url] = precio if disp in ("in stock", "available", "en stock") else 0
+        vivas.guardar("esdemarca", indice)
+    except Exception as e:
+        print(f"   ⚠️  prueba de vida Esdemarca: {e}")
+
+
 def fetch_tradedoubler_productos(
     descuento_minimo: int = 40,
     precio_minimo: float = 25.0,
@@ -1031,6 +1057,8 @@ def fetch_tradedoubler_productos(
                   f"usando caché previa de {tienda}: {len(prev)} deals")
             todos.extend(prev)
             continue
+        if tienda == "Esdemarca":
+            _vivas_esdemarca(raw)
         if tienda == "MediaMarkt":
             # "En su precio mínimo": precio diario de los productos vigilados (scrapers/vigilados.py)
             try:

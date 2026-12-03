@@ -9880,6 +9880,9 @@
     .rg-op:active { transform: scale(.97); }
     @media (hover: hover) { .rg-op:hover { border-color: var(--teal); } }
     .rg-op__e { font-size: 20px; flex-shrink: 0; }
+    .rg-op__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .rg-op__t small { font-weight: 600; font-size: 12px; line-height: 1.25; color: var(--text-mid); }
+    .rg-op--on .rg-op__t small { color: inherit; opacity: .8; }
     .rg-op--on { border-color: var(--teal); background: var(--teal-light, #E6F9F7); color: #0D7A6F; }
     [data-theme="dark"] .rg-op--on { background: rgba(20,193,174,.14); color: #5EEAD4; }
     .rg-foot { display: flex; align-items: center; gap: 10px; padding: 12px 18px 18px; }
@@ -9950,84 +9953,83 @@
     // casa). Y las preguntas nombran a la persona y le hablan de tú a quien compra:
     // "¿Qué le gusta a tu padre?", "¿Cuántos años tienes?".
 
-    // Destinatarios. nom: cómo nombrarle · g: género ya sabido · edad: fija (no se
-    // pregunta) o juego de opciones · pl: regalo para dos · desc: cómo se lo contamos a la IA
+    // Destinatarios. POCOS y amplios (3-dic-2026: había 21 y elegir cansaba; lo que decide
+    // el regalo es la edad, el género y los gustos, no si es un primo o un sobrino).
+    // nom (cómo nombrarle) y desc (cómo se lo contamos a la IA) pueden depender del género
+    // {hombre, mujer, ""}; nom null = las preguntas no le nombran ("¿Qué le gusta?").
+    // gq/gops: cómo se pregunta el género a ESA persona ("¿Amigo o amiga?"). g: género ya
+    // sabido · edad: fija (no se pregunta) o juego de opciones · pl: regalo para dos
+    // · st: subtítulo de la opción.
     var R = {
-      pareja:       { e: "💑", t: "Mi pareja",            nom: "tu pareja",   g: null,     edad: "adulto",  desc: "su pareja" },
-      madre:        { e: "👩", t: "Mi madre",             nom: "tu madre",    g: "mujer",  edad: "40-75",   desc: "su madre" },
-      padre:        { e: "👨", t: "Mi padre",             nom: "tu padre",    g: "hombre", edad: "40-75",   desc: "su padre" },
-      hijo:         { e: "👦", t: "Mi hijo",              nom: "tu hijo",     g: "hombre", edad: "todas",   desc: "su hijo" },
-      hija:         { e: "👧", t: "Mi hija",              nom: "tu hija",     g: "mujer",  edad: "todas",   desc: "su hija" },
-      hermano:      { e: "🧑", t: "Mi hermano",           nom: "tu hermano",  g: "hombre", edad: "hermano", desc: "su hermano" },
-      hermana:      { e: "👩", t: "Mi hermana",           nom: "tu hermana",  g: "mujer",  edad: "hermano", desc: "su hermana" },
-      abuelo:       { e: "👴", t: "Mi abuelo",            nom: "tu abuelo",   g: "hombre", edad: "65-95",   desc: "su abuelo" },
-      abuela:       { e: "👵", t: "Mi abuela",            nom: "tu abuela",   g: "mujer",  edad: "65-95",   desc: "su abuela" },
-      amigo:        { e: "🤝", t: "Un amigo",             nom: "tu amigo",    g: "hombre", edad: "amigos",  desc: "un amigo" },
-      amiga:        { e: "🤝", t: "Una amiga",            nom: "tu amiga",    g: "mujer",  edad: "amigos",  desc: "una amiga" },
-      sobrino:      { e: "🧒", t: "Mi sobrino",           nom: "tu sobrino",  g: "hombre", edad: "menor",   desc: "su sobrino" },
-      sobrina:      { e: "👧", t: "Mi sobrina",           nom: "tu sobrina",  g: "mujer",  edad: "menor",   desc: "su sobrina" },
-      nieto:        { e: "🧒", t: "Mi nieto",             nom: "tu nieto",    g: "hombre", edad: "menor",   desc: "su nieto" },
-      nieta:        { e: "👧", t: "Mi nieta",             nom: "tu nieta",    g: "mujer",  edad: "menor",   desc: "su nieta" },
-      ahijado:      { e: "🕊️", t: "Mi ahijado",           nom: "tu ahijado",  g: "hombre", edad: "menor",   desc: "su ahijado" },
-      ahijada:      { e: "🕊️", t: "Mi ahijada",           nom: "tu ahijada",  g: "mujer",  edad: "menor",   desc: "su ahijada" },
-      bebe:         { e: "👶", t: "Un bebé",              nom: "el bebé",     g: null,     edad: "0-2",     desc: "un bebé", bebe: true },
-      companero:    { e: "💼", t: "Un compañero de trabajo", nom: "tu compañero", g: "hombre", edad: "adulto", desc: "un compañero de trabajo" },
-      companera:    { e: "💼", t: "Una compañera de trabajo", nom: "tu compañera", g: "mujer", edad: "adulto", desc: "una compañera de trabajo" },
-      jefe:         { e: "👔", t: "Mi jefe",              nom: "tu jefe",     g: "hombre", edad: "adulto",  desc: "su jefe" },
-      jefa:         { e: "👔", t: "Mi jefa",              nom: "tu jefa",     g: "mujer",  edad: "adulto",  desc: "su jefa" },
-      profesor:     { e: "🍎", t: "Un profesor",          nom: "tu profesor", g: "hombre", edad: "30-65",   desc: "un profesor" },
-      profesora:    { e: "🍎", t: "Una profesora",        nom: "tu profesora", g: "mujer", edad: "30-65",   desc: "una profesora" },
-      vecino:       { e: "🏠", t: "Un vecino",            nom: "tu vecino",   g: "hombre", edad: "adulto",  desc: "un vecino" },
-      vecina:       { e: "🏠", t: "Una vecina",           nom: "tu vecina",   g: "mujer",  edad: "adulto",  desc: "una vecina" },
-      familiar:     { e: "👨‍👩‍👧", t: "Alguien de mi familia", nom: "esa persona", g: null, edad: "todas",  desc: "un familiar" },
-      yo:           { e: "😎", t: "Para mí",              nom: "ti",          g: null,     edad: "yo",      desc: "sí mismo: es un autorregalo", yo: true },
-      // Día del Padre / de la Madre
-      pareja_padre: { e: "💑", t: "Mi pareja (es papá)",  nom: "tu pareja",   g: "hombre", edad: "30-60",   desc: "su pareja, que es padre" },
-      pareja_madre: { e: "💑", t: "Mi pareja (es mamá)",  nom: "tu pareja",   g: "mujer",  edad: "30-60",   desc: "su pareja, que es madre" },
-      otro_padre:   { e: "🤝", t: "Otro papá: suegro, amigo…", nom: "ese papá",     g: "hombre", edad: "35-75",   desc: "un padre cercano (suegro, amigo…)" },
-      otra_madre:   { e: "🤝", t: "Otra mamá: suegra, amiga…", nom: "esa mamá",   g: "mujer",  edad: "35-75",   desc: "una madre cercana (suegra, amiga…)" },
+      pareja:       { e: "💑", t: "Mi pareja", nom: "tu pareja", edad: "adulto", desc: "su pareja", gq: "¿Tu pareja es chico o chica?" },
+      progenitor:   { e: "👨‍👩‍👦", t: "Mi madre o mi padre", nom: { hombre: "tu padre", mujer: "tu madre" }, edad: "40-75",
+                      desc: { hombre: "su padre", mujer: "su madre" }, gq: "¿Para tu madre o para tu padre?",
+                      gops: [["👨", "Mi padre"], ["👩", "Mi madre"]], sinIgual: true },
+      familia:      { e: "👨‍👩‍👧", t: "Otro familiar", st: "Hermanos, abuelos, tíos, primos…", nom: null, edad: "amigos",
+                      desc: "un familiar", gq: "¿Chico o chica?" },
+      nino:         { e: "🧒", t: "Un niño o niña", st: "Hijos, sobrinos, nietos…", nom: { hombre: "el niño", mujer: "la niña", "": "el peque" },
+                      edad: "nino", desc: { hombre: "un niño de su familia o entorno", mujer: "una niña de su familia o entorno", "": "un niño o niña de su entorno" },
+                      gq: "¿Niño o niña?", nino: true },
+      bebe:         { e: "👶", t: "Un bebé", nom: "el bebé", edad: "0-2", desc: "un bebé", bebe: true, gq: "¿Es niño o niña?" },
+      amigo:        { e: "🤝", t: "Un amigo o amiga", nom: { hombre: "tu amigo", mujer: "tu amiga", "": "tu amigo o amiga" }, edad: "amigos",
+                      desc: { hombre: "un amigo", mujer: "una amiga", "": "un amigo o amiga" }, gq: "¿Amigo o amiga?",
+                      gops: [["🙋‍♂️", "Amigo"], ["🙋‍♀️", "Amiga"]] },
+      trabajo:      { e: "💼", t: "Alguien del trabajo", st: "Compañeros, jefes…", nom: { hombre: "tu compañero", mujer: "tu compañera", "": null },
+                      edad: "adulto", desc: { hombre: "un compañero de trabajo", mujer: "una compañera de trabajo", "": "alguien del trabajo" },
+                      gq: "¿Compañero o compañera?", gops: [["🙋‍♂️", "Compañero"], ["🙋‍♀️", "Compañera"]] },
+      yo:           { e: "😎", t: "Para mí", nom: "ti", edad: "yo", desc: "sí mismo: es un autorregalo", yo: true, gq: "¿Eres chico o chica?" },
+      // Día del Padre / de la Madre: aquí sí importa a qué papá o mamá (y el género ya se sabe)
+      padre:        { e: "👨", t: "Mi padre", nom: "tu padre", g: "hombre", edad: "40-75", desc: "su padre" },
+      madre:        { e: "👩", t: "Mi madre", nom: "tu madre", g: "mujer", edad: "40-75", desc: "su madre" },
+      pareja_padre: { e: "💑", t: "Mi pareja (es papá)", nom: "tu pareja", g: "hombre", edad: "30-60", desc: "su pareja, que es padre" },
+      pareja_madre: { e: "💑", t: "Mi pareja (es mamá)", nom: "tu pareja", g: "mujer", edad: "30-60", desc: "su pareja, que es madre" },
+      abuelo:       { e: "👴", t: "Mi abuelo", nom: "tu abuelo", g: "hombre", edad: "65-95", desc: "su abuelo" },
+      abuela:       { e: "👵", t: "Mi abuela", nom: "tu abuela", g: "mujer", edad: "65-95", desc: "su abuela" },
+      otro_padre:   { e: "🤝", t: "Otro papá", st: "Suegro, amigo…", nom: "ese papá", g: "hombre", edad: "35-75", desc: "un padre cercano (suegro, amigo…)" },
+      otra_madre:   { e: "🤝", t: "Otra mamá", st: "Suegra, amiga…", nom: "esa mamá", g: "mujer", edad: "35-75", desc: "una madre cercana (suegra, amiga…)" },
       // Regalos para dos
-      padres:       { e: "👨‍👩", t: "Mis padres",          nom: "tus padres",  pl: true,   edad: "45-80",   desc: "sus padres (regalo para los dos)" },
-      pareja_amigos:{ e: "🥂", t: "Una pareja de amigos", nom: "ellos",       pl: true,   edad: "25-70",   desc: "una pareja de amigos (regalo para los dos)" },
-      novios_amigos:{ e: "🥂", t: "Unos amigos",          nom: "los novios",  pl: true,   edad: "25-60",   desc: "una pareja de amigos que se casa (regalo para los dos)" },
-      novios_familia:{ e: "👨‍👩‍👧", t: "Alguien de mi familia", nom: "los novios", pl: true, edad: "25-60", desc: "un familiar que se casa, con su pareja (regalo para los dos)" },
-      novios_trabajo:{ e: "💼", t: "Un compañero de trabajo", nom: "los novios", pl: true, edad: "25-60",  desc: "un compañero de trabajo que se casa (regalo para los dos)" },
-      casa_amigos:  { e: "🥂", t: "Unos amigos",          nom: "ellos",       pl: true,   edad: "25-70",   desc: "unos amigos que estrenan casa" },
-      casa_familia: { e: "👨‍👩‍👧", t: "Alguien de mi familia", nom: "ellos", pl: true,  edad: "25-70",   desc: "un familiar que estrena casa" },
-      casa_trabajo: { e: "💼", t: "Un compañero de trabajo", nom: "ellos",    pl: true,   edad: "25-70",   desc: "un compañero de trabajo que estrena casa" },
-      // Bebés
-      bebe_padrino: { e: "🕊️", t: "Soy su padrino o madrina", nom: "el bebé", g: null, edad: "0-2", desc: "un bebé del que es padrino o madrina", bebe: true },
-      bebe_familia: { e: "👨‍👩‍👧", t: "Es de mi familia",   nom: "el bebé",     g: null,     edad: "0-2",     desc: "un bebé de la familia", bebe: true },
-      bebe_amigos:  { e: "🥂", t: "Es de unos amigos",    nom: "el bebé",     g: null,     edad: "0-2",     desc: "el bebé de unos amigos", bebe: true },
-      bebe_trabajo: { e: "💼", t: "Es de un compañero de trabajo", nom: "el bebé", g: null, edad: "0-2",   desc: "el bebé de un compañero de trabajo", bebe: true },
-      nino_amigos:  { e: "🥂", t: "Hijo/a de unos amigos", nom: "el niño",    g: null,     edad: "menor",   desc: "el hijo o la hija de unos amigos", nino: true }
+      padres:       { e: "👨‍👩", t: "Mis padres", nom: "tus padres", pl: true, edad: "45-80", desc: "sus padres (regalo para los dos)" },
+      pareja_amigos:{ e: "🥂", t: "Una pareja de amigos", nom: "ellos", pl: true, edad: "25-70", desc: "una pareja de amigos (regalo para los dos)" },
+      novios:       { e: "💍", t: "Los novios", nom: "los novios", pl: true, edad: "25-60", desc: "una pareja que se casa (regalo para los dos)" },
+      casa:         { e: "🏡", t: "Quien estrena casa", nom: "ellos", pl: true, edad: "25-70", desc: "alguien que estrena casa" },
+      // Ocasiones en las que la relación no cambia el regalo: no se pregunta para quién
+      comulgante:   { e: "🤍", t: "Quien hace la comunión", nom: { hombre: "el niño", mujer: "la niña", "": "el peque" }, edad: "8-10",
+                      desc: "un niño o niña que hace la comunión", gq: "¿Niño o niña?", nino: true, sinIgual: true },
+      graduado:     { e: "🎓", t: "Quien se gradúa", nom: null, edad: "grad", desc: "alguien que se gradúa", gq: "¿Chico o chica?" },
+      jubilado:     { e: "👋", t: "Quien se jubila", nom: null, edad: "60-70", desc: "alguien que se jubila o se despide", gq: "¿Chico o chica?" },
+      invisible:    { e: "🎁", t: "Quien te ha tocado", nom: null, edad: "amigos", desc: "la persona que le ha tocado en el amigo invisible", gq: "¿Chico o chica?" },
+      profe:        { e: "🍎", t: "Un profe", st: "Tuyo o de tus hijos", nom: "tu profe", edad: "30-65",
+                      desc: { hombre: "un profesor", mujer: "una profesora", "": "un profesor o profesora" },
+                      gq: "¿Profesor o profesora?", gops: [["👨‍🏫", "Profesor"], ["👩‍🏫", "Profesora"]] },
+      otra:         { e: "🙏", t: "Otra persona", st: "Un vecino, un compañero…", nom: null, edad: "adulto",
+                      desc: "alguien a quien quiere dar las gracias", gq: "¿Chico o chica?" }
     };
-    var TODOS = ["pareja", "madre", "padre", "hijo", "hija", "hermano", "hermana", "abuelo", "abuela", "amigo", "amiga",
-                 "sobrino", "sobrina", "nieto", "nieta", "bebe", "companero", "companera", "jefe", "jefa", "yo"];
-    // Ocasiones: qué destinatarios caben y qué se sabe ya
+    var TODOS = ["pareja", "progenitor", "familia", "nino", "bebe", "amigo", "trabajo", "yo"];
+    // Ocasiones: qué destinatarios caben y qué se sabe ya (para: fijo, no se pregunta)
     var O = {
       cumpleanos:     { e: "🎂", t: "Cumpleaños",          pq: "¿Quién cumple años?", paras: TODOS, parasT: { yo: "Yo" } },
       navidad:        { e: "🎄", t: "Navidad",             pq: "¿Para quién es el regalo?", paras: TODOS },
       reyes:          { e: "👑", t: "Reyes",               pq: "¿Para quién es el regalo de Reyes?", paras: TODOS },
-      amigoinvisible: { e: "🎁", t: "Amigo invisible",     pq: "¿A quién te ha tocado?", paras: ["companero", "companera", "amigo", "amiga", "familiar"], amigoInv: true },
+      amigoinvisible: { e: "🎁", t: "Amigo invisible",     para: "invisible", amigoInv: true },
       aniversario:    { e: "💞", t: "Aniversario",         pq: "¿De quién es el aniversario?", paras: ["pareja", "padres", "pareja_amigos"], parasT: { pareja: "Nuestro: es para mi pareja" } },
       sanvalentin:    { e: "❤️", t: "San Valentín",        para: "pareja" },
-      boda:           { e: "💍", t: "Boda",                pq: "¿Quiénes se casan?", paras: ["novios_amigos", "novios_familia", "novios_trabajo"], hogar: true },
-      casa:           { e: "🏡", t: "Casa nueva",          pq: "¿Quién estrena casa?", paras: ["casa_amigos", "casa_familia", "casa_trabajo"], hogar: true },
-      nacimiento:     { e: "👶", t: "Nacimiento",          pq: "¿De quién es el bebé?", paras: ["bebe_familia", "bebe_amigos", "bebe_trabajo"] },
-      bautizo:        { e: "🕊️", t: "Bautizo",             pq: "¿Qué eres del bebé?", paras: ["bebe_padrino", "bebe_familia", "bebe_amigos"] },
-      comunion:       { e: "🤍", t: "Comunión",            pq: "¿Quién hace la comunión?", paras: ["hijo", "hija", "ahijado", "ahijada", "sobrino", "sobrina", "nieto", "nieta", "nino_amigos"], edad: "8-10" },
+      boda:           { e: "💍", t: "Boda",                para: "novios", hogar: true },
+      casa:           { e: "🏡", t: "Casa nueva",          para: "casa", hogar: true },
+      nacimiento:     { e: "👶", t: "Nacimiento",          para: "bebe" },
+      bautizo:        { e: "🕊️", t: "Bautizo",             para: "bebe" },
+      comunion:       { e: "🤍", t: "Comunión",            para: "comulgante" },
       padre:          { e: "👨", t: "Día del Padre",       pq: "¿A qué papá se lo regalas?", paras: ["padre", "pareja_padre", "abuelo", "otro_padre"] },
       madre:          { e: "👩", t: "Día de la Madre",     pq: "¿A qué mamá se lo regalas?", paras: ["madre", "pareja_madre", "abuela", "otra_madre"] },
-      graduacion:     { e: "🎓", t: "Graduación",          pq: "¿Quién se gradúa?", paras: ["hijo", "hija", "nieto", "nieta", "sobrino", "sobrina", "hermano", "hermana", "amigo", "amiga", "pareja"], edadOps: "grad" },
-      jubilacion:     { e: "👋", t: "Jubilación o despedida", pq: "¿Quién se jubila o se despide?", paras: ["padre", "madre", "companero", "companera", "jefe", "jefa", "amigo", "amiga"], edad: "60-70" },
-      gracias:        { e: "🙏", t: "Para dar las gracias", pq: "¿A quién quieres dar las gracias?", paras: ["profesor", "profesora", "companero", "companera", "vecino", "vecina", "amigo", "amiga", "familiar"] },
+      graduacion:     { e: "🎓", t: "Graduación",          para: "graduado" },
+      jubilacion:     { e: "👋", t: "Jubilación o despedida", para: "jubilado" },
+      gracias:        { e: "🙏", t: "Para dar las gracias", pq: "¿A quién quieres dar las gracias?", paras: ["profe", "otra"] },
       porquesi:       { e: "✨", t: "Porque sí",           pq: "¿A quién quieres sorprender?", paras: TODOS, parasT: { yo: "Darme un capricho" } }
     };
     var EDADES = {
       todas:   [["0-2", "🍼", "0 – 2 años"], ["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"], ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "Más de 40"]],
       menor:   [["0-2", "🍼", "0 – 2 años"], ["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"], ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-50", "💼", "Más de 25"]],
       hermano: [["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"], ["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
+      nino:    [["3-5", "🧸", "3 – 5 años"], ["6-9", "🪀", "6 – 9 años"], ["10-13", "🎮", "10 – 13 años"], ["14-17", "🎧", "14 – 17 años"]],
       amigos:  [["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
       adulto:  [["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
       yo:      [["14-17", "🎧", "14 – 17 años"], ["18-25", "🎓", "18 – 25 años"], ["26-40", "💼", "26 – 40 años"], ["41-60", "🏡", "41 – 60 años"], ["60+", "🌿", "Más de 60"]],
@@ -10098,16 +10100,22 @@
     function esBebe() { return !!rec() && segmento() === "bebe"; }
     function esNino() { var s = segmento(); return !!rec() && (s === "peque" || s === "nino" || s === "preteen"); }
     function genero() { var p = rec(); return (p && p.g) || st.r.genero || ""; }
-    function nom() { var p = rec(); return p ? p.nom : "esa persona"; }
-    function Nom() { var n = nom(); return n.charAt(0).toUpperCase() + n.slice(1); }
-    // "le gusta a tu padre" · "te gusta" · "les gusta"
+    // Nombre / descripción de la persona, que puede depender del género ("tu amiga")
+    function nomDe(campo) {
+      var p = rec(); if (!p) return null; var n = p[campo];
+      if (n && typeof n === "object") n = (genero() in n ? n[genero()] : n[""]);
+      return n || null;
+    }
+    function nom() { return nomDe("nom") || "esa persona"; }
+    // "le gusta a tu padre" · "te gusta" · "les gusta" · "le gusta" (sin nombre)
     function a_quien() {
       if (esYo() || esPl()) return "";
-      var n = nom(); return n.indexOf("el ") === 0 ? " al " + n.slice(3) : " a " + n;
+      var n = nomDe("nom"); if (!n) return "";
+      return n.indexOf("el ") === 0 ? " al " + n.slice(3) : " a " + n;
     }
     function cuantos() {
       if (esYo()) return "¿Cuántos años tienes?";
-      var n = nom(); return "¿Cuántos años tiene " + n + "?";
+      var n = nomDe("nom"); return n ? "¿Cuántos años tiene " + n + "?" : "¿Cuántos años tiene?";
     }
 
     function gustosLista() {
@@ -10124,24 +10132,21 @@
       { id: "para", tipo: "uno",
         aplica: function () { return !oc().para; },
         q: function () { return oc().pq || "¿Para quién es el regalo?"; },
-        ops: function () { var o = oc(); return (o.paras || TODOS).map(function (k) { return [k, R[k].e, (o.parasT && o.parasT[k]) || R[k].t]; }); } },
+        ops: function () { var o = oc(); return (o.paras || TODOS).map(function (k) { return [k, R[k].e, (o.parasT && o.parasT[k]) || R[k].t, R[k].st || ""]; }); } },
       { id: "genero", tipo: "uno",
         aplica: function () { var p = rec(); return !!p && !p.pl && !p.g; },
-        q: function () {
-          if (esYo()) return "¿Eres chico o chica?";
-          if (esBebe()) return "¿Es niño o niña?";
-          var p = rec(); if (p && p.nino) return "¿Es niño o niña?";
-          return rk() === "pareja" ? "¿Tu pareja es chico o chica?" : "¿Es chico o chica?";
-        },
-        sub: function () { return esBebe() ? "Si aún no se sabe, no pasa nada." : "Nos ayuda a afinar."; },
+        q: function () { var p = rec() || {}; return p.gq || "¿Chico o chica?"; },
+        sub: function () { var p = rec() || {}; return esBebe() ? "Si aún no se sabe, no pasa nada." : (p.sinIgual ? "" : "Nos ayuda a afinar."); },
         ops: function () {
-          var peque = esBebe() || (rec() && rec().nino);
-          return [["hombre", peque ? "👦" : "🙋‍♂️", peque ? "Niño" : "Chico"], ["mujer", peque ? "👧" : "🙋‍♀️", peque ? "Niña" : "Chica"],
-                  ["", "🤷", esBebe() ? "Aún no se sabe" : (esYo() ? "Prefiero no decirlo" : "Da igual")]];
+          var p = rec() || {}, peque = esBebe() || p.nino;
+          var g = p.gops || (peque ? [["👦", "Niño"], ["👧", "Niña"]] : [["🙋‍♂️", "Chico"], ["🙋‍♀️", "Chica"]]);
+          var ops = [["hombre", g[0][0], g[0][1]], ["mujer", g[1][0], g[1][1]]];
+          if (!p.sinIgual) ops.push(["", "🤷", esBebe() ? "Aún no se sabe" : (esYo() ? "Prefiero no decirlo" : "Da igual")]);
+          return ops;
         } },
       { id: "edad", tipo: "uno",
         aplica: function () { return !!edadOps(); },
-        q: function () { return oc().edadOps === "grad" ? (esYo() ? "¿Qué terminas?" : "¿Qué termina " + nom() + "?") : cuantos(); },
+        q: function () { return (rec() || {}).edad === "grad" ? "¿Qué estudios termina?" : cuantos(); },
         ops: function () { return edadOps() || []; } },
       { id: "gustos", tipo: "varios", max: 4,
         aplica: function () { return !esBebe(); },
@@ -10182,7 +10187,7 @@
     function cuerpoBusqueda() {
       var p = rec() || {};
       return {
-        ocasion: st.r.ocasion || "", para: rk() || "", quien: p.desc || "", plural: !!p.pl,
+        ocasion: st.r.ocasion || "", para: rk() || "", quien: nomDe("desc") || "", plural: !!p.pl,
         edad: edadFija() || st.r.edad || "", genero: genero(), gustos: esBebe() ? [] : st.r.gustos.slice(),
         presupuesto: st.r.presupuesto || "libre", estilo: st.r.estilo || ""
       };
@@ -10235,7 +10240,8 @@
       html += '<div class="rg-ops">' + p.ops().map(function (o) {
         var on = p.tipo === "varios" ? st.r.gustos.indexOf(o[0]) >= 0 : (p.id in st.r && st.r[p.id] === o[0]);
         return '<button type="button" class="rg-op' + (on ? " rg-op--on" : "") + '" aria-pressed="' + on + '" data-v="' + e(o[0]) + '">' +
-               '<span class="rg-op__e" aria-hidden="true">' + o[1] + "</span>" + e(o[2]) + "</button>";
+               '<span class="rg-op__e" aria-hidden="true">' + o[1] + "</span>" +
+               (o[3] ? '<span class="rg-op__t">' + e(o[2]) + "<small>" + e(o[3]) + "</small></span>" : e(o[2])) + "</button>";
       }).join("") + "</div>";
       body.innerHTML = html;
       body.scrollTop = 0;

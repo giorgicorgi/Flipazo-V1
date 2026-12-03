@@ -764,7 +764,44 @@ def _precio_actual_deal(url_afiliado: str, tienda: str, dias: int = 4) -> float 
         return _td_current_price(url)
     if tienda == "Amazon" or "amazon.es/dp/" in url or "/dp/" in url:
         return _precio_actual_amazon(url, dias)
+    v = _precio_indice_vivas(url, dias)
+    if v:                                  # 0 = agotada: eso lo dice _agotada_segun_feed
+        return v
+    if "decathlon" in url:
+        return _precio_decathlon(url, dias)
     return None
+
+
+def _precio_indice_vivas(url: str, dias: int) -> float | None:
+    """Precio de hoy según el índice que deja el pipeline al leer el feed (scrapers/vivas.py):
+    AWIN (Foot Locker, Padel Market, ECI…) y Esdemarca. 0 = el feed la da agotada."""
+    from scrapers import vivas
+    if "awin1.com" in url:
+        idx, _ = vivas.leer("awin", dias * 24)
+        return idx.get(vivas.clave_awin(url))
+    if "esdemarca" in url and "tradedoubler.com" in url:
+        idx, _ = vivas.leer("esdemarca", dias * 24)
+        return idx.get(vivas.clave_esdemarca(url))
+    return None
+
+
+def _agotada_segun_feed(url: str, dias: int = 2) -> bool:
+    return _precio_indice_vivas(url or "", dias) == 0
+
+
+def _precio_decathlon(url: str, dias: int) -> float | None:
+    """Decathlon: pca= del enlace = model_id de nuestro histórico diario del feed."""
+    m = _re.search(r"pca=(\d+)", url or "")
+    if not m:
+        return None
+    desde = (datetime.now(timezone.utc) - timedelta(days=dias)).strftime("%Y-%m-%d")
+    try:
+        with _get_db() as con:
+            row = con.execute("SELECT precio FROM decathlon_precios WHERE model_id = ? AND fecha >= ? "
+                              "AND precio > 0 ORDER BY fecha DESC LIMIT 1", (m.group(1), desde)).fetchone()
+        return float(row[0]) if row else None
+    except Exception:
+        return None
 
 
 def _verificar_un_deal(con, deal: dict, hito: str) -> None:
@@ -917,6 +954,10 @@ def _revisar_vigente(con, deal: dict, web: bool = True, dias: int | None = None)
     primero  = float(deal["precio_publicado"] or 0) or mostrado
     ahora    = datetime.now(timezone.utc).isoformat()
 
+    if _agotada_segun_feed(url, dias or 2):
+        con.execute("UPDATE deals_publicados SET expirado = 1, precio_verificado_en = ? WHERE deal_id = ?",
+                    (ahora, deal_id))
+        return "expirado"            # el feed de la tienda la da agotada
     precio_act = (_precio_actual_deal(url, tienda, dias or 4)
                   or _precio_en_historial(url, tienda, dias or 3, deal.get("hist_pid") or ""))
 
@@ -1835,41 +1876,33 @@ def deals_navidad(tema: str = Query(default="juguetes")):
 
 
 def _verificar_navidad() -> dict:
-    """Prueba de vida de los candidatos del banner de Navidad: precio de hoy en el feed
-    TD o en el histórico de las últimas _NAV_VIVA_H horas. Sin abrir webs (rápido);
-    lo que no tiene precio legible simplemente no sale en el banner (no se expira)."""
+    """Prueba de vida de TODAS las ofertas vivas (antes solo los candidatos del banner de
+    Navidad): precio de hoy en el feed de su tienda (Tradedoubler, AWIN, Esdemarca,
+    Decathlon) o en el histórico de las últimas _NAV_VIVA_H horas. Sin abrir webs. Deja
+    `vivo_confirmado_en`, que exigen el banner y el asistente de regalos; lo que suba de
+    precio o el feed dé por agotado, se expira. Lo que no tiene precio legible solo queda
+    sin confirmar."""
     cuenta = {"expirado": 0, "subio": 0, "bajo": 0, "igual": 0, "sin_dato": 0}
     ahora = datetime.now(timezone.utc)
-    limite_pub = (ahora - timedelta(hours=_NAV_VIVA_H)).isoformat()
     limite_conf = (ahora - timedelta(hours=20)).isoformat()
-    rows = _navidad_filas()
-    ids = []
-    for tema in ("juguetes", "tecnologia", "moda", "deportes"):
-        n = 0
-        for r, _t in _navidad_lista(tema, rows, solo_vivas=False):
-            if (r["timestamp"] or "") >= limite_pub or (r["vivo_confirmado_en"] or "") >= limite_conf:
-                continue
-            if r["id"] not in ids:
-                ids.append(r["id"])
-            n += 1
-            if n >= _NAV_VERIF_POR_TEMA:
-                break
     dias = max(1, _NAV_VIVA_H // 24)
+    t0 = time.time()
     with _get_db() as con:
-        for did in ids:
-            r = con.execute(
-                "SELECT deal_id, titulo, tienda, url_afiliado, precio, precio_publicado, "
-                "precio_original, descuento_pct, hist_pid FROM deals_publicados "
-                "WHERE deal_id = ? AND COALESCE(expirado,0) = 0", (did,)).fetchone()
-            if not r:
-                continue
+        filas = con.execute(
+            "SELECT deal_id, titulo, tienda, url_afiliado, precio, precio_publicado, precio_original, "
+            "descuento_pct, hist_pid FROM deals_publicados WHERE COALESCE(expirado,0) = 0 AND precio > 0 "
+            "AND (vivo_confirmado_en IS NULL OR vivo_confirmado_en < ?) "
+            "ORDER BY deal_score DESC, publicado_en DESC", (limite_conf,)).fetchall()
+        for i, r in enumerate(filas):
             try:
                 cuenta[_revisar_vigente(con, dict(r), web=False, dias=dias)] += 1
-                con.commit()
             except Exception as e:
-                print(f"⚠️ banner Navidad {did[:8]}: {e}")
-    if ids:
-        print(f"🎄 Prueba de vida banner Navidad: {len(ids)} candidatos — {cuenta}")
+                print(f"⚠️ prueba de vida {r['deal_id'][:8]}: {e}")
+            if i % 200 == 199:
+                con.commit()
+        con.commit()
+    if filas:
+        print(f"🫀 Prueba de vida: {len(filas)} ofertas en {time.time() - t0:.0f} s — {cuenta}")
     return cuenta
 
 
@@ -5624,6 +5657,10 @@ def _regalo_edades(b: RegaloBody) -> tuple[int, int]:
 
 
 def _regalo_filas(pmin: float, pmax: float) -> list:
+    # Solo lo que sabemos que sigue: publicado hace <48 h o confirmado por un precio real
+    # (feed o histórico) en las últimas 48 h (_verificar_navidad). Recomendar una oferta
+    # agotada en la tienda es peor que recomendar menos.
+    limite = (datetime.now(timezone.utc) - timedelta(hours=_NAV_VIVA_H)).isoformat()
     with _get_db() as con:
         return con.execute(
             """SELECT deal_id AS id, titulo, tienda, tipo, precio AS precio_actual, precio_original,
@@ -5633,8 +5670,9 @@ def _regalo_filas(pmin: float, pmax: float) -> list:
                FROM deals_publicados
                WHERE COALESCE(expirado,0) = 0 AND precio >= ? AND precio <= ? AND precio > 0
                  AND COALESCE(imagen_url,'') != '' AND COALESCE(categoria,'') != 'reacondicionados'
+                 AND (publicado_en >= ? OR vivo_confirmado_en >= ?)
                ORDER BY deal_score DESC, publicado_en DESC LIMIT 6000""",
-            (max(pmin, 5), pmax)).fetchall()
+            (max(pmin, 5), pmax, limite, limite)).fetchall()
 
 
 def _regalo_candidatos(b: RegaloBody, filas: list | None = None) -> list[dict]:
