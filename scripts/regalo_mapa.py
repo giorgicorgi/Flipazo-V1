@@ -148,6 +148,13 @@ def comprobar_web(rutas: list, api) -> list:
     return problemas
 
 
+# Excepciones de las alarmas: juguetes que imitan algo de adulto ("VTech Portátil 2 en 1,
+# Ordenador infantil") y la lista de juegos para adultos solo cuando ES un videojuego
+# (una figura Funko de Demon Slayer no es el juego)
+_JUGUETE = re.compile(r"infantil|vtech|juguete|para niñ|kids", re.I)
+_ES_JUEGO = re.compile(r"nintendo|switch|playstation|\bps[45]\b|xbox|videojuego|game key", re.I)
+
+
 def alarma(seg: str, titulo: str, gustos: list, genero: str, plural: bool) -> str | None:
     if seg in ("adulto", "mayor") and JUEGA & set(gustos):
         reglas = ALARMAS[seg][:1]           # con juguetes pedidos, solo vigila lo de bebé
@@ -155,8 +162,13 @@ def alarma(seg: str, titulo: str, gustos: list, genero: str, plural: bool) -> st
         reglas = ALARMAS.get(seg, [])
     for rx in reglas:
         m = re.search(rx, titulo, re.I)
-        if m:
-            return m.group(0)
+        if not m:
+            continue
+        if rx == _VJ_ADULTO and not _ES_JUEGO.search(titulo):
+            continue
+        if seg in ("nino", "preteen") and _JUGUETE.search(titulo) and re.search(r"port[aá]til|tablet|m[oó]vil|monitor", m.group(0), re.I):
+            continue
+        return m.group(0)
     if genero in GENERO_OPUESTO and not plural and seg not in ("dos", "hogar") and not re.search("unisex", titulo, re.I):
         m = re.search(GENERO_OPUESTO[genero], titulo, re.I)
         if m and not re.search(r"\b(?:mujer|hombre)\b.*\b(?:mujer|hombre)\b", titulo, re.I):
