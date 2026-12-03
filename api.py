@@ -534,6 +534,11 @@ def _td_retirado(url_afiliado: str) -> bool | None:
         return True
     if m.group(1) == "256429":
         existe = _desigual_existe(url_afiliado)
+        if existe is False:
+            # Desigual sirve la portada de forma puntual a una ficha que existe (1 de 58
+            # en la limpieza del 3-dic): "retirada" solo con dos respuestas seguidas
+            time.sleep(1.5)
+            existe = _desigual_existe(url_afiliado)
         return None if existe is None else not existe
     return None
 
