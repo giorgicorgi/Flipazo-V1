@@ -483,6 +483,61 @@ def _td_current_price(click_url: str) -> float | None:
     return precio
 
 
+# Desigual sin feed: su web sirve la HOME con un 200 para lo retirado, pero la
+# `canonical` lo delata — ficha (/es_ES/25WWEWX3.html) o portada (/es_ES/). Llega en los
+# primeros ~16 KB de la página (que pesa ~900 KB): se lee solo el principio. Respaldo
+# para cuando Tradedoubler da 429 (3-dic-2026: 10 h seguidas sin poder bajar el feed).
+_DESIGUAL_CANON_RE = _re.compile(rb'rel="canonical" href="([^"]*)"')
+
+
+def _desigual_existe(url_afiliado: str) -> bool | None:
+    m = _re.search(r'url\((.*)\)\s*$', url_afiliado or "")
+    if not m:
+        return None
+    import urllib.parse as _up
+    dest = _up.unquote(m.group(1))
+    if "desigual.com" not in dest:
+        return None
+    try:
+        r = _http.get(dest, stream=True, timeout=10, headers={
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept-Language": "es-ES,es;q=0.9"})
+        buf, canon = b"", None
+        for trozo in r.iter_content(16384):
+            buf += trozo
+            mc = _DESIGUAL_CANON_RE.search(buf)
+            if mc or len(buf) > 300_000:
+                canon = mc.group(1).decode("utf-8", "ignore") if mc else None
+                break
+        r.close()
+        if r.status_code != 200 or not canon:
+            return None
+        if _re.search(r"/es_ES/[A-Za-z0-9]{6,}\.html$", canon):
+            return True
+        if _re.search(r"desigual\.com/es_ES/?$", canon):
+            return False
+    except Exception:
+        pass
+    return None
+
+
+def _td_retirado(url_afiliado: str) -> bool | None:
+    """¿Producto TD retirado? True si no está en el feed (bien descargado) o, en Desigual
+    sin feed, si su web ya no tiene la ficha. False si sigue. None si no se sabe."""
+    m = _TD_PID_RE.search(url_afiliado or "") if "tradedoubler.com" in (url_afiliado or "") else None
+    if not m:
+        return None
+    if _td_current_price(url_afiliado) is not None:
+        return False
+    if _td_feed_cargado.get(m.group(1)):
+        return True
+    if m.group(1) == "256429":
+        existe = _desigual_existe(url_afiliado)
+        return None if existe is None else not existe
+    return None
+
+
 # ── Verificación ligera de precio expirado ─────────────────────────────────────
 
 def _check_price_expired(url_afiliado: str, precio_stored: float = 0, timeout: int = 5) -> bool | None:
@@ -510,8 +565,7 @@ def _check_price_expired(url_afiliado: str, precio_stored: float = 0, timeout: i
             if td_current is None:
                 # Fuera del feed = retirado… SOLO si el feed se descargó bien. Si la
                 # descarga falló (429), no sabemos nada: no se expira.
-                fid = _TD_PID_RE.search(url_afiliado).group(1)
-                return True if _td_feed_cargado.get(fid) else None
+                return _td_retirado(url_afiliado)
             if precio_stored > 0 and td_current > precio_stored * 1.15:
                 # Precio subió más del 15% respecto al precio del deal → expirado
                 return True
@@ -871,9 +925,8 @@ def _revisar_vigente(con, deal: dict, web: bool = True, dias: int | None = None)
         return "igual"
 
     if not web:
-        # TD con el feed bien descargado y el producto fuera de él = retirado
-        m = _TD_PID_RE.search(url) if "tradedoubler.com" in url else None
-        if m and _td_feed_cargado.get(m.group(1)) and _td_current_price(url) is None:
+        # TD fuera del feed bien descargado (o Desigual sin ficha en su web) = retirado
+        if _td_retirado(url) is True:
             con.execute("UPDATE deals_publicados SET expirado = 1, precio_verificado_en = ? "
                         "WHERE deal_id = ?", (ahora, deal_id))
             return "expirado"
@@ -932,7 +985,7 @@ def _verificar_recientes() -> dict:
                 m_td = _TD_PID_RE.search(url) if "tradedoubler.com" in url else None
                 if m_td:
                     act = _td_current_price(url)
-                    if act is None and _td_feed_cargado.get(m_td.group(1)):
+                    if act is None and _td_retirado(url) is True:
                         # Fuera del feed (o agotado) con el feed bien descargado: retirada
                         con.execute("UPDATE deals_publicados SET expirado = 1, precio_verificado_en = ? "
                                     "WHERE deal_id = ?", (ahora.isoformat(), d["deal_id"]))
