@@ -5740,8 +5740,11 @@ def _regalo_ia(b: RegaloBody, cands: list[dict]) -> dict | None:
         "estilo": _REGALO_ESTILOS.get(b.estilo, b.estilo[:60]),
         "es_para": _REGALO_SEGMENTOS_TXT.get(cands[0].get("_segmento", ""), ""),
     }
+    # "Lego - PS4 Jurassic World" es un videojuego, no un LEGO para montar: se le dice a la IA
     lista = [{"id": f"c{i}", "producto": (d["titulo"] or "")[:110], "tienda": d["tienda"],
-              "precio": round(float(d["precio_actual"] or 0), 2), "categoria": d["categoria"]}
+              "precio": round(float(d["precio_actual"] or 0), 2), "categoria": d["categoria"],
+              **({"es": "videojuego o accesorio de consola"}
+                 if _rg_clase(d["titulo"] or "", d["categoria"])["pantallas"] else {})}
              for i, d in enumerate(cands, 1)]
     import anthropic
     client = anthropic.Anthropic()
