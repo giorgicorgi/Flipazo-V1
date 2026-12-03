@@ -5161,7 +5161,7 @@ _REGALO_GUSTOS = {
     "montana": (r"monta[ñn]|trekking|senderismo|forro polar|plum[ií]fero|gore-?tex|softshell|esqu[ií]", set()),
     "ciclismo": (r"\bbici|ciclismo|maillot|culotte|\bcasco\b", set()),   # \b: "Cascos Bluetooth" son auriculares
     "fitness": (r"fitness|mancuerna|kettlebell|esterilla|yoga|pesas|gimnasio", set()),
-    "cocina": (r"freidora|batidora|robot de cocina|sart[eé]n|olla|horno|microondas|kitchenaid|tostadora|hervidor|cuchill|cocina|amasadora|heladera|creami", set()),
+    "cocina": (r"freidora|batidora|robot de cocina|sart[eé]n|olla|horno|microondas|kitchenaid|tostadora|hervidor|\bcuchillos?\b|cocina|amasadora|heladera|creami", set()),
     "cafe": (r"cafetera|nespresso|caf[eé]\b|dolce.?gusto|molinillo|espresso|barista", set()),
     "hogar": (r"l[aá]mpara|manta|coj[ií]n|vela|decoraci|aspirador|robot aspirador|purificador|edred[oó]n|s[aá]bana|toalla", set()),
     "belleza": (r"perfume|eau de|colonia|maquillaje|crema|s[eé]rum|labial|neceser", {"belleza"}),
@@ -5180,14 +5180,317 @@ _REGALO_GUSTOS = {
     "juegosmesa": (r"juego de mesa|puzzle|puzle|monopoly|cartas|juego de dados|\d\s*jugadores", set()),
 }
 _REGALO_GUSTO_RX = {k: _re.compile(rx, _re.I) for k, (rx, _c) in _REGALO_GUSTOS.items()}
-# Nada de esto para un niño
-_REGALO_NO_NINOS = _re.compile(r"afeitadora|depiladora|perfume|eau de|colonia|maquillaje|vino|cerveza|whisky|"
-                              r"ginebra|cuchill|barbacoa|taladro|amoladora|sierra|depil|preservativ|lencer", _re.I)
-# Cosas de bebé o de niño pequeño: no se ofrecen a un adulto (salvo nacimiento/bautizo)
-_REGALO_BEBE = _re.compile(r"beb[eé]|\bmeses\b|fisher.?price|chicco|lupilu|pr[eé]natal|cuna|biber[oó]n|"
-                          r"carrito|tronas?\b|chupete|pañal|baby", _re.I)
-_REGALO_INFANTIL = _re.compile(r"\bniñ[oa]s?\b|infantil|kids|junior|juguete|peluche|play-?doh|pinypon|"
-                              r"nenuco|para los m[aá]s peques|\+?\d\s*años", _re.I)
+# ── Mapa de coherencia del asistente (3-dic-2026) ─────────────────────────────────
+# Cada ruta del cuestionario acaba en un SEGMENTO y el segmento decide qué productos son
+# aptos (filtro duro); gustos y estilo solo ordenan. Antes eran reglas sueltas y se
+# colaban incoherencias: un videojuego de Nintendo para el bautizo de un bebé (los
+# videojuegos están en la categoría "juguetes" y "juguetes" valía para un bebé), ningún
+# videojuego para el adulto que los pedía (el mismo motivo, al revés), zapatillas "Mujer"
+# para un padre… El cuestionario sabe enumerar todas sus rutas (rgMapa() en index.html)
+# y scripts/regalo_mapa.py las pasa todas por aquí y comprueba lo que sale.
+#
+#   bebe     0-2 años, nacimiento, bautizo → solo de bebé: juguete de bebé, peluche,
+#            ropa de bebé, puericultura. Nada con edad recomendada de 3 años o más.
+#   peque    3-5   → juguetes hasta 5 años, peluches, ropa infantil de su talla. Sin
+#            videojuegos ni pantallas.
+#   nino     6-9   → juguetes de su edad, videojuegos, deporte y ropa infantil.
+#   preteen  10-13 → + tecnología personal (tablet, auriculares, reloj, cámara…).
+#   teen     14-17 → casi como un adulto: sin alcohol ni nada íntimo, sin juguetes de niño.
+#   adulto / mayor → sin cosas de bebé ni de niño (salvo que pida juguetes o juegos de
+#            mesa). Los videojuegos también son de adultos.
+#   dos      regalo para una pareja (aniversario de los padres, unos amigos) → nada
+#            personal con talla o con género.
+#   hogar    boda y casa nueva → solo para la casa.
+# En todos: si se sabe el género, fuera lo marcado para el otro ("Mujer Zapatillas").
+_RG_BEBE = _re.compile(
+    r"\bbeb[eé]s?\b|\bmeses\b|reci[eé]n nacido|fisher.?price|chicco|lupilu|pr[eé]natal|sonajero|"
+    r"mordedor|\bbaby\b|\bduplo\b|primera infancia|gimnasio (?:de actividades|para beb)|"
+    r"m[oó]vil de cuna|infantino|\bnewborn\b", _re.I)
+_RG_PUERICULTURA = _re.compile(
+    r"vigilabeb|portabeb|cambiador|esterilizador|sacaleches|calientabiber|silla de (?:coche|paseo|auto)|"
+    r"cochecito|carrito de beb|\btronas?\b|biber[oó]n|chupete|\bcunas?\b|minicuna|colecho|"
+    r"saco de dormir|muselina|arrullo|hamaca (?:para )?beb|ba[ñn]era (?:para )?beb|pañal", _re.I)
+_RG_PELUCHE = _re.compile(r"(?<!de )\bpeluches?\b|doudou", _re.I)      # "abrigo DE peluche" no
+_RG_RECUERDO = _re.compile(
+    r"marco (?:de |para )?fotos|portafotos|hucha|caja de recuerdos|[aá]lbum|joyero|cajita|"
+    r"personalizad|grabad|l[aá]mpara quitamiedos|proyector de estrellas", _re.I)
+_RG_SOLO_ADULTOS = _re.compile(
+    r"\bvinos?\b|cerveza|whisky|ginebra|\bron\b|vodka|licor|\bcava\b|champ[aá]n|lencer[ií]a|"
+    r"preservativ|lubricante|vibrador|er[oó]tic|tabaco|vaper|cachimba|\bnavaja|machete|airsoft|"
+    r"carabina|pistola de|bal[ií]n|ballesta", _re.I)
+_RG_PERSONAL_ADULTO = _re.compile(          # cuidado personal y cosmética: no a menores de 14
+    r"afeitadora|depiladora|depil|perfume|eau de|colonia|parfum|maquillaje|antiarrugas|s[eé]rum|"
+    r"cortapelos|barbero|recortadora|oneblade|contorno de ojos|tinte|secador|moldeador|rizador|"
+    r"alisador|plancha de pelo|cepillo (?:secador|alisador|de aire|moldeador)", _re.I)
+# Videojuegos: el título no trae la edad PEGI. A un niño solo se le proponen franquicias
+# familiares (o accesorios); de 10 a 17 años, fuera los de esta lista de juegos para adultos
+_RG_VJ_FAMILIAR = _re.compile(
+    r"mario|zelda|kirby|pok[eé]mon|animal crossing|minecraft|\blego\b|sonic|\bfc ?2\d|fifa|"
+    r"ea sports fc|nba 2k|just dance|splatoon|yoshi|donkey kong|luigi|peppa|patrulla canina|"
+    r"paw patrol|disney|pixar|crash|spyro|rayman|sackboy|ratchet|astro bot|rocket league|"
+    r"gran turismo|\bf1\b|hot wheels|\bcars\b|party|switch sports|pikmin|bluey|barbie|toy story|"
+    r"frozen|overcooked|my hero|captain toad|princess peach|plants vs", _re.I)
+_RG_VJ_ADULTO = _re.compile(
+    r"god of war|call of duty|black ops|warzone|rainbow six|grand theft|\bgta\b|resident evil|"
+    r"mortal kombat|last of us|assassin|battlefield|\bdoom\b|dead space|silent hill|elden ring|"
+    r"dark souls|cyberpunk|red dead|hitman|far cry|diablo|bloodborne|sekiro|metal gear|ghost of|"
+    r"stellar blade|wolfenstein|dying light|alan wake|lies of p|witcher|\bufc\b|tekken|"
+    r"street fighter|demon slayer|kimetsu|star wars zero|\bsaros\b|final fantasy|evil within|"
+    r"outlast|dead island|days gone|until dawn|callisto|atomic heart|\bhalo\b|gears of war|"
+    r"destiny|borderlands|\bmafia\b|sniper|zombi|horror|terror|pegi ?1[68]|\+18", _re.I)
+_RG_VJ_ACCESORIO = _re.compile(r"\bmando\b|auricular|volante|cargador|funda|soporte|base de carga|"
+                               r"dualsense|joy-?con|gamepad|tarjeta (?:de )?memoria|c[aá]mara", _re.I)
+# Cualquier cosa ligada a una consola (juego, accesorio o la consola): "pantallas"
+_RG_PLATAFORMA = _re.compile(r"nintendo switch|switch 2|switch (?:oled|lite)|\bps[45]\b|playstation|"
+                             r"\bxbox\b", _re.I)
+_RG_TECNO_ADULTO = _re.compile(             # trabajo, casa o pantalla grande: no a un niño
+    r"port[aá]til|monitor|televisor|smart ?tv|\btv\b|router|repetidor|impresora|t[oó]ner|"
+    r"disco duro|\bssd\b|\bnas\b|proyector|barra de sonido|smartphone|\bm[oó]vil\b|iphone|"
+    r"galaxy [asz]\d|tarjeta gr[aá]fica|procesador|placa base|memoria ram|c[aá]mara de vigilancia|"
+    r"videoportero|intercom|tablet|\bipad\b", _re.I)
+_RG_TAREAS = _re.compile(                   # electrodomésticos y tareas: para una casa
+    r"aspirador|fregona|friegasuelos|plancha|centro de planchado|freidora|cafetera|batidora|"
+    r"robot de cocina|microondas|horno|tostadora|hervidor|sart[eé]n|\bolla|cacerola|cuchillos?|"
+    r"taladro|atornillador|amoladora|sierra|lijadora|cortac[eé]sped|desbrozadora|hidrolimpiadora|"
+    r"soplador|purificador|deshumidificador|ventilador|calefactor|estufa|radiador|barbacoa|manguera", _re.I)
+_RG_INFANTIL = _re.compile(
+    r"\bniñ[oa]s?\b|infantil|\bkids?\b|junior|\bjr\.?\b|para los m[aá]s peques|\bbeb[eé]|"
+    r"\b(?:boys?|girls?)\b|juvenil|escolar", _re.I)
+_RG_ROPA = _re.compile(
+    r"zapatilla|sneaker|\bbotas?\b|botines?|sandalia|zapato|chancla|camiseta|camisa|sudadera|"
+    r"jersey|chaqueta|abrigo|parka|plum[ií]fero|cazadora|pantal[oó]n|vaquero|\bjeans?\b|falda|"
+    r"vestido|ch[aá]ndal|mallas|leggings|\bpolo\b|bermuda|pijama|bañador|bikini|calcet|"
+    r"sujetador|bolso|cartera|mochila|gorra|gorro|bufanda|guantes|cintur[oó]n|body\b|pelele|"
+    r"\bshorts?\b|zuecos?|leotardos|braguita|calzoncillo", _re.I)
+_RG_APRENDER = _re.compile(
+    r"educativ|\bstem\b|ciencia|experimento|construcci|\blego\b|puzzle|puzle|libro|robot|program|"
+    r"microscopio|telescopio|manualidad|pintura|dibujo|plastilina|play-?doh|pizarra|abecedario|"
+    r"n[uú]meros|instrumento|piano|guitarra", _re.I)
+_RG_MOVERSE = _re.compile(
+    r"bici|patinete|patines|monopat|skate|bal[oó]n|pelota|porter[ií]a|cama el[aá]stica|columpio|"
+    r"tobog[aá]n|correpasillos|triciclo|canasta|raqueta|\bpala\b|deport", _re.I)
+_RG_MUJER = _re.compile(r"\bmujer(?:es)?\b|\bwom[ae]n'?s?\b|\bfemenin[oa]\b|\bseñora\b|\bdama\b|"
+                        r"\bniñas?\b|\bgirls?\b|\bchica\b", _re.I)
+_RG_HOMBRE = _re.compile(r"\bhombres?\b|\bmen'?s?\b|\bman\b|\bmasculin[oa]\b|\bcaballero\b|"
+                         r"\bpara niño\b(?! y)|\bboys?\b|\bchico\b", _re.I)   # "niños" a secas es genérico
+# Sin decirlo, el producto ya tiene género: a una abuela no se le regala una afeitadora de barba
+_RG_MUJER_IMPL = _re.compile(r"\bvestidos?\b|\bfalda|tac[oó]n|tacones|maquillaje|pintalabios|labial|"
+                             r"r[ií]mel|sujetador|bikini|braguita|\blady\b", _re.I)
+_RG_HOMBRE_IMPL = _re.compile(r"\bbarbas?\b|afeitadora(?! (?:femenina|para mujer|corporal))|cortapelos|"
+                              r"barbero|bigote|after ?shave|calzoncillo|\bboxer\b", _re.I)
+_RG_HOGAR_TECH = _re.compile(r"\bring\b|\bblink\b|c[aá]mara (?:exterior|interior|ip|de seguridad)|"
+                             r"vigilancia|alarma|cerradura|enchufe inteligente|bombilla inteligente|"
+                             r"dom[oó]tic|termostato|videoportero|intercom|echo (?:dot|show|pop)", _re.I)
+_RG_PERSONAL_TECH = _re.compile(r"\breloj|smartwatch|auricular|earbuds|\bcascos\b|pulsera de actividad|"
+                                r"smartphone|\bm[oó]vil\b|\bbuds\b", _re.I)
+# Edad recomendada o talla por edad que dice el título → años (meses → 0)
+_RG_EDAD_RX = [
+    (_re.compile(r"\d{1,2}\s*(?:-|a)\s*\d{1,2}\s*meses|\+?\s*\d{1,2}\s*meses", _re.I), False),
+    (_re.compile(r"(?:a partir de|desde|mayores de|m[aá]s de)\s*(\d{1,2})\s*años", _re.I), True),
+    (_re.compile(r"\+\s*(\d{1,2})\s*años", _re.I), True),
+    (_re.compile(r"(\d{1,2})\s*años\s*(?:o m[aá]s|y m[aá]s|\+|en adelante)", _re.I), True),
+    (_re.compile(r"(?:niñ[oa]s?|kids?|junior)\s+(?:de\s+)?(\d{1,2})\s*(?:-|a|y)\s*\d{1,2}\s*años", _re.I), True),
+    (_re.compile(r"\((\d{1,2})(?:\s*-\s*\d{1,2})?\s*años\)", _re.I), True),
+    (_re.compile(r"(?<![\w.,/])(\d{1,2})\s*\+(?!\s*jugador)(?=\s|$|,|\))", _re.I), True),
+]
+
+
+def _rg_edad(t: str) -> int | None:
+    edades = []
+    for rx, con_num in _RG_EDAD_RX:
+        for m in rx.finditer(t):
+            edades.append(int(m.group(1)) if con_num else 0)
+    return min(edades) if edades else None
+
+
+_rg_clase_cache: dict = {}
+
+
+def _rg_clase(t: str, cat: str) -> dict:
+    """Qué es un producto, a efectos de a quién se le puede regalar."""
+    clave = (t, cat)
+    if clave in _rg_clase_cache:
+        return _rg_clase_cache[clave]
+    # "Nintendo - PGA Tour 2K25 Switch 2.", "Assassin's Creed Shadows (Switch 2)": con la
+    # plataforma en el título y sin ser un accesorio, es un juego
+    plataforma = bool(_RG_PLATAFORMA.search(t))
+    videojuego = bool(_NAV_VIDEOJUEGO.search(t) or (plataforma and not _RG_VJ_ACCESORIO.search(t)))
+    ropa = cat in ("moda", "calzado") or bool(_RG_ROPA.search(t))
+    # _NAV_NO: "Reloj GPS con FC en la Muñeca" no es una muñeca
+    juguete = not videojuego and (cat == "juguetes" or bool(_NAV_JUGUETE.search(t) and not _NAV_NO.search(t)))
+    infantil = bool(_RG_INFANTIL.search(t))
+    m, h = bool(_RG_MUJER.search(t)), bool(_RG_HOMBRE.search(t))
+    if not m and not h:                  # sin decirlo: afeitadora de barba, vestido…
+        m, h = bool(_RG_MUJER_IMPL.search(t)), bool(_RG_HOMBRE_IMPL.search(t))
+    c = {
+        "videojuego": videojuego, "pantallas": videojuego or plataforma,
+        "consola": bool(_re.search(r"\bconsola\b", t, _re.I)),
+        "vj_familiar": bool(_RG_VJ_FAMILIAR.search(t)), "vj_adulto": bool(_RG_VJ_ADULTO.search(t)),
+        "vj_accesorio": bool(_RG_VJ_ACCESORIO.search(t)),
+        "lego": bool(_re.search(r"\blego\b", t, _re.I)) and not _re.search(r"duplo", t, _re.I),
+        "gaming": bool(_re.search(r"gaming|gamer", t, _re.I)),
+        "hogar_tech": bool(_RG_HOGAR_TECH.search(t)),
+        "personal_tech": bool(_RG_PERSONAL_TECH.search(t))
+                         and not _re.search(r"d[uú]o\b|pack de 2|2 unidades|para dos|pareja", t, _re.I),
+        "juguete": juguete, "bebe": bool(_RG_BEBE.search(t)),
+        "puericultura": bool(_RG_PUERICULTURA.search(t)), "peluche": bool(_RG_PELUCHE.search(t)),
+        "recuerdo": bool(_RG_RECUERDO.search(t)), "solo_adultos": bool(_RG_SOLO_ADULTOS.search(t)),
+        "personal_adulto": bool(_RG_PERSONAL_ADULTO.search(t)),
+        "tecno_adulto": bool(_RG_TECNO_ADULTO.search(t)), "tareas": bool(_RG_TAREAS.search(t)),
+        "infantil": infantil, "ropa": ropa, "talla": bool(_REGALO_TALLA.search(t)),
+        "aprender": bool(_RG_APRENDER.search(t)), "moverse": bool(_RG_MOVERSE.search(t)),
+        "mascotas": cat == "mascotas", "deporte": cat == "deportes", "tecno": cat == "tecnologia",
+        "hogar": cat in ("hogar", "herramientas"),
+        "no_regalo": bool(_REGALO_NO_REGALO.search(t)),
+        "genero": "" if (_re.search(r"unisex", t, _re.I) or m == h) else ("mujer" if m else "hombre"),
+        "edad": _rg_edad(t) if (juguete or infantil or ropa or videojuego) else None,
+    }
+    if len(_rg_clase_cache) > 50_000:
+        _rg_clase_cache.clear()
+    _rg_clase_cache[clave] = c
+    return c
+
+
+def _regalo_segmento(ocasion: str, para: str, plural: bool, emin: int, emax: int) -> str:
+    if ocasion in ("boda", "casa"):
+        return "hogar"
+    if para.startswith("bebe") or ocasion in ("nacimiento", "bautizo") or emax <= 2:
+        return "bebe"
+    if emax <= 5:
+        return "peque"
+    if emax <= 9:
+        return "nino"
+    if emax <= 13:
+        return "preteen"
+    if emax <= 17:
+        return "teen"
+    if plural:
+        return "dos"
+    return "mayor" if emin >= 60 else "adulto"
+
+
+_SEG_NINOS = {"bebe", "peque", "nino", "preteen"}
+_SEG_MENORES = _SEG_NINOS | {"teen"}
+
+
+def _rg_talla_bebe(t: str) -> bool:
+    """Ropa de bebé de verdad (0-2 años): pie ≤ 25 o hasta 98 cm. Foot Locker llama
+    "Bebé" hasta la talla 35."""
+    m = _re.search(r"(\d{2,3})\s*-\s*(\d{2,3})\s*cm", t, _re.I)
+    if m:
+        return int(m.group(2)) <= 98
+    m = _re.search(r"talla\s*(\d{2}(?:[.,]\d)?)\b", t, _re.I)
+    if m:
+        return float(m.group(1).replace(",", ".")) <= 25
+    return True
+
+
+def _rg_apto(seg: str, c: dict, t: str, gustos: list, coinciden: list, genero: str,
+             emin: int, emax: int) -> bool:
+    """Filtro duro del mapa: ¿se le puede regalar esto a este segmento?"""
+    juega = "juguetes" in gustos or "juegosmesa" in gustos
+    e = c["edad"]
+    if c["solo_adultos"] and (seg in _SEG_MENORES or emin < 18):
+        return False
+    if c["mascotas"] and ("mascotas" not in gustos or seg in _SEG_NINOS or seg == "hogar"):
+        return False                     # cosas para perros/gatos solo a quien tiene animales
+    if c["videojuego"] and not c["vj_accesorio"]:
+        if seg == "nino" and (c["vj_adulto"] or not c["vj_familiar"]):
+            return False                 # a 6-9 años, solo juegos familiares
+        if seg in ("preteen", "teen") and c["vj_adulto"]:
+            return False
+    if c["hogar_tech"] and seg in _SEG_MENORES:
+        return False                     # una cámara Ring no es un regalo de comunión
+    if genero in ("hombre", "mujer") and c["genero"] and c["genero"] != genero and seg not in ("dos", "hogar"):
+        return False
+    if seg == "bebe":
+        if (c["pantallas"] or c["consola"] or c["tecno_adulto"] or c["tareas"]
+                or c["personal_adulto"] or (e is not None and e >= 3)):
+            return False
+        if c["ropa"]:
+            return c["bebe"] and _rg_talla_bebe(t)
+        return c["bebe"] or c["puericultura"] or c["peluche"] or (c["juguete"] and e is not None and e <= 2)
+    if seg == "peque":
+        if (c["pantallas"] or c["consola"] or c["tecno_adulto"] or c["tareas"] or c["personal_adulto"]
+                or c["puericultura"] or c["tecno"]):
+            return False
+        if c["bebe"] and not (c["juguete"] and e is not None and e >= 1):
+            return False
+        if c["ropa"]:                    # ropa infantil de SU talla
+            return c["infantil"] and e is not None and emin - 1 <= e <= emax + 1
+        if e is not None and e > 5:
+            return False
+        if c["lego"] and e is None:
+            return False                 # LEGO sin edad: casi siempre 6+ (Duplo sí)
+        if c["juguete"] or c["peluche"]:
+            return True
+        return c["infantil"] and not c["tecno"] and e is not None and emin - 1 <= e <= emax + 1
+    if seg in ("nino", "preteen"):
+        if (c["tareas"] or c["personal_adulto"] or c["puericultura"] or c["bebe"]
+                or (c["peluche"] and seg == "preteen" and not juega)):
+            return False
+        if c["tecno_adulto"] and not (c["infantil"] or (seg == "preteen" and _re.search(r"tablet|\bipad\b", t, _re.I))):
+            return False
+        if c["ropa"]:
+            return c["infantil"] and (e is None or emin - 1 <= e <= emax + 1)
+        if e is not None and (e > emax or e < emin - 5):
+            return False                 # para más mayores, o de niño mucho más pequeño
+        if seg == "nino":
+            return (c["juguete"] or c["videojuego"] or c["consola"] or c["peluche"] or c["infantil"]
+                    or (c["deporte"] and c["moverse"]) or bool(coinciden))
+        return (c["juguete"] or c["videojuego"] or c["consola"] or c["infantil"] or c["tecno"]
+                or c["deporte"] or bool(coinciden))
+    if seg == "teen":
+        if c["bebe"] or c["puericultura"] or c["tareas"]:
+            return False
+        if (c["juguete"] or c["peluche"]) and not (juega or (e is not None and e >= 12)):
+            return False
+        if c["ropa"] and c["infantil"] and not (e is not None and e >= 12):
+            return False                 # ropa de niño
+        return True
+    if seg in ("adulto", "mayor", "dos"):
+        if c["bebe"] or c["puericultura"]:
+            return False
+        if c["infantil"] and (c["ropa"] or not juega):
+            return False
+        if (c["juguete"] or c["peluche"]) and not (juega or (e is not None and e >= 14)):
+            return False
+        if seg == "dos" and (c["ropa"] or c["talla"] or c["personal_adulto"] or c["genero"]
+                             or c["pantallas"] or c["consola"] or c["gaming"] or c["personal_tech"]):
+            return False                 # regalo para dos: nada personal ni de una sola persona
+        return True
+    if seg == "hogar":
+        if (c["ropa"] or c["personal_adulto"] or c["juguete"] or c["pantallas"] or c["consola"]
+                or c["peluche"] or c["bebe"] or c["puericultura"] or c["infantil"]):
+            return False
+        return c["hogar"] or c["tareas"] or bool(coinciden)
+    return True
+
+
+# Estilo elegido → qué productos suben en la lista (no filtra: el segmento ya lo hizo)
+_RG_ESTILO_BOOST = {
+    "juguete":  lambda c: c["juguete"] or c["peluche"],
+    "papas":    lambda c: c["puericultura"] or (c["bebe"] and not c["juguete"] and not c["peluche"]),
+    "recuerdo": lambda c: c["peluche"] or c["recuerdo"],
+    "jugar":    lambda c: c["juguete"] or c["videojuego"] or c["consola"],
+    "aprender": lambda c: c["aprender"],
+    "moverse":  lambda c: c["moverse"] or c["deporte"],
+}
+# Estilo → cómo se lo contamos a la IA (la web manda la clave)
+_REGALO_ESTILOS = {
+    "juguete": "un juguete o un peluche para el bebé", "papas": "algo práctico para los papás",
+    "recuerdo": "un detalle bonito de recuerdo", "jugar": "algo para jugar y divertirse",
+    "aprender": "algo para aprender o crear", "moverse": "algo para moverse o jugar fuera",
+    "practico": "algo práctico, que use a diario", "original": "algo original que sorprenda",
+    "capricho": "un capricho de marca", "util": "algo útil para el día a día",
+}
+_REGALO_SEGMENTOS_TXT = {
+    "bebe": "un bebé de 0 a 2 años", "peque": "un niño pequeño de 3 a 5 años",
+    "nino": "un niño de 6 a 9 años", "preteen": "un niño de 10 a 13 años",
+    "teen": "un adolescente de 14 a 17 años", "adulto": "una persona adulta",
+    "mayor": "una persona mayor", "dos": "una pareja (regalo para los dos)",
+    "hogar": "una casa (regalo para el hogar de una pareja o familia)",
+}
 # Lo que no se regala nunca, aunque esté en oferta y encaje por categoría
 _REGALO_NO_REGALO = _re.compile(
     r"frigor[ií]fico|congelador|lavadora|lavavajillas|secadora\b|horno integr|placa (?:de )?(?:inducci|vitro|gas)|"
@@ -5313,21 +5616,16 @@ def _regalo_puede_ia(ip: str) -> bool:
         return True
 
 
-def _regalo_candidatos(b: RegaloBody) -> list[dict]:
-    """Preselección SIN IA: ofertas vivas con foto, dentro del presupuesto, adecuadas a
-    la edad, puntuadas por gustos, variadas (tope por tienda y una por modelo)."""
-    pmin, pmax = _REGALO_PRESUPUESTO.get(b.presupuesto) or _regalo_rango(b.presupuesto, (0, 3000))
+def _regalo_edades(b: RegaloBody) -> tuple[int, int]:
     emin, emax = _REGALO_EDADES.get(b.edad) or _regalo_rango(b.edad, (18, 99))
-    emax = min(emax, 99)
     if b.para.startswith("bebe"):
-        emin, emax = 0, 2
-    es_nino = emax <= 13
-    para_bebe = emax <= 2 or b.ocasion in ("nacimiento", "bautizo")
-    gustos = [g for g in b.gustos if g in _REGALO_GUSTOS]
-    if b.ocasion in ("boda", "casa"):            # regalo para una casa: siempre cuentan
-        gustos += [g for g in ("hogar", "cocina", "cafe") if g not in gustos]
+        return 0, 2
+    return emin, min(emax, 99)
+
+
+def _regalo_filas(pmin: float, pmax: float) -> list:
     with _get_db() as con:
-        rows = con.execute(
+        return con.execute(
             """SELECT deal_id AS id, titulo, tienda, tipo, precio AS precio_actual, precio_original,
                       descuento_pct, imagen_url, url_afiliado AS url_affiliate,
                       COALESCE(categoria,'') AS categoria, COALESCE(deal_score,0) AS deal_score,
@@ -5337,46 +5635,62 @@ def _regalo_candidatos(b: RegaloBody) -> list[dict]:
                  AND COALESCE(imagen_url,'') != '' AND COALESCE(categoria,'') != 'reacondicionados'
                ORDER BY deal_score DESC, publicado_en DESC LIMIT 6000""",
             (max(pmin, 5), pmax)).fetchall()
+
+
+def _regalo_candidatos(b: RegaloBody, filas: list | None = None) -> list[dict]:
+    """Preselección SIN IA: ofertas vivas con foto, dentro del presupuesto, APTAS para el
+    segmento (mapa de coherencia, _rg_apto), ordenadas por gustos y estilo, variadas
+    (tope por tienda, por tipo y una por modelo). `filas` permite reutilizar la consulta
+    (scripts/regalo_mapa.py pasa miles de rutas)."""
+    pmin, pmax = _REGALO_PRESUPUESTO.get(b.presupuesto) or _regalo_rango(b.presupuesto, (0, 3000))
+    emin, emax = _regalo_edades(b)
+    seg = _regalo_segmento(b.ocasion, b.para, b.plural, emin, emax)
+    gustos = [g for g in b.gustos if g in _REGALO_GUSTOS] if seg != "bebe" else []
+    if seg == "hogar":                   # regalo para una casa: estos cuentan siempre
+        gustos += [g for g in ("hogar", "cocina", "cafe") if g not in gustos]
+    genero = b.genero if b.genero in ("hombre", "mujer") and not b.plural else ""
+    boost = _RG_ESTILO_BOOST.get(b.estilo)
+    if filas is None:
+        filas = _regalo_filas(pmin, pmax)
     puntuados = []
-    for r in rows:
+    for r in filas:
+        precio = float(r["precio_actual"] or 0)
+        if not (max(pmin, 5) <= precio <= pmax):
+            continue
         t = r["titulo"] or ""
         cat = r["categoria"]
-        if es_nino and _REGALO_NO_NINOS.search(t):
+        c = _rg_clase(t, cat)
+        if c["no_regalo"]:
             continue
-        if _REGALO_NO_REGALO.search(t):
-            continue
-        bebe = bool(_REGALO_BEBE.search(t))
-        infantil = bebe or bool(_REGALO_INFANTIL.search(t)) or cat == "juguetes"
-        if not es_nino and not para_bebe and (bebe or (infantil and "juguetes" not in gustos
-                                                       and "juegosmesa" not in gustos)):
-            continue                     # a un adulto no se le regala un juguete de bebé
-        if para_bebe and emax <= 2 and not bebe and cat != "juguetes":
-            continue
-        if es_nino and not para_bebe and not (infantil or _NAV_VIDEOJUEGO.search(t) or cat in ("juguetes", "deportes")):
+        coinciden = [g for g in gustos if _REGALO_GUSTO_RX[g].search(t) or cat in _REGALO_GUSTOS[g][1]]
+        if not _rg_apto(seg, c, t, gustos, coinciden, genero, emin, emax):
             continue
         punt = int(r["deal_score"] or 0) + min(int(r["descuento_pct"] or 0), 80) // 4
-        coinciden = [g for g in gustos if _REGALO_GUSTO_RX[g].search(t) or cat in _REGALO_GUSTOS[g][1]]
         if gustos and not coinciden:
             punt -= 60                   # sin ningún gusto en común: solo de relleno
         punt += 35 * len(coinciden)
-        if _REGALO_TALLA.search(t):
-            punt -= 25                   # la ropa con talla es un regalo arriesgado
-        if para_bebe and bebe:
+        if boost and boost(c):
+            punt += 50
+        if c["talla"] and seg not in ("bebe", "peque", "nino"):
+            punt -= 25                   # la ropa con talla es un regalo arriesgado (de niño, no tanto)
+        if seg == "bebe" and (c["bebe"] or c["peluche"]):
             punt += 40
-        puntuados.append((punt, dict(r), coinciden))
+        puntuados.append((punt, r, coinciden))
     puntuados.sort(key=lambda x: -x[0])
     out, por_tienda, por_tipo, familias = [], {}, {}, set()
-    for punt, d, coinciden in puntuados:
-        fam = _re.sub(r"[^a-z0-9 ]", "", (d["titulo"] or "").lower())[:28]
-        tipo = _regalo_tipo(d["titulo"], d["categoria"])
-        if (fam in familias or por_tienda.get(d["tienda"], 0) >= 18
+    for punt, r, coinciden in puntuados:
+        fam = _re.sub(r"[^a-z0-9 ]", "", (r["titulo"] or "").lower())[:28]
+        tipo = _regalo_tipo(r["titulo"], r["categoria"])
+        if (fam in familias or por_tienda.get(r["tienda"], 0) >= 18
                 or por_tipo.get(tipo, 0) >= _REGALO_TIPO_MAX_CANDIDATOS):
             continue
+        d = dict(r)
         familias.add(fam)
         por_tienda[d["tienda"]] = por_tienda.get(d["tienda"], 0) + 1
         por_tipo[tipo] = por_tipo.get(tipo, 0) + 1
         d["_gustos"] = coinciden
         d["_tipo"] = tipo
+        d["_segmento"] = seg
         out.append(d)
         if len(out) >= 120:
             break
@@ -5422,7 +5736,9 @@ def _regalo_ia(b: RegaloBody, cands: list[dict]) -> dict | None:
         "regalo_para_dos": bool(b.plural),
         "edad": b.edad[:10], "genero": b.genero[:15],
         "gustos": [g for g in b.gustos if g in _REGALO_GUSTOS] or ["no lo sabe"],
-        "presupuesto_eur": b.presupuesto[:10], "estilo": b.estilo[:60],
+        "presupuesto_eur": b.presupuesto[:10],
+        "estilo": _REGALO_ESTILOS.get(b.estilo, b.estilo[:60]),
+        "es_para": _REGALO_SEGMENTOS_TXT.get(cands[0].get("_segmento", ""), ""),
     }
     lista = [{"id": f"c{i}", "producto": (d["titulo"] or "")[:110], "tienda": d["tienda"],
               "precio": round(float(d["precio_actual"] or 0), 2), "categoria": d["categoria"]}

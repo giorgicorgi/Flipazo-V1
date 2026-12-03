@@ -10043,13 +10043,15 @@
       bricolaje: ["🛠️", "Bricolaje"], jardin: ["🌱", "Jardín y terraza"]
     };
     var GUSTOS = {
+      peque: ["juguetes", "juegosmesa", "lectura", "musica", "deporte", "mascotas"],      // 3-5: sin pantallas
       nino:  ["juguetes", "juegosmesa", "videojuegos", "deporte", "lectura", "musica", "mascotas"],
       nino10:["videojuegos", "juguetes", "juegosmesa", "deporte", "tecnologia", "lectura", "musica", "mascotas"],
       teen:  ["videojuegos", "tecnologia", "musica", "deporte", "zapatillas", "moda", "belleza", "foto", "lectura", "juegosmesa"],
       adulto:["tecnologia", "videojuegos", "deporte", "running", "padel", "montana", "ciclismo", "fitness", "cocina", "cafe", "hogar",
               "belleza", "cuidado", "moda", "zapatillas", "relojes", "musica", "lectura", "foto", "viajes", "mascotas", "juegosmesa", "bricolaje", "jardin"],
       mayor: ["cocina", "cafe", "hogar", "lectura", "musica", "jardin", "cuidado", "tecnologia", "foto", "viajes", "relojes", "juegosmesa", "bricolaje", "mascotas"],
-      casa:  ["cocina", "cafe", "hogar", "tecnologia", "jardin", "bricolaje", "musica", "viajes", "mascotas"]
+      casa:  ["cocina", "cafe", "hogar", "tecnologia", "jardin", "bricolaje", "musica", "viajes", "mascotas"],
+      dos:   ["cocina", "cafe", "hogar", "viajes", "musica", "tecnologia", "juegosmesa", "foto", "jardin", "lectura", "montana"]
     };
 
     var st = { paso: 0, r: { gustos: [] }, cargando: false };
@@ -10068,13 +10070,33 @@
       if (oc().edadOps || EDADES[p.edad]) return null;
       return p.edad;                       // padre 40-75, abuela 65-95, bebé 0-2…
     }
-    function edadOps() { var p = rec(); if (!p) return null; if (oc().edad) return null; if (oc().edadOps) return EDADES[oc().edadOps]; return EDADES[p.edad] || null; }
+    function edadOps() {
+      var p = rec(); if (!p) return null; if (oc().edad) return null; if (oc().edadOps) return EDADES[oc().edadOps];
+      var ops = EDADES[p.edad] || null;
+      // En un amigo invisible no participa un bebé
+      if (ops && oc().amigoInv) ops = ops.filter(function (o) { return o[0] !== "0-2"; });
+      return ops;
+    }
     function edadRango() {                 // [min, max] de la edad elegida o fijada
       var v = edadFija() || st.r.edad || ""; var m = /^(\d+)-(\d+)$/.exec(v); if (m) return [+m[1], +m[2]];
       m = /^(\d+)\+$/.exec(v); return m ? [+m[1], 99] : [18, 99];
     }
-    function esBebe() { var p = rec(); return !!(p && (p.bebe || edadRango()[1] <= 2)); }
-    function esNino() { return edadRango()[1] <= 13 && !esBebe(); }
+    // Segmento: decide qué se pregunta, qué gustos y estilos se ofrecen y qué productos
+    // son aptos. Es el MISMO mapa que el servidor (_regalo_segmento / _rg_apto en api.py);
+    // rgMapa() enumera todas las rutas y scripts/regalo_mapa.py comprueba que encajan.
+    function segmento() {
+      if (oc().hogar) return "hogar";
+      var p = rec() || {}, r = edadRango();
+      if (p.bebe || st.r.ocasion === "nacimiento" || st.r.ocasion === "bautizo" || r[1] <= 2) return "bebe";
+      if (r[1] <= 5) return "peque";
+      if (r[1] <= 9) return "nino";
+      if (r[1] <= 13) return "preteen";
+      if (r[1] <= 17) return "teen";
+      if (p.pl) return "dos";
+      return r[0] >= 60 ? "mayor" : "adulto";
+    }
+    function esBebe() { return !!rec() && segmento() === "bebe"; }
+    function esNino() { var s = segmento(); return !!rec() && (s === "peque" || s === "nino" || s === "preteen"); }
     function genero() { var p = rec(); return (p && p.g) || st.r.genero || ""; }
     function nom() { var p = rec(); return p ? p.nom : "esa persona"; }
     function Nom() { var n = nom(); return n.charAt(0).toUpperCase() + n.slice(1); }
@@ -10089,13 +10111,8 @@
     }
 
     function gustosLista() {
-      if (oc().hogar) return GUSTOS.casa;
-      var r = edadRango();
-      if (r[1] <= 9) return GUSTOS.nino;
-      if (r[1] <= 13) return GUSTOS.nino10;
-      if (r[1] <= 17) return GUSTOS.teen;
-      if (r[0] >= 60) return GUSTOS.mayor;
-      return GUSTOS.adulto;
+      return { hogar: GUSTOS.casa, peque: GUSTOS.peque, nino: GUSTOS.nino, preteen: GUSTOS.nino10, teen: GUSTOS.teen,
+               dos: GUSTOS.dos, mayor: GUSTOS.mayor, adulto: GUSTOS.adulto }[segmento()] || [];
     }
 
     // ── Los pasos (cada uno sabe si aplica y cómo preguntar) ──
@@ -10151,15 +10168,62 @@
           return "¿Qué crees que " + (esPl() ? "les" : "le") + " haría más ilusión?";
         },
         ops: function () {
-          if (esBebe()) return [["Un juguete o un peluche para el bebé", "🧸", "Un juguete o un peluche"], ["Algo práctico para los papás", "🍼", "Algo práctico para los papás"], ["Un detalle bonito de recuerdo", "✨", "Un detalle de recuerdo"]];
-          if (esNino()) return [["Algo para jugar y divertirse", "🎉", "Algo para jugar"], ["Algo para aprender o crear", "🧠", "Algo para aprender o crear"], ["Algo para moverse o jugar fuera", "⚽", "Algo para moverse"], ["", "✨", "Me da igual"]];
-          if (esYo()) return [["Algo útil para el día a día", "🧰", "Algo útil para el día a día"], ["Un capricho de marca", "💎", "Un capricho que me apetece"], ["Algo original", "💡", "Algo distinto, original"], ["", "✨", "Me da igual"]];
-          return [["Algo práctico para el día a día", "🧰", "Algo práctico, que use a diario"], ["Algo original que sorprenda", "💡", "Algo original, que sorprenda"],
-                  ["Un capricho de marca", "💎", "Un capricho de marca"], ["", "✨", "Me da igual"]];
+          if (esBebe()) return [["juguete", "🧸", "Un juguete o un peluche"], ["papas", "🍼", "Algo práctico para los papás"], ["recuerdo", "✨", "Un detalle de recuerdo"]];
+          if (esNino()) return [["jugar", "🎉", "Algo para jugar"], ["aprender", "🧠", "Algo para aprender o crear"], ["moverse", "⚽", "Algo para moverse"], ["", "✨", "Me da igual"]];
+          if (esYo()) return [["util", "🧰", "Algo útil para el día a día"], ["capricho", "💎", "Un capricho que me apetece"], ["original", "💡", "Algo distinto, original"], ["", "✨", "Me da igual"]];
+          if (segmento() === "hogar") return [["practico", "🧰", "Algo práctico para la casa"], ["original", "💡", "Algo original, que sorprenda"], ["capricho", "💎", "Un capricho de marca"], ["", "✨", "Me da igual"]];
+          return [["practico", "🧰", "Algo práctico, que use a diario"], ["original", "💡", "Algo original, que sorprenda"],
+                  ["capricho", "💎", "Un capricho de marca"], ["", "✨", "Me da igual"]];
         } }
       // El estilo es la última pregunta: elegirlo lanza la búsqueda
     ];
     function visibles() { return PASOS.filter(function (p) { return !p.aplica || p.aplica(); }); }
+
+    function cuerpoBusqueda() {
+      var p = rec() || {};
+      return {
+        ocasion: st.r.ocasion || "", para: rk() || "", quien: p.desc || "", plural: !!p.pl,
+        edad: edadFija() || st.r.edad || "", genero: genero(), gustos: esBebe() ? [] : st.r.gustos.slice(),
+        presupuesto: st.r.presupuesto || "libre", estilo: st.r.estilo || ""
+      };
+    }
+
+    // Mapa de TODAS las rutas del cuestionario: recorre los pasos con las mismas reglas
+    // que ve el usuario (qué aplica, qué opciones salen) y devuelve, por ruta, las
+    // preguntas hechas, el segmento y el cuerpo que se mandaría al buscador. Los gustos se
+    // anotan (qué se ofrece) sin combinarlos; el presupuesto, el más amplio, salvo
+    // rgMapa({presupuestos: true}). Lo usa scripts/regalo_mapa.py.
+    window.rgMapa = function (opc) {
+      opc = opc || {};
+      var guarda = JSON.stringify(st.r), pasoAnt = st.paso, rutas = [];
+      function sigue(i, ruta, preguntas) {
+        if (i >= PASOS.length) {
+          rutas.push({ ruta: ruta.slice(), preguntas: JSON.parse(JSON.stringify(preguntas)),
+                       segmento: segmento(), cuerpo: cuerpoBusqueda() });
+          return;
+        }
+        var p = PASOS[i];
+        if (p.aplica && !p.aplica()) return sigue(i + 1, ruta, preguntas);
+        var ops = p.ops();
+        preguntas.push({ id: p.id, q: p.q(), sub: p.sub ? p.sub() : "", ops: ops.map(function (o) { return [o[0], o[2]]; }) });
+        if (p.tipo === "varios") {
+          st.r.gustos = [];
+          sigue(i + 1, ruta.concat([p.id]), preguntas);
+        } else {
+          var vals = ops.map(function (o) { return o[0]; });
+          if (p.id === "presupuesto" && !opc.presupuestos) vals = vals.slice(-1);
+          vals.forEach(function (v) {
+            st.r[p.id] = v;
+            sigue(i + 1, ruta.concat([p.id + "=" + v]), preguntas);
+            delete st.r[p.id];
+          });
+        }
+        preguntas.pop();
+      }
+      try { st.r = { gustos: [] }; sigue(0, [], []); }
+      finally { st.r = JSON.parse(guarda); st.paso = pasoAnt; }
+      return rutas;
+    };
 
     function pintar() {
       var vs = visibles();
@@ -10224,13 +10288,7 @@
       $("js-rg-body").innerHTML = '<div class="rg-cargando"><span class="rg-cargando__regalo" aria-hidden="true">🎁</span>' +
         '<p class="rg-cargando__msg" id="js-rg-msg" aria-live="polite">' + msgs[0] + "</p></div>";
       var k = 0, t = setInterval(function () { var m = $("js-rg-msg"); if (!m) return clearInterval(t); k = (k + 1) % msgs.length; m.textContent = msgs[k]; }, 1600);
-      var p = rec() || {}, gustos = st.r.gustos.slice();
-      if (esBebe() && /juguete/i.test(st.r.estilo || "")) gustos = ["juguetes"];
-      var cuerpo = {
-        ocasion: st.r.ocasion || "", para: rk() || "", quien: p.desc || "", plural: !!p.pl,
-        edad: edadFija() || st.r.edad || "", genero: genero(), gustos: gustos,
-        presupuesto: st.r.presupuesto || "libre", estilo: st.r.estilo || ""
-      };
+      var cuerpo = cuerpoBusqueda();
       try { localStorage.setItem("flipazo_regalo_ultimo", JSON.stringify(cuerpo)); } catch (x) {}
       fetch(API_BASE + "/api/regalo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })
         .then(function (res) { return res.ok ? res.json() : Promise.reject(res.status); })
@@ -10253,7 +10311,11 @@
       var para = esYo() ? "para ti" : (esPl() ? "para " + nom() : "para " + nom());
       var titulo = d.resumen || ("Ideas de regalo " + para);
       body.innerHTML = '<p class="rg-res-t">' + e(titulo) + "</p>" +
-        '<p class="rg-res-s">' + lista.length + " chollos de verdad, con al menos un 40 % de descuento" + (d.ia ? ", elegidos " + para + "." : ".") + "</p>" +
+        '<p class="rg-res-s">' + (lista.length === 1 ? "1 chollo de verdad" : lista.length + " chollos de verdad") +
+          ", con al menos un 40 % de descuento" + (d.ia ? (lista.length === 1 ? ", elegido " : ", elegidos ") + para + "." : ".") + "</p>" +
+        // Pocos resultados (3-5 años, bebés…): se dice por qué en vez de rellenar con lo que no encaja
+        (lista.length < 4 ? '<p class="rg-res-s">Ahora mismo no hay más que encajen de verdad. Preferimos enseñarte pocos a proponer algo que no ' +
+          (esYo() ? "te" : (esPl() ? "les" : "le")) + " pega; entran ofertas nuevas cada hora.</p>" : "") +
         '<div class="rg-grid">' + lista.map(function (x) {
           return '<a class="rg-card" href="' + API_BASE + "/r/" + encodeURIComponent(x.id) + '?canal=regalo" target="_blank" rel="noopener sponsored">' +
             '<span class="rg-card__img"><img src="' + e(img(x.imagen_url)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
