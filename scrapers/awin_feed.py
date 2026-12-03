@@ -326,13 +326,19 @@ def fetch_awin_productos(
         # Prueba de vida de lo que tenemos publicado (scrapers/vivas.py): precio de hoy,
         # o 0 si el feed lo da agotado. Solo las ofertas vivas: un índice pequeño.
         from scrapers import vivas as _vivas
-        _pub = {_vivas.clave_awin(u) for u in _vivas.publicadas("%", "%awin1.com%")} - {""}
+        _pub = {}                     # aw_product_id → id del comercio (m= del enlace)
+        for _u in _vivas.publicadas("%", "%awin1.com%"):
+            _mm = re.search(r"[?&]m=(\d+)", _u)
+            if _vivas.clave_awin(_u):
+                _pub[_vivas.clave_awin(_u)] = _mm.group(1) if _mm else ""
         _vivo: dict = {}
+        _comercios_leidos: set = set()
 
         for row in _todas_las_filas():
             tienda = _MERCHANT_MAP.get((row.get("merchant_name") or "").strip())
             if not tienda:
                 continue
+            _comercios_leidos.add((row.get("merchant_id") or "").strip())
             _apid = (row.get("aw_product_id") or "").strip()
             if _apid in _pub:
                 _st = (row.get("in_stock") or "").strip().lower() in ("1", "yes", "true", "y")
@@ -423,6 +429,10 @@ def fetch_awin_productos(
 
         # Un feed truncado no dice nada de lo que no llegó a leerse: no se guarda
         if not ultimo_fetch_truncado:
+            # Publicado y ya fuera del feed de SU comercio (que sí llegó): retirado
+            for _p, _m in _pub.items():
+                if _p not in _vivo and _m and _m in _comercios_leidos:
+                    _vivo[_p] = 0
             _vivas.guardar("awin", _vivo)
 
         # ── Registrar histórico ECI/Brico + podar antiguo ──────────────────────

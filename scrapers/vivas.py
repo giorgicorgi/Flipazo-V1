@@ -12,11 +12,12 @@ un índice PEQUEÑO, solo con las ofertas que tenemos publicadas y vivas:
     clave de la oferta → precio de hoy  (0 = en el feed pero agotada)
 
     awin       clave: p= del enlace pclick de AWIN (= aw_product_id)
-    esdemarca  clave: URL del producto (va en el url= del enlace de Tradedoubler)
+    esdemarca  clave: número del producto en su URL (va en el url= del enlace de Tradedoubler)
 
-api.py lo lee (prueba_de_vida) para confirmar ofertas y, en el asistente de regalos y el
-banner de Navidad, enseñar solo lo confirmado. Que una oferta NO esté en el índice no
-la expira: solo queda sin confirmar.
+api.py lo lee para confirmar ofertas y, en el asistente de regalos y el banner de
+Navidad, enseñar solo lo confirmado. Que una oferta NO esté en el índice no la expira
+(queda sin confirmar); con 0 —agotada, o publicada y ya fuera de un feed que llegó
+entero— sí.
 """
 import gzip
 import json
@@ -38,11 +39,18 @@ def clave_awin(url: str) -> str:
     return m.group(1) if m else ""
 
 
+def clave_url(url_producto: str) -> str:
+    """Identificador de un producto por su URL: el número final ("…-3249827.html"), que
+    no cambia aunque cambie el texto de la URL; si no lo hay, la URL sin parámetros."""
+    m = re.search(r"-(\d{5,})\.html", url_producto or "")
+    return m.group(1) if m else (url_producto or "").split("?")[0]
+
+
 def clave_esdemarca(url: str) -> str:
-    """URL del producto dentro de clk.tradedoubler.com/click?...&url=<producto>."""
+    """Clave del producto dentro de clk.tradedoubler.com/click?...&url=<producto>."""
     try:
         q = urllib.parse.parse_qs(urllib.parse.urlparse(url or "").query)
-        return urllib.parse.unquote(q.get("url", [""])[0]).split("?")[0]
+        return clave_url(urllib.parse.unquote(q.get("url", [""])[0]))
     except Exception:
         return ""
 

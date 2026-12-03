@@ -505,6 +505,13 @@ def _filtrar_esdemarca(raw: list[dict], precio_minimo: float, precio_maximo: flo
                 product_url = urllib.parse.unquote(raw_url[idx + 4 : -1])
             else:
                 product_url = raw_url
+            # Esdemarca mete la fecha del día en utm_campaign (…&utm_campaign=2026_06_17) y
+            # la URL es el identificador del deal: el mismo producto era una oferta NUEVA
+            # cada día. El 3-dic-2026 había 8.909 vivas para 764 productos (un jersey,
+            # 153 veces desde junio, siempre "Hace 1 h"). Sin esa fecha, el id es estable.
+            _p = urllib.parse.urlsplit(product_url)
+            product_url = urllib.parse.urlunsplit(_p._replace(query=urllib.parse.urlencode(
+                [(k, v) for k, v in urllib.parse.parse_qsl(_p.query) if k != "utm_campaign"])))
 
             titulo_out = (
                 f"{brand} {titulo}" if brand.lower() not in titulo_lower else titulo
@@ -988,13 +995,21 @@ def _vivas_esdemarca(raw: list[dict]) -> None:
             raw_url = off.get("productUrl", "")
             i = raw_url.rfind("url(")
             url = urllib.parse.unquote(raw_url[i + 4:-1]) if i != -1 and raw_url.endswith(")") else raw_url
-            url = url.split("?")[0]
-            if url not in pub:
+            k = vivas.clave_url(url)
+            if k not in pub:
                 continue
             disp = (off.get("availability") or "").lower().replace("_", " ")
             ph = off.get("priceHistory") or []
             precio = _parse_precio((ph[0].get("price") or {}).get("value") if ph else None)
-            indice[url] = precio if disp in ("in stock", "available", "en stock") else 0
+            if precio and disp in ("in stock", "available", "en stock"):
+                indice[k] = min(precio, indice.get(k) or precio)      # varias tallas: la más barata
+            else:
+                indice.setdefault(k, 0)
+        # El feed es el catálogo COMPLETO (~65.000 productos): lo publicado que ya no está
+        # se ha dejado de vender. Solo si el feed llegó entero (un feed a medias no dice nada).
+        if len(raw) >= 30_000:
+            for k in pub - set(indice):
+                indice[k] = 0
         vivas.guardar("esdemarca", indice)
     except Exception as e:
         print(f"   ⚠️  prueba de vida Esdemarca: {e}")

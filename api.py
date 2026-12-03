@@ -934,6 +934,59 @@ def _precio_en_historial(url_afiliado: str, tienda: str, dias: int = 3, pid: str
         return None
 
 
+def _sigue_chollo(precio: float, precio_original) -> bool:
+    """¿Sigue siendo un −40% real contra el precio de referencia? Si un chollo sube de
+    51,24 a 53,95 € y el "antes" es 90 €, sigue siendo un −40%: se corrige el precio en
+    vez de expirarlo (Columbia Peakfreak, 3-dic-2026)."""
+    try:
+        po = float(precio_original or 0)
+        return po > 0 and (1 - float(precio) / po) * 100 >= 40
+    except (TypeError, ValueError, ZeroDivisionError):
+        return False
+
+
+def _clave_producto(url: str) -> str | None:
+    """Mismo producto, aunque se publicara con otro enlace: product(fid-id) de TD, número
+    de producto en la URL (Esdemarca…), p= de AWIN, ASIN, pca= de Decathlon."""
+    from scrapers import vivas
+    url = url or ""
+    m = _TD_PID_RE.search(url)
+    if m:
+        return f"td:{m.group(1)}-{m.group(2)}"
+    if "tradedoubler.com" in url:
+        k = vivas.clave_esdemarca(url)
+        return f"url:{k}" if k else None
+    if "awin1.com" in url:
+        k = vivas.clave_awin(url)
+        return f"awin:{k}" if k else None
+    m = _re.search(r"/dp/([A-Z0-9]{10})", url) or _re.search(r"pca=(\d+)", url)
+    return f"id:{m.group(1)}" if m else None
+
+
+def _dedup_vivas() -> int:
+    """Un producto, una oferta viva: si está publicado varias veces (Esdemarca republicaba
+    cada día el mismo), se queda la copia más reciente y las demás se expiran."""
+    with _get_db() as con:
+        filas = con.execute("SELECT deal_id, tienda, url_afiliado FROM deals_publicados "
+                            "WHERE COALESCE(expirado,0) = 0 ORDER BY publicado_en DESC").fetchall()
+        vistos, repes = set(), []
+        for did, tienda, url in filas:
+            k = _clave_producto(url)
+            if not k:
+                continue
+            if (tienda, k) in vistos:
+                repes.append(did)
+            else:
+                vistos.add((tienda, k))
+        if repes:
+            ahora = datetime.now(timezone.utc).isoformat()
+            con.executemany("UPDATE deals_publicados SET expirado = 1, precio_verificado_en = ? WHERE deal_id = ?",
+                            [(ahora, d) for d in repes])
+            con.commit()
+            print(f"🧹 Duplicados: {len(repes)} copias del mismo producto expiradas (queda la más reciente)")
+    return len(repes)
+
+
 def _revisar_vigente(con, deal: dict, web: bool = True, dias: int | None = None) -> str:
     """Revisión recurrente de una oferta viva. Devuelve 'expirado', 'subio', 'bajo' o 'igual'.
 
@@ -962,7 +1015,7 @@ def _revisar_vigente(con, deal: dict, web: bool = True, dias: int | None = None)
                   or _precio_en_historial(url, tienda, dias or 3, deal.get("hist_pid") or ""))
 
     if precio_act and precio_act > 0 and mostrado > 0:
-        if precio_act > primero * _VERIFIER_SUBIDA_TOL:
+        if precio_act > primero * _VERIFIER_SUBIDA_TOL and not _sigue_chollo(precio_act, deal.get("precio_original")):
             con.execute(
                 "UPDATE deals_publicados SET expirado = 1, precio_verificado = ?, "
                 "precio_verificado_en = ? WHERE deal_id = ?", (precio_act, ahora, deal_id))
@@ -1062,7 +1115,7 @@ def _verificar_recientes() -> dict:
                 mostrado = float(d["precio"] or 0)
                 primero = float(d["precio_publicado"] or 0) or mostrado
                 ts = ahora.isoformat()
-                if act > primero * _VERIFIER_SUBIDA_TOL:
+                if act > primero * _VERIFIER_SUBIDA_TOL and not _sigue_chollo(act, d.get("precio_original")):
                     con.execute("UPDATE deals_publicados SET expirado = 1, precio_verificado = ?, "
                                 "precio_verificado_en = ? WHERE deal_id = ?", (act, ts, d["deal_id"]))
                     cuenta["expirado"] += 1
@@ -1121,6 +1174,10 @@ def _price_verifier_loop() -> None:
     """Loop daemon: ejecuta una pasada de verificación cada _VERIFIER_INTERVAL_S."""
     time.sleep(_VERIFIER_FIRST_DELAY_S)
     while True:
+        try:
+            _dedup_vivas()
+        except Exception as e:
+            print(f"❌ Duplicados error: {e}")
         try:
             _verificar_navidad()
         except Exception as e:

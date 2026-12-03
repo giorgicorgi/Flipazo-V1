@@ -6007,10 +6007,19 @@
         grid.innerHTML = _renderWithDivider(gridDeals);
         updateSchemaMarkup();
       } else if (gridDeals.length > 0) {
-        // Hasta llenar la tanda visible; lo demás, a la cola del scroll.
-        const hueco = _gridResto.length ? 0 : Math.max(0, _gridTope - grid.childElementCount);
-        if (hueco > 0) grid.insertAdjacentHTML("beforeend", gridDeals.slice(0, hueco).map(renderDeal).join(""));
-        if (gridDeals.length > hueco) _gridResto = _gridResto.concat(gridDeals.slice(hueco));
+        if (!isCatFilter && !_gridResto.length) {
+          // Sin filtros llega página a página (24): se pinta entera. Antes pasaba por el
+          // tope de la tanda (48) y desde la 3ª página iba a la cola SIN pintarse; con el
+          // final del listado aún a la vista no había otro aviso del scroll y el listado
+          // se quedaba parado en 48 tarjetas (3-dic-2026).
+          grid.insertAdjacentHTML("beforeend", gridDeals.map(renderDeal).join(""));
+          _gridTope = grid.childElementCount;
+        } else {
+          // Con filtro (llega todo el catálogo): hasta llenar la tanda; lo demás, a la cola.
+          const hueco = _gridResto.length ? 0 : Math.max(0, _gridTope - grid.childElementCount);
+          if (hueco > 0) grid.insertAdjacentHTML("beforeend", gridDeals.slice(0, hueco).map(renderDeal).join(""));
+          if (gridDeals.length > hueco) _gridResto = _gridResto.concat(gridDeals.slice(hueco));
+        }
       }
       if (_refrescar || (currentOffset / limit) % 10 === 0) updateCount();
       if (_refrescar) buildStoreBar();
@@ -6030,6 +6039,21 @@
 
     showLoading(false);
     isLoading = false;
+    _seguirSiVisible();
+  }
+
+  // El scroll infinito depende de que el final del listado ENTRE en pantalla: si tras
+  // pintar o cargar sigue a la vista (una página que se queda sin tarjetas por "Ocultar
+  // expiradas", una tanda corta…), el navegador no vuelve a avisar y el listado se para.
+  // Así que, mientras el final se vea, se sigue: primero la cola, luego otra página.
+  function _seguirSiVisible() {
+    requestAnimationFrame(() => {
+      if (_scrollingToBottom || _mhomeActive || searchQuery || isLoading) return;
+      const s = document.getElementById("js-sentinel");
+      if (!s || s.getBoundingClientRect().top > window.innerHeight + 300) return;
+      if (_gridPintarMas()) _seguirSiVisible();
+      else if (hasMore) loadMore();
+    });
   }
 
   // ── Poll nuevos deals ─────────────────────────────────────────
@@ -6417,7 +6441,7 @@
   new IntersectionObserver(
     entries => {
       if (!entries[0].isIntersecting || _scrollingToBottom || _mhomeActive) return;
-      if (!_gridPintarMas()) loadMore();
+      if (_gridPintarMas()) _seguirSiVisible(); else loadMore();
     },
     { rootMargin: "300px" }
   ).observe(document.getElementById("js-sentinel"));
@@ -10204,7 +10228,7 @@
       function sigue(i, ruta, preguntas) {
         if (i >= PASOS.length) {
           rutas.push({ ruta: ruta.slice(), preguntas: JSON.parse(JSON.stringify(preguntas)),
-                       segmento: segmento(), cuerpo: cuerpoBusqueda() });
+                       segmento: segmento(), cuerpo: cuerpoBusqueda(), destinatario: (rec() || {}).t || "" });
           return;
         }
         var p = PASOS[i];
