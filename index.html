@@ -3733,24 +3733,21 @@
     .bf--nav .bf__tile--hero > *:not(.bf__glow):not(.nav__nieve) { position: relative; }
     @media (max-width: 767px) {
       .bf--nav { padding-top: 6px; }
-      .nav__tabs { padding: 0 14px 8px; }
-      .nav__tab { font-size: 13px; padding: 9px 14px; }
       /* "de Navidad" ocupa todo el ancho: los juguetes flotando no caben al lado
          del título como en Black Friday y empujaban el botón fuera de la tarjeta */
       .bf--nav .bf__tile--hero > .bf__stack { display: none; }
       .bf--nav .bf__title { font-size: 40px; }
       .nav__cuenta { margin-top: auto; }
     }
-    .nav__tabs { display: flex; gap: 8px; padding: 0 2px 10px; overflow-x: auto; scrollbar-width: none; }
-    .nav__tabs::-webkit-scrollbar { display: none; }
-    .nav__tab {
-      flex: none; border: 1px solid var(--border, #E5E7EB); background: var(--card-bg, #fff); color: var(--ink, #111);
-      font: 800 14px/1 var(--sans); padding: 10px 16px; border-radius: 999px; cursor: pointer;
-      transition: background .2s ease, color .2s ease, border-color .2s ease;
+    /* Un color por categoría, en el mismo carril: juguetes rojo, tecnología azul, moda
+       oro y deporte verde. La etiqueta de arriba dice de qué categoría es cada tarjeta. */
+    .bf--nav .bf__tile--azul  { background: linear-gradient(160deg, #2563EB 0%, #1E40AF 100%); }
+    .bf--nav .bf__tile--verde { background: linear-gradient(160deg, #0E9F6E 0%, #0B6B4B 100%); }
+    .nav__cat {
+      align-self: flex-start; font: 800 11px/1 var(--sans); letter-spacing: .07em; text-transform: uppercase;
+      background: rgba(255,255,255,.18); padding: 5px 9px; border-radius: 999px; margin-bottom: 8px;
     }
-    .nav__tab--on { background: #0B2A20; border-color: #0B2A20; color: #fff; }
-    @media (hover: hover) { .nav__tab:not(.nav__tab--on):hover { border-color: #0B2A20; } }
-    .nav__track--cargando { opacity: .45; transition: opacity .2s ease; }
+    .bf--nav .bf__tile--oro .nav__cat { background: rgba(0,0,0,.12); }
     @media (prefers-reduced-motion: reduce) { .nav__nieve { display: none; } }
   </style>
   <section class="bf" id="js-bf" hidden aria-label="Black Friday en Flipazo">
@@ -3762,12 +3759,6 @@
   </section>
 
   <section class="bf bf--nav" id="js-nav" hidden aria-label="Regalos de Navidad">
-    <div class="nav__tabs" role="tablist" aria-label="Tipo de regalo">
-      <button class="nav__tab nav__tab--on" type="button" role="tab" aria-selected="true" data-tema="juguetes" onclick="_navPestana('juguetes')">🧸 Juguetes</button>
-      <button class="nav__tab" type="button" role="tab" aria-selected="false" data-tema="tecnologia" onclick="_navPestana('tecnologia')">🎧 Tecnología</button>
-      <button class="nav__tab" type="button" role="tab" aria-selected="false" data-tema="moda" onclick="_navPestana('moda')">👟 Moda</button>
-      <button class="nav__tab" type="button" role="tab" aria-selected="false" data-tema="deportes" onclick="_navPestana('deportes')">🎾 Deportes</button>
-    </div>
     <div class="bf__wrap">
       <button class="bf__arrow bf__arrow--prev" type="button" aria-label="Anterior" hidden onclick="_navScroll(-1)">‹</button>
       <div class="bf__track" id="js-nav-track"></div>
@@ -5341,8 +5332,16 @@
     try { localStorage.setItem("flipazo_intro_v2", "1"); sessionStorage.setItem("flipazo_intro_closed", "1"); } catch {}
   }
 
+  // Temporada navideña (29-nov → Reyes): manda el banner de regalos y el de bienvenida
+  // no sale (lo pidió el usuario el 4-dic-2026). Como nunca se llega a enseñar, tampoco
+  // se marca como visto: después de Reyes vuelve a salir a quien no lo haya visto.
+  function _temporadaNavidad() {
+    const n = Date.now();
+    return n >= Date.parse("2026-11-29T00:00:00+01:00") && n < Date.parse("2027-01-07T00:00:00+01:00");
+  }
+
   function _shouldShowIntro() {
-    return !_introDismissed && activeCategory === "todas" && !searchQuery && !activeStore && !activeLowCost && !_fselActivo();
+    return !_introDismissed && !_temporadaNavidad() && activeCategory === "todas" && !searchQuery && !activeStore && !activeLowCost && !_fselActivo();
   }
 
   function dismissIntroHero() {
@@ -8132,11 +8131,17 @@
   var _NAV_INI = Date.parse("2026-11-29T00:00:00+01:00");
   var _NAV_FIN = Date.parse("2027-01-07T00:00:00+01:00");   // Reyes incluido
   var _NAV_NOCHEBUENA = Date.parse("2026-12-24T00:00:00+01:00");
-  var _navCache = {}, _navPidiendo = {}, _navTema = "juguetes", _navPintado = "", _navPools = {};
+  var _navCache = {}, _navPidiendo = {}, _navPintado = false, _navPools = {};
   var _navVisible = false, _navObs = null, _navTimer = 0;
 
-  // Cuatro escaparates de regalos en el mismo sitio, con pestañas (30-nov). Cada
-  // pestaña pide sus productos a /api/deals/navidad?tema=… la primera vez que se abre.
+  // Cuatro categorías de regalos en UN solo carril horizontal (4-dic-2026; antes eran
+  // pestañas): cada tarjeta lleva el color y la etiqueta de su categoría y se alternan,
+  // para que desde el principio se vea que hay juguetes, tecnología, moda y deporte.
+  // Cada categoría pide sus productos a /api/deals/navidad?tema=…
+  var _NAV_CATS = ["juguetes", "tecnologia", "moda", "deportes"];
+  var _NAV_TONO = { juguetes: " bf__tile--red", tecnologia: " bf__tile--azul", moda: " bf__tile--oro", deportes: " bf__tile--verde" };
+  var _NAV_ETQ  = { juguetes: "🧸 Juguetes", tecnologia: "🎧 Tecnología", moda: "👟 Moda", deportes: "🎾 Deporte" };
+  var _NAV_POR_CAT = 5;          // tarjetas por categoría como máximo
   var _NAV_PESTANAS = {
     juguetes: {
       eyebrow: "Juguetes para regalar", go: "mhomeCat('juguetes')", cta: "Ver todos los juguetes",
@@ -8201,8 +8206,7 @@
   };
 
   function _navDebeVerse() {
-    const n = Date.now();
-    return n >= _NAV_INI && n < _NAV_FIN && shouldShowHero() && !_paraTiView;
+    return _temporadaNavidad() && shouldShowHero() && !_paraTiView;
   }
 
   function _navPedir(tema) {
@@ -8212,20 +8216,21 @@
       .then(r => r.ok ? r.json() : [])
       .then(d => { _navCache[tema] = Array.isArray(d) ? d : []; })
       .catch(() => { _navCache[tema] = []; })
-      .finally(() => { _navPidiendo[tema] = false; if (tema === _navTema) _navUpdate(); });
+      .finally(() => { _navPidiendo[tema] = false; _navUpdate(); });
   }
 
   function _navUpdate() {
     const el = document.getElementById("js-nav");
     if (!el) return;
     if (!_navDebeVerse()) { el.hidden = true; return; }
-    const deals = _navCache[_navTema];
-    if (!deals) { _navPedir(_navTema); return; }
-    // Si la 1ª pestaña viene casi vacía (API caída), no se enseña la sección
-    if (deals.length < 8 && !_navPintado) { el.hidden = true; return; }
+    const faltan = _NAV_CATS.filter(c => !_navCache[c]);
+    if (faltan.length) { faltan.forEach(_navPedir); return; }      // se pinta con las cuatro
+    // Casi vacío (API caída): no se enseña la sección
+    const total = _NAV_CATS.reduce((n, c) => n + _navCache[c].length, 0);
+    if (total < 8 && !_navPintado) { el.hidden = true; return; }
     const arriba = el.getBoundingClientRect().top < 0;
     const antes = document.documentElement.scrollHeight;
-    if (_navPintado !== _navTema) _navRender(deals);
+    if (!_navPintado) _navRender();
     if (el.hidden) el.hidden = false;
     _navArrancar();
     const delta = document.documentElement.scrollHeight - antes;
@@ -8237,11 +8242,18 @@
   // Juguetes y juegos). Se usa el mismo conjunto que pinta el banner (vivas, ≥40%, con
   // foto, el mismo test), así que lo que se ve en la tarjeta es lo que se encuentra al
   // entrar. Reutiliza la vista de resultados del buscador: título, aviso y "volver".
+  // "__todo" (botón de la tarjeta grande): los regalos de las cuatro categorías.
   function _navVerTodo(temaId) {
-    const P = _NAV_PESTANAS[_navTema], pool = _navCache[_navTema] || [];
-    const t = temaId === "__todo" ? { h: P.eyebrow.replace(/ para regalar$/, ""), test: () => true }
-                                  : P.temas.find(x => x.id === temaId);
-    if (!t) return;
+    let t, pool;
+    if (temaId === "__todo") {
+      t = { h: "Todos los regalos", test: () => true };
+      pool = _NAV_CATS.reduce((a, c) => a.concat(_navCache[c] || []), []);
+    } else {
+      const cat = _NAV_CATS.find(c => _NAV_PESTANAS[c].temas.some(x => x.id === temaId));
+      if (!cat) return;
+      t = _NAV_PESTANAS[cat].temas.find(x => x.id === temaId);
+      pool = _navCache[cat] || [];
+    }
     const vistos = new Set();
     let lista = pool.filter(d => t.test(d) && !d.expirado && !vistos.has(d.id) && vistos.add(d.id))
       .sort((a, b) => (b.deal_score || 0) - (a.deal_score || 0) || (b.descuento_pct || 0) - (a.descuento_pct || 0));
@@ -8260,20 +8272,6 @@
     document.getElementById("js-count").textContent = `${lista.length} oferta${lista.length !== 1 ? "s" : ""}`;
     const sh = document.querySelector(".section-header");
     if (sh) window.scrollTo({ top: Math.max(0, sh.getBoundingClientRect().top + window.scrollY - 90), behavior: "smooth" });
-  }
-
-  function _navPestana(tema) {
-    if (!_NAV_PESTANAS[tema] || tema === _navTema) return;
-    _navTema = tema;
-    document.querySelectorAll("#js-nav .nav__tab").forEach(b => {
-      const on = b.dataset.tema === tema;
-      b.classList.toggle("nav__tab--on", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
-    });
-    const track = document.getElementById("js-nav-track");
-    if (track) track.scrollTo({ left: 0, behavior: "instant" });
-    if (_navCache[tema]) _navRender(_navCache[tema]);
-    else { if (track) track.classList.add("nav__track--cargando"); _navPedir(tema); }
   }
 
   function _navCuenta() {
@@ -8296,56 +8294,72 @@
       `<i style="--x:${x}%;--s:${sz}px;--t:${t}s;--d:${d}s;--dx:${dx}px"></i>`).join("")}</div>`;
   }
 
-  function _navRender(deals) {
+  function _navRender() {
     const track = document.getElementById("js-nav-track");
     if (!track) return;
-    const P = _NAV_PESTANAS[_navTema];
-    const orden = _bfOrdenar(deals);
     const usados = new Set();
     _navPools = {};
+    const orden = {};
+    _NAV_CATS.forEach(c => { orden[c] = _bfOrdenar(_navCache[c] || []); });
 
-    // Tres productos flotando (de tiendas distintas si se puede), los de más %
-    const top = orden.filter(P.flota).sort((a, b) => (b.descuento_pct || 0) - (a.descuento_pct || 0));
+    // Tres productos flotando, de categorías y tiendas distintas si se puede, los de más %
+    const top = _NAV_CATS.map(c => orden[c].filter(_NAV_PESTANAS[c].flota)
+      .sort((a, b) => (b.descuento_pct || 0) - (a.descuento_pct || 0)));
     const floats = [], tiendas = new Set();
-    for (const d of top) { if (floats.length < 3 && !tiendas.has(d.tienda)) { floats.push(d); tiendas.add(d.tienda); } }
-    for (const d of top) { if (floats.length < 3 && !floats.includes(d)) floats.push(d); }
+    for (let k = 0; floats.length < 3 && k < 6; k++) {
+      for (const lista of top) {
+        const d = lista.find(x => !tiendas.has(x.tienda) && !floats.includes(x));
+        if (d && floats.length < 3) { floats.push(d); tiendas.add(d.tienda); }
+      }
+    }
     floats.forEach(d => usados.add(d.id));
 
     let i = 0;
     const tiles = [`<div class="bf__tile bf__tile--hero" style="--i:${i++}">
       <div class="bf__glow" aria-hidden="true"></div>
       ${_bfReduce ? "" : _navNieve()}
-      <span class="bf__eyebrow"><i class="bf__dot" aria-hidden="true"></i>${P.eyebrow}</span>
+      <span class="bf__eyebrow"><i class="bf__dot" aria-hidden="true"></i>Regalos para todos</span>
       <h2 class="bf__title"><span>Regalos</span><span>de Navidad</span></h2>
-      <p class="bf__lead">${P.lead}</p>
+      <p class="bf__lead">Juguetes, tecnología, moda y deporte <b>a −40% o más</b>, con el descuento contrastado con su historial.</p>
       <div class="nav__cuenta" id="js-nav-cuenta">${_navCuenta()}</div>
       <div class="bf__stack" aria-hidden="true">${floats.map((d, k) =>
         `<a class="bf__float" style="--d:${k * -1.6}s" href="${esc(d.url_affiliate)}" data-track="${esc(d.id)}" target="_blank" rel="noopener sponsored" tabindex="-1">
           ${_bfImgTag(d, true, `alt="" onerror="_bfFloatRota(this)"`)}<span class="bf__badge">−${d.descuento_pct}%</span></a>`).join("")}</div>
-      <button class="bf__cta" type="button" onclick="_navVerTodo('__todo')">${P.cta} <span aria-hidden="true">→</span></button>
+      <button class="bf__cta" type="button" onclick="_navVerTodo('__todo')">Ver todos los regalos <span aria-hidden="true">→</span></button>
     </div>`];
 
-    let n = 0;
-    for (const t of P.temas) {
-      const pool = orden.filter(t.test);
-      const salida = pool.filter(d => !usados.has(d.id)).slice(0, 4);
-      if (salida.length < 4) continue;
-      salida.forEach(d => usados.add(d.id));
-      _navPools[t.id] = { cola: pool.filter(d => !salida.includes(d)).concat(salida), ptr: 0 };
-      const maxPct = Math.max(...pool.map(d => d.descuento_pct || 0));
-      const tono = ["", " bf__tile--red", "", " bf__tile--oro"][n++ % 4];
-      const go = `_navVerTodo('${t.id}')`;
-      tiles.push(`<div class="bf__tile${tono}" style="--i:${i++}" data-tema="${t.id}">
-        <a class="bf__head" href="#" onclick="event.preventDefault();${go}">
-          <h3 class="bf__h">${t.h}</h3><span class="bf__upto">hasta −${maxPct}%</span>
-        </a>
-        <div class="bf__grid">${salida.map(_bfThumb).join("")}</div>
-        <a class="bf__more" href="#" onclick="event.preventDefault();${go}">Ver todo ›</a>
-      </div>`);
+    // Tarjetas de cada categoría (las que tengan 4 productos), y luego se alternan
+    const porCat = {};
+    for (const c of _NAV_CATS) {
+      porCat[c] = [];
+      for (const t of _NAV_PESTANAS[c].temas) {
+        if (porCat[c].length >= _NAV_POR_CAT) break;
+        const pool = orden[c].filter(t.test);
+        const salida = pool.filter(d => !usados.has(d.id)).slice(0, 4);
+        if (salida.length < 4) continue;
+        salida.forEach(d => usados.add(d.id));
+        _navPools[t.id] = { cola: pool.filter(d => !salida.includes(d)).concat(salida), ptr: 0 };
+        const maxPct = Math.max(...pool.map(d => d.descuento_pct || 0));
+        porCat[c].push({ t, salida, maxPct, c });
+      }
     }
-    track.classList.remove("nav__track--cargando");
+    for (let r = 0; r < _NAV_POR_CAT; r++) {
+      for (const c of _NAV_CATS) {
+        const x = porCat[c][r];
+        if (!x) continue;
+        const go = `_navVerTodo('${x.t.id}')`;
+        tiles.push(`<div class="bf__tile${_NAV_TONO[c]}" style="--i:${i++}" data-tema="${x.t.id}">
+          <span class="nav__cat">${_NAV_ETQ[c]}</span>
+          <a class="bf__head" href="#" onclick="event.preventDefault();${go}">
+            <h3 class="bf__h">${x.t.h}</h3><span class="bf__upto">hasta −${x.maxPct}%</span>
+          </a>
+          <div class="bf__grid">${x.salida.map(_bfThumb).join("")}</div>
+          <a class="bf__more" href="#" onclick="event.preventDefault();${go}">Ver todo ›</a>
+        </div>`);
+      }
+    }
     track.innerHTML = tiles.join("");
-    _navPintado = _navTema;
+    _navPintado = true;
     _navFlechas();
   }
 
