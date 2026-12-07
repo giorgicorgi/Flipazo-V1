@@ -38,6 +38,12 @@ def guardar(fid: str, productos: list) -> None:
             gz.write(json.dumps({"products": productos}, ensure_ascii=False).encode("utf-8"))
         os.chmod(tmp, 0o664)
         os.replace(tmp, _ruta(fid))
+        # Esta copia se pisa en cada descarga; la foto diaria (scrapers/archivo.py) no
+        try:
+            from scrapers import archivo
+            archivo.foto_td(fid, productos)
+        except Exception as e:
+            print(f"   ⚠️  td_cache: archivo fid={fid}: {e}")
     except Exception as e:
         print(f"   ⚠️  td_cache: no se pudo guardar fid={fid}: {e}")
         try:

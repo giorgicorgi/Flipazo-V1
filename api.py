@@ -1469,6 +1469,19 @@ def _ensure_schema():
             )
         """)
 
+        # Cupones retirados: se marcan, no se borran (los escribe el pipeline)
+        try:
+            if "retirada_en" not in {r[1] for r in con.execute("PRAGMA table_info(promociones)")}:
+                con.execute("ALTER TABLE promociones ADD COLUMN retirada_en TEXT")
+        except Exception as e:
+            print(f"⚠️  promociones.retirada_en: {e}")
+        # Registro de cada publicación, cambio de precio y caducidad (scrapers/archivo.py)
+        try:
+            from scrapers.archivo import asegurar_registro_publicaciones
+            asegurar_registro_publicaciones(con)
+        except Exception as e:
+            print(f"⚠️  registro de publicaciones: {e}")
+
         # Backfill precio_publicado (migración única): deals históricos toman su precio
         # actual como "primer descuento" base para la verificación a 3/7 días.
         try:
@@ -2044,7 +2057,8 @@ def get_promociones(limit: int = Query(default=40, ge=1, le=500)):
             rows = con.execute(
                 "SELECT promo_id, tienda, titulo, descripcion, codigo, url, start_date, end_date, estado "
                 "FROM promociones "
-                "WHERE (end_date   = '' OR end_date   >= ?) "
+                "WHERE retirada_en IS NULL "
+                "  AND (end_date   = '' OR end_date   >= ?) "
                 "  AND (start_date = '' OR start_date <= ?) "
                 "ORDER BY (codigo != '') DESC, tienda, capturada_en DESC "
                 "LIMIT ?",

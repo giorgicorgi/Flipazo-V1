@@ -134,10 +134,11 @@ _CARREFOUR_SKIP = re.compile(
     r"segunda mano|recambio|repuesto|consumible|resma|etiquetas|precinto|embalaje",
     re.I,
 )
-# Suelo de precio para registrar histórico (evita inflar la BD: ECI son ~967k productos).
-# A 100€ son ~246k obs/día; subir el suelo (env AWIN_HIST_PRECIO_MIN) reduce volumen.
+# Suelo de precio para registrar histórico EN LA BD (evita inflarla: ECI son ~967k productos).
+# No se pierde nada por debajo: la foto diaria de scrapers/archivo.py guarda todo el feed.
 _HIST_PRECIO_MIN = float(os.getenv("AWIN_HIST_PRECIO_MIN", "100"))
-# Conservar histórico AWIN solo N días (acota el tamaño de price_history)
+# Ventana de trabajo de price_history para las tiendas AWIN en modo histórico. Lo que sale
+# de ella está archivado (scrapers/archivo.py): antes del 7-dic-2026 se borraba sin más.
 _HIST_DIAS = 45
 # Máx. deals detectados por bajada por tienda y pasada (anti-flood en rebajas masivas)
 _MAX_DETECT_POR_TIENDA = int(os.getenv("PRICE_DROP_MAX_POR_TIENDA", "40"))
@@ -243,6 +244,7 @@ def fetch_awin_productos(
 
     temporales: list[str] = []
     abiertos: list = []
+    _foto = None
     global ultimo_fetch_truncado
     ultimo_fetch_truncado = None
 
@@ -334,8 +336,34 @@ def fetch_awin_productos(
         _vivo: dict = {}
         _comercios_leidos: set = set()
 
+        # Archivo permanente (scrapers/archivo.py): foto de hoy de TODO el feed, todas las
+        # tiendas y todos los precios, aunque a la BD solo vaya lo que hace falta para
+        # detectar bajadas. Lo podado de price_history sigue existiendo ahí.
+        from scrapers import archivo as _archivo
+        _foto = _archivo.Foto(
+            "awin",
+            ["tienda", "pid", "aw_id", "ean", "precio", "precio_antes", "pvp", "en_stock"],
+            ["tienda", "pid", "aw_id", "ean", "titulo", "marca", "categoria", "url"],
+        )
+
         for row in _todas_las_filas():
-            tienda = _MERCHANT_MAP.get((row.get("merchant_name") or "").strip())
+            _mn = (row.get("merchant_name") or "").strip()
+            tienda = _MERCHANT_MAP.get(_mn)
+            if _foto.activa:
+                try:
+                    _tf = tienda or _mn
+                    _pf = (row.get("merchant_product_id") or row.get("aw_product_id") or "").strip()[:60]
+                    _af = (row.get("aw_product_id") or "").strip()
+                    _ef = (row.get("ean") or "").strip()
+                    _foto.precio([_tf, _pf, _af, _ef, row.get("search_price") or "",
+                                  row.get("product_price_old") or "", row.get("rrp_price") or "",
+                                  row.get("in_stock") or ""])
+                    _foto.ficha([_tf, _pf, _af, _ef, (row.get("product_name") or "")[:300],
+                                 row.get("brand_name") or "",
+                                 (row.get("merchant_category") or row.get("category_name") or "")[:200],
+                                 row.get("merchant_deep_link") or ""])
+                except Exception:
+                    pass
             if not tienda:
                 continue
             _comercios_leidos.add((row.get("merchant_id") or "").strip())
@@ -427,6 +455,8 @@ def fetch_awin_productos(
                     "_modelo": _clave_modelo(titulo),
                 })
 
+        _foto.cerrar(completa=not ultimo_fetch_truncado)
+
         # Un feed truncado no dice nada de lo que no llegó a leerse: no se guarda
         if not ultimo_fetch_truncado:
             # Publicado y ya fuera del feed de SU comercio (que sí llegó): retirado
@@ -444,13 +474,17 @@ def fetch_awin_productos(
                         "VALUES (?, ?, ?, ?, ?)",
                         obs,
                     )
+                    con.commit()
+                    # La BD guarda una ventana de trabajo; lo que sale de ella se archiva
+                    # antes (scrapers/archivo.py) y, si el archivo falla, no se borra.
                     desde = (datetime.now() - timedelta(days=_HIST_DIAS)).strftime("%Y-%m-%d")
                     _ph = ",".join("?" * len(_SOLO_HISTORICO))
-                    con.execute(
-                        f"DELETE FROM price_history WHERE tienda IN ({_ph}) AND fecha < ?",
-                        (*sorted(_SOLO_HISTORICO), desde),
-                    )
-                    con.commit()
+                    if _archivo.exportar_antes_de_podar(con, sorted(_SOLO_HISTORICO), desde):
+                        con.execute(
+                            f"DELETE FROM price_history WHERE tienda IN ({_ph}) AND fecha < ?",
+                            (*sorted(_SOLO_HISTORICO), desde),
+                        )
+                        con.commit()
                 print(f"   📈 AWIN histórico ECI/Brico: {len(obs)} observaciones registradas")
             except Exception as e:
                 print(f"   ⚠️  AWIN histórico error: {e}")
@@ -482,6 +516,9 @@ def fetch_awin_productos(
         return _cache
 
     finally:
+        # Si el bucle petó a medias, la foto de hoy queda como parcial (no como buena)
+        if _foto is not None:
+            _foto.cerrar(completa=False)
         # Los .gz temporales ocupan ~110 MB entre todos: fuera pase lo que pase.
         for _gz in abiertos:
             try:

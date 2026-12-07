@@ -3046,6 +3046,12 @@ class DeduplicacionDB:
                     publicada_tg INTEGER DEFAULT 0
                 )
             """)
+            # Cupones: los que salen de la API se marcan retirados, no se borran
+            if "retirada_en" not in {r[1] for r in con.execute("PRAGMA table_info(promociones)")}:
+                con.execute("ALTER TABLE promociones ADD COLUMN retirada_en TEXT")
+            # Registro de cada publicación, cambio de precio y caducidad (scrapers/archivo.py)
+            from scrapers.archivo import asegurar_registro_publicaciones
+            asegurar_registro_publicaciones(con)
             # Backfill familia_key para registros existentes (migración única)
             sin_familia = con.execute(
                 "SELECT deal_id, titulo FROM deals_publicados WHERE familia_key IS NULL OR familia_key = ''"
@@ -3330,21 +3336,27 @@ def actualizar_promociones():
             )
             con.execute(
                 "UPDATE promociones SET tienda=?, titulo=?, descripcion=?, codigo=?, url=?, "
-                "start_date=?, end_date=?, estado=?, capturada_en=? WHERE promo_id=?",
+                "start_date=?, end_date=?, estado=?, capturada_en=?, retirada_en=NULL WHERE promo_id=?",
                 (p["tienda"], p["titulo"], p["descripcion"], p["codigo"], p["url"],
                  p["start_date"], p["end_date"], p["estado"], ahora, p["promo_id"]),
             )
-        # Quitar de la tabla las promos que ya no están activas en la API
+        # Las promos que ya no están en la API se marcan retiradas (antes se borraban y
+        # se perdía qué cupones dio cada tienda y cuánto duraron). La web y Telegram solo
+        # usan las que tienen retirada_en vacío.
         if ids:
             ph = ",".join("?" * len(ids))
-            con.execute(f"DELETE FROM promociones WHERE promo_id NOT IN ({ph})", ids)
+            con.execute(
+                f"UPDATE promociones SET retirada_en = ? "
+                f"WHERE retirada_en IS NULL AND promo_id NOT IN ({ph})",
+                (ahora, *ids),
+            )
         # Postear en Telegram las NUEVAS accionables (con código o % en el título), cap 5/ciclo
         # Solo las vigentes HOY: un cupón que aún no ha empezado (o que caducó esperando
         # turno en la cola de 5/ciclo) manda al usuario a una tienda donde el código no
         # funciona. Los fetchers ya no traen no-iniciados; esto lo blinda en el envío.
         nuevas = con.execute(
             "SELECT promo_id, tienda, titulo, codigo, url FROM promociones "
-            "WHERE publicada_tg = 0 "
+            "WHERE publicada_tg = 0 AND retirada_en IS NULL "
             "  AND (start_date = '' OR start_date <= ?) "
             "  AND (end_date   = '' OR end_date   >= ?) "
             "ORDER BY capturada_en LIMIT 20",
@@ -3360,7 +3372,7 @@ def actualizar_promociones():
             # marcar como procesada (accionable posteada, o no-accionable que solo va a web)
             con.execute("UPDATE promociones SET publicada_tg = 1 WHERE promo_id = ?", (pid,))
         con.commit()
-    print(f"   🎟️  Promos: {len(promos)} activas en BD · {posteadas} nuevas posteadas en Telegram")
+    print(f"   🎟️  Promos: {len(promos)} activas · {posteadas} nuevas posteadas en Telegram")
 
 
 # ── Vigilante de las APIs de cupones ───────────────────────────────────────────
