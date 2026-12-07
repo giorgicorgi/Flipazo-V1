@@ -43,6 +43,27 @@ SITE = "https://www.flipazo.es"
 
 # Bloques dinámicos que se pintan en el navegador con datos de la API.
 WIDGETS = {
+    # Embudo hacia el asistente "¿Qué regalar?" de la portada (flipazo.es/?regalo lo abre)
+    "asistente": (
+        '<style>'
+        '.asist{display:flex;gap:16px;align-items:center;margin:8px 0 28px;padding:18px 20px;border-radius:16px;'
+        'background:var(--teal-light);border:1px solid rgba(20,193,174,.35)}'
+        '.asist__e{font-size:40px;line-height:1;flex:none}'
+        '.asist__t{flex:1;min-width:0}'
+        '.asist__t strong{display:block;font:900 1.15rem/1.2 var(--serif);color:var(--ink)}'
+        '.asist__t p{margin:6px 0 0;font:600 .95rem/1.45 var(--sans);color:var(--ink-light)}'
+        '.asist__btn{flex:none;background:var(--brand);color:#fff;font:800 .95rem/1 var(--sans);padding:12px 18px;'
+        'border-radius:999px;text-decoration:none;white-space:nowrap}'
+        '.asist__btn:hover{background:var(--brand-hover)}'
+        '[data-theme="dark"] .asist{background:#12322E;border-color:rgba(20,193,174,.4)}'
+        '[data-theme="dark"] .asist__t strong{color:#F9FAFB}[data-theme="dark"] .asist__t p{color:#C3C8D1}'
+        '@media (max-width:600px){.asist{flex-wrap:wrap}.asist__btn{width:100%;text-align:center}}'
+        '</style>'
+        '<div class="asist"><span class="asist__e" aria-hidden="true">🎁</span>'
+        '<div class="asist__t"><strong>¿No sabes qué regalar?</strong>'
+        '<p>Contesta 6 preguntas rápidas y te proponemos regalos con descuento real, pensados para esa persona.</p></div>'
+        '<a class="asist__btn" href="/?regalo">Encontrar su regalo →</a></div>'
+    ),
     "regalos": '<div class="regalos-vivos" id="regalos-vivos" aria-live="polite"></div>\n'
                '<script src="/blog-regalos.js" defer></script>',
 }

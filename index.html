@@ -6,11 +6,11 @@
   <!-- Verificación de propiedad del sitio (Awin) -->
   <meta name="verification" content="3b1fa13b0f80cf697ef930ea6046de01" />
   <title>Flipazo — Chollos y Ofertas Reales en España | Descuentos +40%</title>
-  <meta name="description" content="Chollos verificados con descuento superior al 40% sobre el precio histórico. Ofertas del día en electrónica, tecnología, deportes, hogar y calzado de marcas como Amazon, MediaMarkt, PcComponentes y Decathlon. Actualizadas cada hora." />
+  <meta name="description" content="Solo publicamos chollos con un 40 % o más de descuento real, comprobado con el historial de precios. Ofertas nuevas cada día de las tiendas online de España." />
   <meta name="keywords" content="chollos, ofertas del día, descuentos reales, gangas online, chollos España, ofertas flash, chollos Amazon, mejores ofertas electrónica, descuentos tecnología, ofertas deportes, chollos hoy, precio más bajo, comprar barato online, ofertas MediaMarkt, chollos PcComponentes, regalos baratos originales, caza ofertas, descuentos verificados" />
   <link rel="canonical" href="https://www.flipazo.es/" />
   <meta property="og:title" content="Flipazo — Chollos y Ofertas Reales en España" />
-  <meta property="og:description" content="Chollos verificados con descuento real superior al 40%. Tecnología, deportes, hogar y más. Actualizados automáticamente cada hora." />
+  <meta property="og:description" content="Solo publicamos chollos con un 40 % o más de descuento real, comprobado con el historial de precios. Ofertas nuevas cada día de las tiendas online de España." />
   <meta property="og:url" content="https://www.flipazo.es/" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://www.flipazo.es/og-image.png" />
@@ -18,7 +18,7 @@
   <meta property="og:site_name" content="Flipazo" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Flipazo — Chollos y Ofertas Reales en España" />
-  <meta name="twitter:description" content="Chollos verificados +40% de descuento. Electrónica, deportes, hogar, calzado." />
+  <meta name="twitter:description" content="Solo publicamos chollos con un 40 % o más de descuento real, comprobado con el historial de precios. Ofertas nuevas cada día de las tiendas online de España." />
   <meta name="twitter:image" content="https://www.flipazo.es/og-image.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
   <link rel="apple-touch-icon" href="/favicon.png">
@@ -4004,12 +4004,13 @@
       <div class="ffoot__col ffoot__col--guias">
         <h3>Guías</h3>
         <ul>
+          <li><a href="/blog/que-puedo-regalar">¿Qué puedo regalar?</a></li>
+          <li><a href="/blog/ofertas-en-espana-hoy">Ofertas en España hoy</a></li>
           <li><a href="/blog/como-saber-si-una-oferta-es-real">Cómo saber si una oferta es real</a></li>
           <li><a href="/blog/calendario-rebajas-espana-2026">Calendario de rebajas 2026</a></li>
           <li><a href="/blog/cuando-comprar-mas-barato-espana">Cuándo es más barato comprar</a></li>
           <li><a href="/blog/amazon-precio-historico-como-verificarlo">Precio histórico en Amazon</a></li>
           <li><a href="/blog/outlet-tiendas-espana-donde-encontrar">El outlet de cada tienda</a></li>
-          <li><a href="/blog/que-puedo-regalar">¿Qué puedo regalar?</a></li>
         </ul>
       </div>
       <div class="ffoot__col">
@@ -10524,6 +10525,13 @@
       if (!st.cargando && !$("js-rg-body").innerHTML) pintar();
       try { if (window.gtag) gtag("event", "regalo_abrir"); } catch (x) {}
     };
+    // flipazo.es/?regalo (o #regalo) abre el asistente al llegar: es el destino del
+    // artículo "¿Qué puedo regalar?" del blog
+    try {
+      if (/[?&]regalo\b/.test(location.search) || location.hash === "#regalo") {
+        window.addEventListener("load", function () { setTimeout(function () { window.rgAbrir(); }, 400); });
+      }
+    } catch (x) {}
     window.rgCerrar = function () {
       var velo = $("js-rg-velo"), m = $("js-rg-modal");
       velo.classList.remove("rg-velo--on"); m.classList.remove("rg-modal--on");

@@ -1,14 +1,17 @@
 titulo: ¿Qué puedo regalar? Ideas por presupuesto y por persona, con las ofertas de hoy
 seo_titulo: ¿Qué regalar? Ideas por presupuesto (menos de 25, 50, 100 €) con ofertas de hoy
-descripcion: Ideas de regalo para Navidad y Reyes según cuánto quieras gastar y para quién es, con las ofertas que hay hoy en cada presupuesto (todas con al menos un 40 % de descuento frente a su precio habitual).
+descripcion: Ideas de regalo para Navidad y Reyes por persona y presupuesto, con las ofertas de hoy (todas con un 40 % o más de descuento). Y si no lo tienes claro, te ayudamos a elegir en 6 preguntas.
 entradilla: Ideas de regalo hay de sobra. Lo difícil es acertar sin pagar de más. Aquí tienes ideas por persona y, justo debajo, las ofertas que hay hoy en cada presupuesto.
 categoria: Guía de regalos
 publicado: 2026-05-28
-actualizado: 2026-11-26
-cta_titulo: ¿Buscas algo concreto?
-cta_texto: En la web puedes filtrar todas las ofertas de hoy por categoría, tienda y precio.
-cta_boton: Buscar entre las ofertas →
+actualizado: 2026-12-07
+cta_titulo: ¿Aún no lo tienes claro?
+cta_texto: Contesta 6 preguntas y te proponemos regalos con descuento real para esa persona.
+cta_boton: Encontrar su regalo →
+cta_url: /?regalo
 ---
+[[widget:asistente]]
+
 ## Las ofertas de hoy, por presupuesto
 
 Esta lista no la hemos escrito a mano: se actualiza sola con las ofertas que hay vivas ahora mismo. Todas tienen al menos un 40 % de descuento frente al precio que el producto suele tener.
