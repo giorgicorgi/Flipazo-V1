@@ -805,6 +805,8 @@ async def _extraer_de_busqueda(page: Page, vistos: set) -> list[Producto]:
             # Tope de descuento: >90% sin badge externo es siempre un error de precio por unidad/kg.
             if descuento > 90:
                 continue
+            if not _precio_plausible_amazon(asin, precio_actual):
+                continue
 
             if not _precio_aceptable(precio_actual, descuento):
                 continue
@@ -1051,6 +1053,8 @@ async def _extraer_de_deals(page: Page, vistos: set) -> list[Producto]:
             )
             if not titulo or not _es_producto_valido(titulo, descuento, precio=precio_actual):
                 continue
+            if not _precio_valido_para_categoria(titulo, precio_actual) or not _precio_plausible_amazon(asin, precio_actual):
+                continue
 
             vistos.add(asin)
             productos.append(Producto(
@@ -1193,12 +1197,52 @@ _PRECIO_SUELO_CATEGORIA: list[tuple[list[str], float]] = [
 ]
 
 
+# Ordenadores que no dicen "ordenador portátil" ni "laptop" ("ASUS ROG Zephyrus G14 …
+# Portátil 35,6 cm … Ryzen 9", publicado a 80 € el 7-dic-2026): "portátil" u "ordenador"
+# JUNTO a un procesador, una gráfica o la RAM/SSD. Una "batería portátil" no lo cumple.
+_PC_RE = re.compile(r"(?=.*\b(?:port[aá]til|laptop|ordenador|sobremesa|pc gaming|mini ?pc)\b)"
+                    r"(?=.*\b(?:ryzen|intel core|core i[3579]|core ultra|celeron|geforce|rtx|radeon|"
+                    r"\d+\s*gb (?:de )?ram|ssd)\b)", re.I)
+
+
 def _precio_valido_para_categoria(titulo: str, precio: float) -> bool:
     """Devuelve False si el precio es demasiado bajo para el tipo de producto detectado en el título."""
     t = titulo.lower()
     for keywords, precio_min in _PRECIO_SUELO_CATEGORIA:
         if any(kw in t for kw in keywords) and precio < precio_min:
             return False
+    if precio < 180 and _PC_RE.search(t):
+        return False
+    return True
+
+
+# Un precio de Amazon por debajo de esta fracción de lo que le vimos el último mes no es
+# un chollo: es otro precio de la tarjeta (usados de "Más opciones de compra", una cuota,
+# una promoción de /deals que agrupa productos…). El 7-dic-2026 un portátil que llevaba una
+# semana a 791-795 € salió publicado a 80 €. Las bajadas reales grandes (Fire TV Stick de
+# 64,99 a 24,71 €, un 38%) siguen pasando.
+_AMAZON_PLAUSIBLE_MIN = 0.35
+
+
+def _precio_plausible_amazon(asin: str, precio: float) -> bool:
+    """False si el precio es inverosímil frente a NUESTRO histórico del ASIN (30 días
+    anteriores a hoy, al menos 2 observaciones)."""
+    if not asin or precio <= 0:
+        return True
+    try:
+        hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        with sqlite3.connect(DB_PATH) as con:
+            obs = sorted(r[0] for r in con.execute(
+                "SELECT precio FROM price_history WHERE asin = ? AND tienda = 'Amazon' AND precio > 0 "
+                "AND fecha < ? AND fecha >= date(?, '-30 day')", (asin, hoy, hoy)))
+        if len(obs) < 2:
+            return True
+        mediana = obs[len(obs) // 2]
+        if precio < mediana * _AMAZON_PLAUSIBLE_MIN:
+            print(f"   🚫 Precio inverosímil {asin}: {precio:.2f} € frente a {mediana:.2f} € del último mes")
+            return False
+    except Exception:
+        pass
     return True
 
 

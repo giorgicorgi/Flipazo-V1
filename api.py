@@ -822,11 +822,18 @@ def _verificar_un_deal(con, deal: dict, hito: str) -> None:
 
     expirado     = False
     mas_rebajado = False
+    subio        = False
     nuevo_precio = None
 
     if precio_act is not None and precio_act > 0 and precio_base > 0:
         if precio_act > precio_base * _VERIFIER_SUBIDA_TOL:
-            expirado = True            # subió de precio → oferta expirada
+            # Subió. Si aún es un −40% real contra el "antes", se corrige el precio; si no,
+            # expirada. Hasta el 7-dic-2026 expiraba siempre: 12 de 49 ofertas de Amazon
+            # caducadas en esa semana seguían siendo −40% o más (Nespresso −51%, Jabra −54%).
+            if _sigue_chollo(precio_act, deal["precio_original"]):
+                subio, nuevo_precio = True, precio_act
+            else:
+                expirado = True
         elif precio_act < precio_base * _VERIFIER_BAJADA_TOL and (precio_base - precio_act) >= 1.0:
             mas_rebajado = True        # bajó aún más
             nuevo_precio = precio_act
@@ -858,6 +865,16 @@ def _verificar_un_deal(con, deal: dict, hito: str) -> None:
             (nuevo_precio, descuento, nuevo_precio, ahora, ahora, deal_id),
         )
         print(f"📉 [verif {hito}] más rebajado {precio_base:.2f}→{nuevo_precio:.2f}€: {titulo[:50]}")
+    elif subio:
+        precio_original = float(deal["precio_original"] or 0)
+        descuento = round((1 - nuevo_precio / precio_original) * 100)
+        con.execute(
+            f"UPDATE deals_publicados SET mas_rebajado = 0, precio = ?, descuento_pct = ?, "
+            f"precio_verificado = ?, precio_verificado_en = ?, precio_actualizado_en = ?, "
+            f"vivo_confirmado_en = ?, {hito} = 1 WHERE deal_id = ?",
+            (nuevo_precio, descuento, nuevo_precio, ahora, ahora, ahora, deal_id),
+        )
+        print(f"📈 [verif {hito}] subió {precio_base:.2f}→{nuevo_precio:.2f}€ pero sigue −{descuento}%: {titulo[:50]}")
     else:
         # Sin cambio relevante (o no verificable): solo registrar la verificación y el hito.
         con.execute(
