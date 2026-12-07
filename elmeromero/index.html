@@ -272,16 +272,16 @@
     .mx-filtros button { font:inherit; font-size:12px; padding:6px 12px; border:1px solid var(--border); background:var(--surface); cursor:pointer; }
     .mx-filtros button.on { background:var(--text); color:#fff; border-color:var(--text); }
     .mx-filtros .mx-nota { font-size:11px; color:var(--muted); margin-left:auto; }
-    .mx-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; margin-bottom:8px; }
+    .mx-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; margin-bottom:8px; }
     .mx-tile { background:var(--surface); border:1px solid var(--border); padding:14px 16px; }
     .mx-tile b { display:block; font-family:var(--serif); font-size:28px; line-height:1.1; }
     .mx-tile span { display:block; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
     .mx-tile small { display:block; font-size:11px; color:var(--muted); margin-top:4px; }
     .mx-chart { background:var(--surface); border:1px solid var(--border); padding:14px 16px 10px; }
     .mx-cols { position:relative; display:flex; align-items:flex-end; gap:2px; height:170px; border-bottom:1px solid var(--border); }
-    .mx-cols::before, .mx-cols::after { content:""; position:absolute; left:0; right:0; border-top:1px dashed #eceef1; pointer-events:none; }
+    .mx-cols::before, .mx-cols::after { content:""; position:absolute; left:0; right:0; border-top:1px dashed #eceef1; pointer-events:none; z-index:0; }
     .mx-cols::before { top:0; } .mx-cols::after { top:50%; }
-    .mx-col { flex:1; display:flex; flex-direction:column-reverse; gap:2px; height:100%; justify-content:flex-start; min-width:2px; cursor:default; }
+    .mx-col { position:relative; z-index:1; flex:1; display:flex; flex-direction:column-reverse; gap:2px; height:100%; justify-content:flex-start; min-width:2px; cursor:default; }
     .mx-col i { display:block; width:100%; }
     .mx-col i:last-child { border-radius:4px 4px 0 0; }
     .mx-col:hover i { filter:brightness(.88); }
@@ -297,7 +297,7 @@
     .mx-barra > div > i { display:block; height:100%; background:var(--s-uno); border-radius:0 4px 4px 0; }
     .mx-barra > b { font-weight:700; font-variant-numeric:tabular-nums; min-width:2.5em; text-align:right; }
     .mx-heat { display:grid; grid-template-columns:34px repeat(24,1fr); gap:2px; font-size:9px; color:var(--muted); }
-    .mx-heat div { aspect-ratio:1/1; border-radius:2px; min-height:10px; }
+    .mx-heat div { height:18px; border-radius:2px; }
     .mx-heat span { display:flex; align-items:center; }
     .mx-tabla { width:100%; border-collapse:collapse; font-size:12px; }
     .mx-tabla th { text-align:left; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--border); }
@@ -1080,11 +1080,21 @@
   var MX_TIPO = { oferta:'Ofertas', cupon:'Cupones', precio:'Precios vigilados', externo:'Otras webs' };
   var MX_ORIGEN = { directo:'Directo (sin referencia)', google:'Google', bing:'Bing', threads:'Threads', instagram:'Instagram',
     telegram:'Telegram', whatsapp:'WhatsApp', facebook:'Facebook', x:'X / Twitter', chatgpt:'ChatGPT', 'sin dato':'Sin dato (clics antiguos)' };
+  function mxCanal(k){
+    var m = /^threads_resp:(.+)$/.exec(k||''); if (m) return 'Threads · respuesta a «'+m[1].replace(/-/g,' ')+'»';
+    return MX_CANAL[k] || k;
+  }
+  function mxBio(k){
+    var m = /^h-(.+)$/.exec(k||''); if (m) return 'Historia «'+m[1].replace(/-/g,' ')+'»';
+    return 'Bio de ' + (k||'').charAt(0).toUpperCase() + (k||'').slice(1);
+  }
+  function mxCap(k){ return (k||'').charAt(0).toUpperCase() + (k||'').slice(1); }
   function mxLugar(l){
     if (MX_LUGAR[l]) return MX_LUGAR[l];
     var m = /^home:explorar-(.+)$/.exec(l||''); if (m) return 'Explorar · ' + m[1].replace(/-/g,' ');
     if (/^cupones:/.test(l)) return 'Página de cupones';
     if (/^blog:/.test(l)) return 'Blog';
+    m = /^\((.+), sin dato de lugar\)$/.exec(l||''); if (m) return mxCanal(m[1]) + ' · antes de registrar el sitio';
     return l || '—';
   }
   function n0(x){ return Number(x||0).toLocaleString('es'); }
@@ -1181,12 +1191,12 @@
           m.tiendas.map(function(t){ return [esc(t[0]), n0(t[1]), pct(t[1],totTiendas), t[2]?n0(t[2]):'—', t[3]?eur2(t[3]):'—', t[2]?pct(t[2],t[1]):'—']; }))+
         '<p class="mx-aviso">Ventas solo de AWIN (se importan cada 3 h). '+m.redes_sin_ventas.map(esc).join('. ')+'.</p>';
 
-      html += '<div class="mx-dos"><div><div class="section-title">Por canal</div>'+mxBarras(m.por_canal, function(k){return MX_CANAL[k]||k;})+'</div>'+
+      html += '<div class="mx-dos"><div><div class="section-title">Por canal</div>'+mxBarras(m.por_canal, mxCanal)+'</div>'+
               '<div><div class="section-title">Qué pinchan</div>'+mxBarras(m.por_tipo, function(k){return MX_TIPO[k]||k;})+'</div></div>';
 
       html += '<div class="section-title">Cuándo pinchan (hora de España)</div><div class="mx-chart">'+mxCalor(m.horas)+'</div>';
 
-      html += '<div class="mx-dos"><div><div class="section-title">Dispositivo</div>'+mxBarras(m.dispositivos)+'</div>'+
+      html += '<div class="mx-dos"><div><div class="section-title">Dispositivo</div>'+mxBarras(m.dispositivos, mxCap)+'</div>'+
               '<div><div class="section-title">Navegador o app</div>'+mxBarras(m.navegadores)+'</div></div>';
 
       html += '<div class="section-title">Ofertas más pinchadas</div>'+
@@ -1195,7 +1205,7 @@
         mxTabla([['Tienda'],['Cupón'],['Clics',1]], m.top_cupones.map(function(t){return [esc(t[0]), esc(t[1]), n0(t[2])];}))+'</div>'+
         '<div><div class="section-title">Precios vigilados más pinchados</div>'+
         mxTabla([['Producto'],['Tienda'],['Clics',1]], m.top_precio.map(function(t){return ['<a href="https://www.flipazo.es/precio/'+encodeURIComponent(t[0])+'" target="_blank">'+esc(t[0])+'</a>', esc(t[1]), n0(t[2])];}))+'</div></div>';
-      html += '<div class="mx-dos"><div><div class="section-title">Entradas desde enlaces de bio</div>'+mxBarras(m.bio)+'</div>'+
+      html += '<div class="mx-dos"><div><div class="section-title">Entradas desde enlaces de bio</div>'+mxBarras(m.bio, mxBio)+'</div>'+
               '<div><div class="section-title">Clics a otras webs</div>'+mxBarras(m.externos)+'</div></div>';
 
       html += '<div class="section-title">Ventas</div>'+
