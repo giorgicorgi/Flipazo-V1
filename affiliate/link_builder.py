@@ -213,3 +213,57 @@ def affiliate_status() -> dict:
         "beautycorner_td_pid":       BEAUTYCORNER_TD_PID,
         "toysrus_td_pid":            TOYSRUS_TD_PID,
     }
+
+
+# ── Etiqueta de cada clic ────────────────────────────────────────────────────
+# Cada red deja pasar unos campos libres que luego salen en sus informes junto a
+# cada venta. Ahí ponemos de dónde salió el clic, para saber qué sitio de Flipazo
+# vende y cuál no (7-dic-2026: dos ventas de Carrefour llegaron sin decir de dónde;
+# solo por la URL de origen supimos que eran de la franja de cupones de la portada).
+#
+#   AWIN          clickref = canal · clickref2 = lugar · clickref3 = id
+#   Tradedoubler  epi = canal.lugar · epi2 = id
+#   Amazon        no admite campos libres: se distingue por un tag distinto por canal
+#                 (AMAZON_TAGS_CANAL = {"telegram": "flipazo-tg-21", …} en el .env;
+#                 cada tag se crea antes en el panel de Afiliados de Amazon)
+#
+# La versión del navegador está en fz-metricas.js (FZ.etiquetar): las dos igual.
+import json as _json
+
+_ETQ_RE = re.compile(r"[^A-Za-z0-9._-]+")
+try:
+    _AMAZON_TAGS_CANAL = _json.loads(os.getenv("AMAZON_TAGS_CANAL", "") or "{}")
+except ValueError:
+    _AMAZON_TAGS_CANAL = {}
+
+
+def _etq(s: str, n: int) -> str:
+    return _ETQ_RE.sub("-", str(s or "")).strip("-")[:n]
+
+
+def etiquetar(url: str, canal: str, lugar: str = "", ref: str = "") -> str:
+    """El enlace de afiliado con la etiqueta de dónde salió el clic. Si ya la lleva,
+    o la red no admite etiquetas, lo devuelve tal cual (nunca rompe un enlace)."""
+    if not url:
+        return url
+    c, l, r = _etq(canal, 20) or "web", _etq(lugar, 50), _etq(ref, 40)
+    try:
+        if "awin1.com/" in url:
+            if "clickref=" in url:
+                return url
+            extra = f"clickref={c}" + (f"&clickref2={l}" if l else "") + (f"&clickref3={r}" if r else "")
+            return url + ("&" if "?" in url else "?") + extra
+        if "tradedoubler.com/" in url:
+            if "epi(" in url or "epi=" in url:
+                return url
+            e1 = f"{c}.{l}" if l else c
+            if "click?" in url and "url(" in url:            # formato a(…)p(…)url(…)
+                return url.replace("url(", f"epi({e1})" + (f"epi2({r})" if r else "") + "url(", 1)
+            if "&url=" in url:                               # formato ?p=…&a=…&url=…
+                return url.replace("&url=", f"&epi={e1}" + (f"&epi2={r}" if r else "") + "&url=", 1)
+            return url + ("&" if "?" in url else "?") + f"epi={e1}" + (f"&epi2={r}" if r else "")
+        if "amazon." in url and c in _AMAZON_TAGS_CANAL:
+            return re.sub(r"([?&]tag=)[^&#]+", r"\g<1>" + _AMAZON_TAGS_CANAL[c], url, count=1)
+    except Exception:
+        pass
+    return url

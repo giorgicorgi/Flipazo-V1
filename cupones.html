@@ -181,6 +181,7 @@
       gtag("js", new Date()); gtag("config", "G-KF6VN7G349", { anonymize_ip: true });
     })();
   </script>
+  <script src="/fz-metricas.js" defer></script>
 </head>
 <body>
 
@@ -285,7 +286,7 @@
       var desc = (p.descripcion && String(p.descripcion).trim()) ? '<span class="coupon__desc">' + esc(p.descripcion) + '</span>' : "";
       var vig  = vigencia(p);
       var vigHtml = vig.txt ? '<span class="coupon__vig' + (vig.urge ? ' coupon__vig--urge' : '') + '">' + esc(vig.txt) + '</span>' : "";
-      var cta = '<a class="coupon__cta" href="' + esc(p.url || '#') + '" target="_blank" rel="noopener sponsored">Ir a la tienda →</a>';
+      var cta = '<a class="coupon__cta" href="' + esc(p.url || '#') + '" data-promo="' + esc(p.promo_id || '') + '" target="_blank" rel="noopener sponsored">Ir a la tienda →</a>';
       return '<article class="coupon">' +
         '<div class="coupon__main">' +
           '<span class="coupon__store">' + esc(p.tienda || "") + '</span>' +

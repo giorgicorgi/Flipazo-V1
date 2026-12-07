@@ -3046,6 +3046,7 @@
     .mhlike--overlay.mhlike--liked svg { fill: #FF2255; stroke: #FF2255; }
     .mhlike--overlay:hover { background: rgba(0,0,0,.42); }
   </style>
+  <script src="/fz-metricas.js" defer></script>
 </head>
 
 <body>
@@ -3443,7 +3444,7 @@
       .wb__feat-bar { display: none; }
     }
   </style>
-  <section class="wb" id="js-intro-hero" style="display:none" aria-label="Bienvenido a Flipazo">
+  <section class="wb" id="js-intro-hero" data-lugar="bienvenida" style="display:none" aria-label="Bienvenido a Flipazo">
     <div class="wb__card">
       <button class="wb__close" id="js-ih-close" onclick="dismissIntroHero()" aria-label="Cerrar banner de bienvenida" title="Cerrar">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -3839,7 +3840,7 @@
     }
     @media (prefers-reduced-motion: reduce) { .nav__nieve { display: none; } }
   </style>
-  <section class="bf" id="js-bf" hidden aria-label="Black Friday en Flipazo">
+  <section class="bf" id="js-bf" data-lugar="blackfriday" hidden aria-label="Black Friday en Flipazo">
     <div class="bf__wrap">
       <button class="bf__arrow bf__arrow--prev" type="button" aria-label="Anterior" hidden onclick="_bfScroll(-1)">‹</button>
       <div class="bf__track" id="js-bf-track"></div>
@@ -3847,7 +3848,7 @@
     </div>
   </section>
 
-  <section class="bf bf--nav" id="js-nav" hidden aria-label="Regalos de Navidad">
+  <section class="bf bf--nav" id="js-nav" data-lugar="navidad" hidden aria-label="Regalos de Navidad">
     <div class="bf__wrap">
       <button class="bf__arrow bf__arrow--prev" type="button" aria-label="Anterior" hidden onclick="_navScroll(-1)">‹</button>
       <div class="bf__track" id="js-nav-track"></div>
@@ -3858,10 +3859,10 @@
   <!-- ── HERO SECTION ──────────────────────────────────────────── -->
   <section class="hero" id="js-hero" style="display:none" aria-label="Oferta destacada">
     <div class="hero__grid">
-      <div id="js-hero-main">
+      <div id="js-hero-main" data-lugar="destacada">
         <!-- Populated by JS -->
       </div>
-      <aside class="hero-coupons" id="js-hero-coupons" style="display:none" aria-label="Cupones y códigos de descuento">
+      <aside class="hero-coupons" id="js-hero-coupons" data-lugar="cupones-portada" style="display:none" aria-label="Cupones y códigos de descuento">
         <!-- Populated by JS -->
       </aside>
     </div>
@@ -3931,7 +3932,7 @@
   <div id="js-mobile-home" class="mhome" style="display:none" aria-label="Descubrir ofertas"></div>
 
   <div id="js-grid-wrap">
-    <main class="deals-grid" id="js-grid" aria-label="Ofertas">
+    <main class="deals-grid" id="js-grid" data-lugar="rejilla" aria-label="Ofertas">
       <!-- Populated by JS -->
     </main>
   </div>
@@ -4162,20 +4163,9 @@
   const API_BASE  = "https://api.flipazo.es";
   const API_URL   = API_BASE + "/api/deals";
 
-  // ── Tracking no bloqueante de clicks a deals ──────────────────────────────
-  // El <a> navega directo a la tienda (rápido, sin salto extra); en paralelo un beacon
-  // a /r/{id}?beacon=1 registra el click en el servidor (IP real vía X-Forwarded-For).
-  // Delegado en document → cubre TODAS las cards (desktop + móvil) con un solo listener.
-  document.addEventListener("click", function (e) {
-    const a = e.target.closest && e.target.closest("a[data-track]");
-    if (!a) return;
-    const id = a.getAttribute("data-track");
-    if (!id) return;
-    try {
-      fetch(API_BASE + "/r/" + encodeURIComponent(id) + "?canal=web&beacon=1",
-            { keepalive: true, mode: "no-cors" });
-    } catch (_) {}
-  }, true);
+  // Los clics a ofertas, cupones y otras webs los anota fz-metricas.js: dónde
+  // estaba el enlace (data-lugar o id del contenedor), de dónde llegó la visita
+  // y la etiqueta para AWIN/Tradedoubler. Las cards solo llevan data-track/data-promo.
   // Preview local: file:// activa mocks automáticamente (no afecta a prod).
   // En prod (https://www.flipazo.es) USE_MOCK siempre es false → API real.
   const USE_MOCK  = (
@@ -4746,7 +4736,7 @@
   ];
   function renderPromoCard(p) {
     const code = p.codigo ? `<span class="promo-card__code">Código: ${esc(p.codigo)}</span>` : "";
-    return `<a class="promo-card" href="${p.url || '#'}" target="_blank" rel="noopener sponsored">
+    return `<a class="promo-card" href="${p.url || '#'}" data-promo="${esc(p.promo_id || '')}" target="_blank" rel="noopener sponsored">
         <span class="promo-card__store">${esc(p.tienda || "")}</span>
         <span class="promo-card__title">${esc(p.titulo || "")}</span>
         ${code}
@@ -5325,7 +5315,7 @@
              onclick="_copyHeroCode(event, this)" onkeydown="if(event.key==='Enter'||event.key===' ')_copyHeroCode(event,this)">Código: ${esc(p.codigo)}</span>`
       : "";
     const vig = _vigenciaCupon(p);
-    return `<a class="hcoupon" href="${p.url || '#'}" target="_blank" rel="noopener sponsored">
+    return `<a class="hcoupon" href="${p.url || '#'}" data-promo="${esc(p.promo_id || '')}" target="_blank" rel="noopener sponsored">
         <span class="hcoupon__store">${esc(p.tienda || "")}</span>
         <span class="hcoupon__title">${esc(p.titulo || "")}</span>
         ${code}
@@ -7790,7 +7780,9 @@
       <button class="mhome__arrow" onclick="this.closest('.mhome__section').querySelector('.mhome__scroll').scrollBy({left:-440,behavior:'smooth'})" aria-label="Anterior">‹</button>
       <button class="mhome__arrow" onclick="this.closest('.mhome__section').querySelector('.mhome__scroll').scrollBy({left:440,behavior:'smooth'})" aria-label="Siguiente">›</button>
     </div>`;
-    return `<section class="mhome__section">
+    const lugar = "explorar-" + String(title).replace(/<[^>]*>/g, "").toLowerCase().normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+    return `<section class="mhome__section" data-lugar="${lugar}">
       <div class="mhome__section-head">
         <h2 class="mhome__section-title">${title}</h2>${seeAll}${arrows}
       </div>${sub}
@@ -10110,7 +10102,7 @@
   </button>
   <div class="rg-tip" id="js-rg-tip" role="status" onclick="rgAbrir()">¿Buscas un regalo? Te ayudo a elegirlo 🎁</div>
   <div class="rg-velo" id="js-rg-velo" hidden onclick="rgCerrar()"></div>
-  <div class="rg-modal" id="js-rg-modal" hidden role="dialog" aria-modal="true" aria-labelledby="js-rg-q">
+  <div class="rg-modal" id="js-rg-modal" data-lugar="regalos" hidden role="dialog" aria-modal="true" aria-labelledby="js-rg-q">
     <div class="rg-head">
       <span class="rg-head__t">🎁 ¿Qué <span>regalar</span>?</span>
       <button class="rg-x" type="button" aria-label="Cerrar" onclick="rgCerrar()">×</button>

@@ -265,6 +265,47 @@
       .analytics-cols { grid-template-columns: 1fr; }
       #page-blog.active { grid-template-columns: 1fr; margin: -20px -16px; }
     }
+
+    /* ── Métricas ───────────────────────────────────────────────────────── */
+    .mx { --s-humano:#257de0; --s-bot:#f47230; --s-test:#00b894; --s-uno:#257de0; }
+    .mx-filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:20px; }
+    .mx-filtros button { font:inherit; font-size:12px; padding:6px 12px; border:1px solid var(--border); background:var(--surface); cursor:pointer; }
+    .mx-filtros button.on { background:var(--text); color:#fff; border-color:var(--text); }
+    .mx-filtros .mx-nota { font-size:11px; color:var(--muted); margin-left:auto; }
+    .mx-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; margin-bottom:8px; }
+    .mx-tile { background:var(--surface); border:1px solid var(--border); padding:14px 16px; }
+    .mx-tile b { display:block; font-family:var(--serif); font-size:28px; line-height:1.1; }
+    .mx-tile span { display:block; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+    .mx-tile small { display:block; font-size:11px; color:var(--muted); margin-top:4px; }
+    .mx-chart { background:var(--surface); border:1px solid var(--border); padding:14px 16px 10px; }
+    .mx-cols { position:relative; display:flex; align-items:flex-end; gap:2px; height:170px; border-bottom:1px solid var(--border); }
+    .mx-cols::before, .mx-cols::after { content:""; position:absolute; left:0; right:0; border-top:1px dashed #eceef1; pointer-events:none; }
+    .mx-cols::before { top:0; } .mx-cols::after { top:50%; }
+    .mx-col { flex:1; display:flex; flex-direction:column-reverse; gap:2px; height:100%; justify-content:flex-start; min-width:2px; cursor:default; }
+    .mx-col i { display:block; width:100%; }
+    .mx-col i:last-child { border-radius:4px 4px 0 0; }
+    .mx-col:hover i { filter:brightness(.88); }
+    .mx-eje { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-top:4px; }
+    .mx-max { font-size:10px; color:var(--muted); margin-bottom:4px; }
+    .mx-ley { display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:var(--text); margin-bottom:8px; }
+    .mx-ley em { font-style:normal; display:inline-flex; align-items:center; gap:6px; }
+    .mx-ley em::before { content:""; width:10px; height:10px; border-radius:2px; background:var(--c); }
+    .mx-dos { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+    .mx-barra { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(60px,2fr) auto; gap:10px; align-items:center; margin-bottom:6px; font-size:12px; }
+    .mx-barra > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .mx-barra > div { height:8px; background:#f1f2f4; border-radius:0 4px 4px 0; }
+    .mx-barra > div > i { display:block; height:100%; background:var(--s-uno); border-radius:0 4px 4px 0; }
+    .mx-barra > b { font-weight:700; font-variant-numeric:tabular-nums; min-width:2.5em; text-align:right; }
+    .mx-heat { display:grid; grid-template-columns:34px repeat(24,1fr); gap:2px; font-size:9px; color:var(--muted); }
+    .mx-heat div { aspect-ratio:1/1; border-radius:2px; min-height:10px; }
+    .mx-heat span { display:flex; align-items:center; }
+    .mx-tabla { width:100%; border-collapse:collapse; font-size:12px; }
+    .mx-tabla th { text-align:left; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--border); }
+    .mx-tabla td { padding:6px 8px; border-bottom:1px solid #f1f2f4; }
+    .mx-tabla td.n, .mx-tabla th.n { text-align:right; font-variant-numeric:tabular-nums; }
+    .mx-aviso { font-size:11px; color:var(--muted); margin:6px 0 0; line-height:1.5; }
+    #mx-tip { position:fixed; z-index:9999; pointer-events:none; background:#1a1a1a; color:#fff; font-size:11px; line-height:1.45; padding:7px 9px; border-radius:4px; display:none; max-width:260px; white-space:pre-line; }
+    @media (max-width: 800px) { .mx-dos { grid-template-columns:1fr; } .mx-heat { font-size:8px; } }
   </style>
 </head>
 <body>
@@ -294,6 +335,10 @@
       <div class="nav-item active" id="nav-overview" onclick="showPage('overview')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         Overview
+      </div>
+      <div class="nav-item" id="nav-metricas" onclick="showPage('metricas')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+        Métricas
       </div>
       <div class="nav-item" id="nav-deals" onclick="showPage('deals')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
@@ -339,6 +384,17 @@
       <div id="top-deals-bars"><div class="loading-msg">Cargando&#8230;</div></div>
       <div class="section-title">Distribución por tienda</div>
       <div id="tienda-bars"><div class="loading-msg">Cargando&#8230;</div></div>
+    </div>
+
+    <!-- MÉTRICAS -->
+    <div class="page mx" id="page-metricas">
+      <div class="page-header"><h2>Métricas</h2><p>Clics y visitas de personas reales. Los bots y nuestras propias pruebas se cuentan aparte.</p></div>
+      <div class="mx-filtros" id="mx-filtros">
+        <button data-d="1">Hoy</button><button data-d="7">7 días</button><button data-d="30" class="on">30 días</button><button data-d="90">90 días</button><button data-d="365">1 año</button>
+        <span class="mx-nota" id="mx-nota"></span>
+      </div>
+      <div id="metricas-content"><div class="loading-msg">Cargando&#8230;</div></div>
+      <div id="mx-tip"></div>
     </div>
 
     <!-- DEALS -->
@@ -633,6 +689,7 @@
     if(name==='votos')     loadVotos();
     if(name==='usuarios')  loadUsuarios();
     if(name==='precios')   loadPreciosPaneles();
+    if(name==='metricas')  loadMetricas();
   }
 
   // ══ PRECIOS ══════════════════════════════════════════════════════════════
@@ -1004,6 +1061,176 @@
     var n=this.value.length, el=document.getElementById('meta-desc-count');
     el.textContent=n+'/160'; el.style.color=n>155?'var(--accent)':'var(--muted)';
   });
+
+
+  // ══ MÉTRICAS ═════════════════════════════════════════════════════════════
+  // Datos: /admin/metricas (analytics/metricas.py). Personas, bots y pruebas se
+  // separan en el servidor; aquí solo se pinta.
+  var _mxDias = 30;
+  var MX_C = { humano:'#257de0', bot:'#f47230', test:'#00b894' };
+  var MX_LUGAR = {
+    'home:rejilla':'Portada · rejilla de ofertas', 'home:navidad':'Portada · banner de Navidad',
+    'home:destacada':'Portada · oferta destacada', 'home:cupones-portada':'Portada · cupones',
+    'home:regalos':'Asistente de regalos', 'home:bienvenida':'Portada · banner de bienvenida',
+    'home:blackfriday':'Portada · Black Friday', 'precio.cta':'Precio vigilado · botón principal',
+    'precio.tiendas':'Precio vigilado · lista de tiendas', 'precio.reacondicionados':'Precio vigilado · reacondicionados'
+  };
+  var MX_CANAL = { web:'Web', telegram:'Telegram (canal)', threads:'Threads', whatsapp:'WhatsApp', regalo:'Asistente de regalos',
+    blog_regalos:'Blog · regalos', email_parati:'Correo «Para ti»', telegram_parati:'Telegram «Para ti»', telegram_ofertas:'Bot de Telegram' };
+  var MX_TIPO = { oferta:'Ofertas', cupon:'Cupones', precio:'Precios vigilados', externo:'Otras webs' };
+  var MX_ORIGEN = { directo:'Directo (sin referencia)', google:'Google', bing:'Bing', threads:'Threads', instagram:'Instagram',
+    telegram:'Telegram', whatsapp:'WhatsApp', facebook:'Facebook', x:'X / Twitter', chatgpt:'ChatGPT', 'sin dato':'Sin dato (clics antiguos)' };
+  function mxLugar(l){
+    if (MX_LUGAR[l]) return MX_LUGAR[l];
+    var m = /^home:explorar-(.+)$/.exec(l||''); if (m) return 'Explorar · ' + m[1].replace(/-/g,' ');
+    if (/^cupones:/.test(l)) return 'Página de cupones';
+    if (/^blog:/.test(l)) return 'Blog';
+    return l || '—';
+  }
+  function n0(x){ return Number(x||0).toLocaleString('es'); }
+  function pct(a,b){ return b>0 ? (100*a/b).toLocaleString('es',{maximumFractionDigits:1})+' %' : '—'; }
+  function eur2(x){ return Number(x||0).toLocaleString('es',{style:'currency',currency:'EUR'}); }
+  function mxDia(d){ var x=new Date(d+'T12:00:00'); return x.toLocaleDateString('es',{day:'numeric',month:'short'}); }
+
+  function mxTile(lbl,val,sub){ return '<div class="mx-tile"><span>'+lbl+'</span><b>'+val+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>'; }
+
+  function mxBarras(lista, nombre, vacio){
+    if(!lista || !lista.length) return '<div class="mx-aviso">'+(vacio||'Sin datos todavía.')+'</div>';
+    var max = Math.max.apply(null, lista.map(function(x){return x[1];}).concat([1]));
+    var tot = lista.reduce(function(a,x){return a+x[1];},0);
+    return lista.map(function(x){
+      var et = nombre ? nombre(x[0]) : x[0];
+      return '<div class="mx-barra" data-tip="'+esc(et)+'\n'+n0(x[1])+' · '+pct(x[1],tot)+' del total"><span title="'+esc(et)+'">'+esc(et)+'</span>'+
+             '<div><i style="width:'+Math.max(2,Math.round(100*x[1]/max))+'%"></i></div><b>'+n0(x[1])+'</b></div>';
+    }).join('');
+  }
+
+  function mxColumnas(serie, claves, nombres){
+    if(!serie.length) return '<div class="mx-aviso">Sin datos en este periodo.</div>';
+    var max = Math.max.apply(null, serie.map(function(d){ return claves.reduce(function(a,k){return a+(d[k]||0);},0); }).concat([1]));
+    var cols = serie.map(function(d){
+      var tot = claves.reduce(function(a,k){return a+(d[k]||0);},0);
+      var tip = mxDia(d.dia) + claves.map(function(k){ return '\n'+nombres[k]+': '+n0(d[k]||0); }).join('');
+      var segs = claves.map(function(k){ var v=d[k]||0; return v ? '<i style="height:'+(100*v/max)+'%;background:'+(MX_C[k]||'var(--s-uno)')+'"></i>' : ''; }).join('');
+      return '<div class="mx-col" data-tip="'+esc(tip)+'" aria-label="'+esc(tip.replace(/\n/g,', '))+'">'+segs+'</div>';
+    }).join('');
+    var ley = claves.length>1 ? '<div class="mx-ley">'+claves.map(function(k){return '<em style="--c:'+(MX_C[k]||'var(--s-uno)')+'">'+nombres[k]+'</em>';}).join('')+'</div>' : '';
+    var medio = serie[Math.floor(serie.length/2)];
+    return ley+'<div class="mx-max">'+n0(max)+'</div><div class="mx-cols">'+cols+'</div>'+
+      '<div class="mx-eje"><span>'+mxDia(serie[0].dia)+'</span>'+(serie.length>2?'<span>'+mxDia(medio.dia)+'</span>':'')+'<span>'+mxDia(serie[serie.length-1].dia)+'</span></div>';
+  }
+
+  function mxCalor(h){
+    var dias = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+    var max = Math.max.apply(null, h.map(function(f){return Math.max.apply(null,f);}).concat([1]));
+    var html = '<span></span>';
+    for (var k=0;k<24;k++) html += '<span style="justify-content:center">'+(k%3===0?k:'')+'</span>';
+    h.forEach(function(fila,i){
+      html += '<span>'+dias[i]+'</span>';
+      fila.forEach(function(v,hh){
+        var a = v ? 0.12 + 0.88*(v/max) : 0;
+        html += '<div style="background:'+(v?'rgba(37,125,224,'+a.toFixed(2)+')':'#f4f5f7')+'" data-tip="'+dias[i]+' '+hh+':00–'+hh+':59\n'+n0(v)+' clics de personas"></div>';
+      });
+    });
+    return '<div class="mx-heat">'+html+'</div>';
+  }
+
+  function mxTabla(cab, filas){
+    if(!filas.length) return '<div class="mx-aviso">Sin datos todavía.</div>';
+    return '<div class="table-wrap"><table class="mx-tabla"><thead><tr>'+cab.map(function(c){return '<th'+(c[1]?' class="n"':'')+'>'+c[0]+'</th>';}).join('')+
+      '</tr></thead><tbody>'+filas.map(function(f){return '<tr>'+f.map(function(v,i){return '<td'+(cab[i][1]?' class="n"':'')+'>'+v+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';
+  }
+
+  async function loadMetricas(){
+    var el = document.getElementById('metricas-content');
+    el.innerHTML = '<div class="loading-msg">Cargando…</div>';
+    document.querySelectorAll('#mx-filtros button').forEach(function(b){ b.classList.toggle('on', +b.dataset.d===_mxDias); });
+    try {
+      var r = await fetch(API+'/admin/metricas?dias='+_mxDias, {headers:h(), credentials:'include'});
+      if (r.status===401) return logout();
+      var m = await r.json();
+      var c = m.clics, v = m.visitas, vt = m.ventas;
+      document.getElementById('mx-nota').textContent = 'Visitas registradas desde ' + (m.visitas_desde ? fdate(m.visitas_desde) : 'hoy') + ' · lugar y origen de cada clic desde el 7-dic-2026';
+      var conClic = m.sesiones ? pct(m.sesiones_con_clic, m.sesiones) : '—';
+      var html = '<div class="mx-tiles">'+
+        mxTile('Clics de personas', n0(c.humano), n0(m.clics_tienda)+' a tiendas') +
+        mxTile('Personas que pinchan', n0(m.personas_click), 'IP + navegador distintos') +
+        mxTile('Visitas de personas', n0(v.humano), n0(m.sesiones)+' sesiones · '+n0(m.personas_visita)+' personas') +
+        mxTile('Sesiones que pinchan', conClic, n0(m.sesiones_con_clic)+' sesiones con algún clic') +
+        mxTile('Ventas (AWIN)', n0(vt.n), eur2(vt.comision)+' de comisión · '+eur2(vt.importe)+' vendidos') +
+        mxTile('Bots descartados', n0(c.bot), n0(v.bot)+' visitas de bots') +
+        mxTile('Pruebas nuestras', n0(c.test), n0(v.test)+' visitas nuestras') +
+      '</div>';
+
+      html += '<div class="section-title">Clics por día</div><div class="mx-chart">'+
+        mxColumnas(m.serie, ['humano','test','bot'], {humano:'Personas', test:'Pruebas nuestras', bot:'Bots'})+'</div>';
+      html += '<div class="section-title">Visitas de personas por día</div><div class="mx-chart">'+
+        (v.humano ? mxColumnas(m.serie, ['visitas'], {visitas:'Visitas'}) : '<div class="mx-aviso">Las visitas se registran desde hoy: en unas horas empezará a haber datos.</div>')+'</div>';
+
+      html += '<div class="mx-dos"><div><div class="section-title">Dónde pinchan</div>'+mxBarras(m.por_lugar, mxLugar)+'</div>'+
+              '<div><div class="section-title">De dónde llega la gente</div>'+
+              (m.por_origen_visitas.length ? mxBarras(m.por_origen_visitas, function(o){return MX_ORIGEN[o]||o;}) :
+               mxBarras(m.por_origen_clics, function(o){return MX_ORIGEN[o]||o;}))+'</div></div>';
+
+      html += '<div class="mx-dos"><div><div class="section-title">Páginas más vistas</div>'+mxBarras(m.paginas, null, 'Aún no hay visitas registradas.')+'</div>'+
+              '<div><div class="section-title">Por dónde entran</div>'+mxBarras(m.entradas, null, 'Aún no hay visitas registradas.')+'</div></div>';
+
+      var totTiendas = m.tiendas.reduce(function(a,t){return a+t[1];},0);
+      html += '<div class="section-title">Tiendas: clics de personas y ventas</div>'+
+        mxTabla([['Tienda'],['Clics',1],['% clics',1],['Ventas',1],['Comisión',1],['Conversión',1]],
+          m.tiendas.map(function(t){ return [esc(t[0]), n0(t[1]), pct(t[1],totTiendas), t[2]?n0(t[2]):'—', t[3]?eur2(t[3]):'—', t[2]?pct(t[2],t[1]):'—']; }))+
+        '<p class="mx-aviso">Ventas solo de AWIN (se importan cada 3 h). '+m.redes_sin_ventas.map(esc).join('. ')+'.</p>';
+
+      html += '<div class="mx-dos"><div><div class="section-title">Por canal</div>'+mxBarras(m.por_canal, function(k){return MX_CANAL[k]||k;})+'</div>'+
+              '<div><div class="section-title">Qué pinchan</div>'+mxBarras(m.por_tipo, function(k){return MX_TIPO[k]||k;})+'</div></div>';
+
+      html += '<div class="section-title">Cuándo pinchan (hora de España)</div><div class="mx-chart">'+mxCalor(m.horas)+'</div>';
+
+      html += '<div class="mx-dos"><div><div class="section-title">Dispositivo</div>'+mxBarras(m.dispositivos)+'</div>'+
+              '<div><div class="section-title">Navegador o app</div>'+mxBarras(m.navegadores)+'</div></div>';
+
+      html += '<div class="section-title">Ofertas más pinchadas</div>'+
+        mxTabla([['Oferta'],['Tienda'],['Clics',1]], m.top_ofertas.map(function(t){return [esc(t[0]), esc(t[1]||''), n0(t[2])];}));
+      html += '<div class="mx-dos"><div><div class="section-title">Cupones más pinchados</div>'+
+        mxTabla([['Tienda'],['Cupón'],['Clics',1]], m.top_cupones.map(function(t){return [esc(t[0]), esc(t[1]), n0(t[2])];}))+'</div>'+
+        '<div><div class="section-title">Precios vigilados más pinchados</div>'+
+        mxTabla([['Producto'],['Tienda'],['Clics',1]], m.top_precio.map(function(t){return ['<a href="https://www.flipazo.es/precio/'+encodeURIComponent(t[0])+'" target="_blank">'+esc(t[0])+'</a>', esc(t[1]), n0(t[2])];}))+'</div></div>';
+      html += '<div class="mx-dos"><div><div class="section-title">Entradas desde enlaces de bio</div>'+mxBarras(m.bio)+'</div>'+
+              '<div><div class="section-title">Clics a otras webs</div>'+mxBarras(m.externos)+'</div></div>';
+
+      html += '<div class="section-title">Ventas</div>'+
+        '<div class="mx-dos"><div>'+mxBarras(m.ventas_lugar, mxLugar, 'Sin ventas en este periodo.')+'</div><div class="mx-aviso">'+
+        'Pendientes: '+n0(vt.por_estado.pendiente||0)+' · aprobadas: '+n0(vt.por_estado.aprobada||0)+' · rechazadas: '+n0(vt.por_estado.rechazada||0)+
+        '<br>Las ventas anteriores al 7-dic no llevan etiqueta: el sitio sale de la página desde la que se pinchó.</div></div>'+
+        mxTabla([['Fecha'],['Tienda'],['Importe',1],['Comisión',1],['Estado'],['De dónde'],['Dispositivo']],
+          m.conversiones.map(function(x){return [fdate(x.fecha), esc(x.tienda||''), eur2(x.importe), eur2(x.comision),
+            ({pending:'Pendiente',approved:'Aprobada',declined:'Rechazada'})[x.estado]||esc(x.estado||''), esc(mxLugar(x.lugar)), esc(x.dispositivo||'')];}));
+
+      html += '<div class="mx-dos"><div><div class="section-title">Bots: por qué se descartan</div>'+mxBarras(m.bots_motivo)+'</div>'+
+              '<div><div class="section-title">Pruebas nuestras</div>'+mxBarras(m.test_motivo, null, 'Ninguna en este periodo.')+
+              '<p class="mx-aviso">Cuentan como nuestras: los clics con la sesión del panel abierta y los de las IP desde las que se usa el panel (una semana de margen, porque la IP de casa cambia). IPs: '+
+              m.ips_test.map(function(x){return esc(x[0]);}).join(', ')+'</p></div></div>';
+
+      el.innerHTML = html;
+    } catch(e) { el.innerHTML = '<div class="loading-msg">Error cargando métricas.</div>'; }
+  }
+  document.getElementById('mx-filtros').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-d]'); if(!b) return;
+    _mxDias = +b.dataset.d; loadMetricas();
+  });
+  (function(){
+    var tip = document.getElementById('mx-tip');
+    document.addEventListener('mousemove', function(e){
+      var t = e.target.closest && e.target.closest('.mx [data-tip]');
+      if(!t){ tip.style.display='none'; return; }
+      tip.textContent = t.getAttribute('data-tip');
+      tip.style.display = 'block';
+      var x = e.clientX + 14, y = e.clientY + 14;
+      if (x + tip.offsetWidth > innerWidth - 8) x = e.clientX - tip.offsetWidth - 14;
+      if (y + tip.offsetHeight > innerHeight - 8) y = e.clientY - tip.offsetHeight - 14;
+      tip.style.left = x+'px'; tip.style.top = y+'px';
+    });
+  })();
 
   // ── Analytics ────────────────────────────────────────
   async function loadAnalytics(){

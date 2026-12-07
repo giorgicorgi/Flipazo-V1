@@ -41,6 +41,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/r/:path*", "destination": "https://api.flipazo.es/r/:path*" },
     { "source": "/threads",   "destination": "https://api.flipazo.es/go/threads" },
     { "source": "/instagram", "destination": "https://api.flipazo.es/go/instagram" },
     { "source": "/tiktok",    "destination": "https://api.flipazo.es/go/tiktok" },

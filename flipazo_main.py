@@ -23,7 +23,7 @@ from dotenv import load_dotenv
 from playwright.async_api import async_playwright, BrowserContext, Page
 from playwright_stealth import Stealth
 
-from affiliate.link_builder import build_affiliate_url
+from affiliate.link_builder import build_affiliate_url, etiquetar
 from scrapers.pss_email import get_pss_productos
 from scrapers.tradedoubler_feed import fetch_tradedoubler_productos, fetch_tradedoubler_historial
 from scrapers.awin_feed         import fetch_awin_productos
@@ -41,7 +41,7 @@ load_dotenv()
 TELEGRAM_TOKEN       = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID     = os.getenv("TELEGRAM_CHAT_ID")
 ANTHROPIC_API_KEY    = os.getenv("ANTHROPIC_API_KEY")
-REDIRECT_BASE_URL    = os.getenv("REDIRECT_BASE_URL", "https://flipazo.es")  # dominio propio para /r/{id}
+REDIRECT_BASE_URL    = os.getenv("REDIRECT_BASE_URL", "https://www.flipazo.es")  # dominio propio para /r/{id} (www: el apex redirige con 307)
 TELEGRAM_ADMIN_CHAT_ID = os.getenv("TELEGRAM_ADMIN_CHAT_ID", "")  # chat personal para alertas de error
 
 # ── Threads (Meta) ────────────────────────────────────────────────
@@ -2927,6 +2927,16 @@ def redirect_url(p: "Producto", canal: str = "telegram") -> str:
     return f"{REDIRECT_BASE_URL}/r/{_deal_hash(p)}?canal={canal}"
 
 
+def _link_canal(p: "Producto", canal: str) -> str:
+    """Enlace de una oferta para Telegram, WhatsApp o Threads. Pasa por /r/ (que cuenta
+    el clic y pone la etiqueta del canal) salvo Amazon: sus enlaces van directos, como
+    en la web, y se distinguen por canal con un tag propio (AMAZON_TAGS_CANAL)."""
+    url = p.url_affiliate or ""
+    if "amazon." in url:
+        return etiquetar(url, canal)
+    return redirect_url(p, canal=canal) if url else url
+
+
 class DeduplicacionDB:
     """Evita republicar el mismo deal dentro de la ventana TTL y registra clicks."""
 
@@ -3231,7 +3241,7 @@ def _msg_arbitraje(p: Producto) -> str:
         )
 
     copy_line = f"\n\n<i>{html.escape(p.copy)}</i>" if p.copy else ""
-    links = f'<a href="{p.url_affiliate}">🛒 Comprar en {p.tienda}</a>'
+    links = f'<a href="{_link_canal(p, "telegram")}">🛒 Comprar en {p.tienda}</a>'
     links += f'  ·  <a href="{walla_url}">🔍 Ver en Wallapop</a>'
 
     return (
@@ -3256,7 +3266,7 @@ def _msg_oferta(p: Producto) -> str:
             ccc_line = f"\n🟡 Solo un {diff}% sobre el mínimo histórico"
 
     copy_line = f"\n\n<i>{html.escape(p.copy)}</i>" if p.copy else ""
-    links = f'<a href="{p.url_affiliate}">🛒 Comprar en {p.tienda}</a>'
+    links = f'<a href="{_link_canal(p, "telegram")}">🛒 Comprar en {p.tienda}</a>'
 
     return (
         f"⚡ <b>{html.escape(p.titulo[:80])}</b>\n"
@@ -3301,7 +3311,7 @@ def enviar_telegram(mensaje: str, imagen_url: str = "") -> bool:
         return False
 
 
-def _msg_promo(tienda: str, titulo: str, codigo: str, url: str) -> str:
+def _msg_promo(tienda: str, titulo: str, codigo: str, url: str, promo_id: str = "") -> str:
     """Mensaje HTML de Telegram para una promo/cupón de tienda."""
     cod = f"\n🏷️ Código: <code>{html.escape(codigo)}</code>" if codigo else ""
     return (
@@ -3366,7 +3376,8 @@ def actualizar_promociones():
         for pid, tienda, titulo, codigo, url in nuevas:
             accionable = bool(codigo) or bool(re.search(r'\d+\s*%|descuento|gratis|rebajas', titulo, re.I))
             if accionable and posteadas < 5:
-                if enviar_telegram(_msg_promo(tienda, titulo, codigo, url)):
+                _u = f"{REDIRECT_BASE_URL}/r/c/{urllib.parse.quote(str(pid))}?canal=telegram" if pid else url
+                if enviar_telegram(_msg_promo(tienda, titulo, codigo, _u, pid)):
                     posteadas += 1
                     time.sleep(1.5)
             # marcar como procesada (accionable posteada, o no-accionable que solo va a web)
@@ -3458,10 +3469,7 @@ def _threads_elegible(p: Producto) -> bool:
 def _link_threads(p: Producto) -> str:
     """Link para el post: redirect propio (flipazo.es/r/) cuando el afiliado es un
     tracking link feo (Tradedoubler/Awin); link directo a tienda para el resto (Amazon, etc.)."""
-    url = p.url_affiliate or ""
-    if "tradedoubler.com" in url or "awin1.com" in url or not url:
-        return redirect_url(p, canal="threads")
-    return url
+    return _link_canal(p, "threads")
 
 
 def _msg_threads(p: Producto) -> str:
@@ -3494,7 +3502,7 @@ def _msg_whatsapp(p: Producto) -> str:
     ]
     if p.hook:
         lineas += ["", p.hook[:150]]
-    lineas += ["", f"🛒 Ver oferta: {p.url_affiliate}"]
+    lineas += ["", f"🛒 Ver oferta: {_link_canal(p, 'whatsapp')}"]
     if p.tipo == "ARBITRAJE" and p.beneficio_neto > 0:
         lineas += ["", f"💰 Reventa en Wallapop: hasta +{p.beneficio_neto:.0f} € de beneficio"]
     return "\n".join(lineas)

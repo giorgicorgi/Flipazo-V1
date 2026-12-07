@@ -55,6 +55,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 # de reimplementarla, para que admin y producción no puedan divergir.
 from scrapers.price_drop import referencia_de_serie
 from analytics.bots import es_bot as _es_bot
+from analytics import metricas as _met
+from affiliate.link_builder import etiquetar as _etiquetar
 from pydantic import BaseModel
 
 load_dotenv()
@@ -1226,6 +1228,30 @@ def _start_price_verifier() -> None:
     print("🕒 Verificador de precios 3/7d arrancado (cada 6h)")
 
 
+# ── Ventas de AWIN (analytics/metricas.py) ───────────────────────────────────
+_conversiones_started = False
+
+
+def _conversiones_loop() -> None:
+    time.sleep(60)
+    while True:
+        try:
+            n = _met.importar_awin(DB_PATH)
+            if n:
+                print(f"💶 Ventas AWIN: {n} transacciones de los últimos 90 días al día")
+        except Exception as e:
+            print(f"⚠️  Ventas AWIN: {e}")
+        time.sleep(3 * 3600)
+
+
+def _start_conversiones() -> None:
+    global _conversiones_started
+    if _conversiones_started:
+        return
+    _conversiones_started = True
+    threading.Thread(target=_conversiones_loop, daemon=True).start()
+
+
 # ── Startup: migraciones en caliente ─────────────────────────────────────────
 
 @app.on_event("startup")
@@ -1481,6 +1507,11 @@ def _ensure_schema():
             asegurar_registro_publicaciones(con)
         except Exception as e:
             print(f"⚠️  registro de publicaciones: {e}")
+        # Métricas: columnas de clics, visitas, IPs nuestras y ventas (analytics/metricas.py)
+        try:
+            _met.asegurar_esquema(con)
+        except Exception as e:
+            print(f"⚠️  esquema de métricas: {e}")
 
         # Backfill precio_publicado (migración única): deals históricos toman su precio
         # actual como "primer descuento" base para la verificación a 3/7 días.
@@ -1496,6 +1527,7 @@ def _ensure_schema():
 
     # Arrancar el verificador automático de precios (3/7 días) en background.
     _start_price_verifier()
+    _start_conversiones()
 
 
 # ── Modelos ────────────────────────────────────────────────────────────────────
@@ -2477,30 +2509,115 @@ def get_ficha_ia(deal_id: str):
 
 
 @app.get("/r/{deal_id}")
-def redirect_afiliado(deal_id: str, request: Request, canal: str = "web", beacon: int = 0):
+def redirect_afiliado(deal_id: str, request: Request, canal: str = "web", beacon: int = 0,
+                      lugar: str = "", o: str = "", s: str = ""):
     """Redirect afiliado con tracking de click. `beacon=1` → solo registra el click y
     devuelve 204 (sin redirigir): lo usa el beacon no bloqueante del frontend, que ya
-    navega directo a la tienda con el <a>. IP real vía X-Forwarded-For (tras nginx)."""
+    navega directo a la tienda con el <a> (y le pone él la etiqueta). IP real vía
+    X-Forwarded-For (tras nginx). `lugar` = dónde estaba el enlace, `o` = de dónde
+    llegó la visita, `s` = sesión (analytics/metricas.py)."""
     with _get_db() as con:
         row = con.execute(
-            "SELECT url_afiliado FROM deals_publicados WHERE deal_id = ?",
+            "SELECT url_afiliado, tienda FROM deals_publicados WHERE deal_id = ?",
             (deal_id,)
         ).fetchone()
         if not row or not row["url_afiliado"]:
             if beacon:
                 return Response(status_code=204)
             return JSONResponse(status_code=404, content={"error": "deal no encontrado"})
-        ip = request.headers.get("X-Forwarded-For", "")
-        ip = (ip.split(",")[0].strip() if ip else (request.client.host if request.client else "unknown"))
-        con.execute(
-            "INSERT INTO clicks (deal_id, canal, ip, ts, user_agent) VALUES (?, ?, ?, ?, ?)",
-            (deal_id, canal, ip[:64], datetime.now(timezone.utc).isoformat(),
-             (request.headers.get("User-Agent") or "")[:300]),
-        )
-        con.commit()
+        url = _etiquetar(row["url_afiliado"], canal, lugar, deal_id[:12])
+        try:
+            _met.registrar_click(con, request, deal_id=deal_id, canal=canal, tipo="oferta",
+                                 tienda=row["tienda"] or "", lugar=lugar, origen=o, sesion=s,
+                                 etiqueta=f"{canal}.{lugar}" if lugar else canal,
+                                 admin=_require_admin(request) is not None)
+            con.commit()
+        except Exception as e:
+            print(f"⚠️  click {deal_id}: {e}")
     if beacon:
         return Response(status_code=204)
-    return RedirectResponse(url=row["url_afiliado"], status_code=302)
+    return RedirectResponse(url=url, status_code=302)
+
+
+@app.get("/r/c/{promo_id}")
+def redirect_cupon(promo_id: str, request: Request, canal: str = "web", beacon: int = 0,
+                   lugar: str = "", o: str = "", s: str = ""):
+    """Clic en un cupón (portada, /cupones, Telegram). Antes iban directos a la tienda
+    y no se contaban: así se escaparon las dos primeras ventas de Carrefour."""
+    with _get_db() as con:
+        row = con.execute("SELECT url, tienda FROM promociones WHERE promo_id = ?", (promo_id,)).fetchone()
+        if not row or not row["url"]:
+            return Response(status_code=204) if beacon else RedirectResponse("https://www.flipazo.es/cupones", 302)
+        url = _etiquetar(row["url"], canal, lugar or "cupon", f"c{promo_id}")
+        try:
+            _met.registrar_click(con, request, deal_id=f"cupon:{promo_id}", canal=canal, tipo="cupon",
+                                 tienda=row["tienda"] or "", lugar=lugar, origen=o, sesion=s,
+                                 ref=promo_id, etiqueta=f"{canal}.{lugar or 'cupon'}",
+                                 admin=_require_admin(request) is not None)
+            con.commit()
+        except Exception as e:
+            print(f"⚠️  click cupón {promo_id}: {e}")
+    return Response(status_code=204) if beacon else RedirectResponse(url=url, status_code=302)
+
+
+@app.get("/r/p/{slug}")
+def redirect_precio(slug: str, request: Request, t: str = "", canal: str = "web", beacon: int = 0,
+                    lugar: str = "precio", o: str = "", s: str = ""):
+    """Clic en una tienda desde las páginas de precios vigilados (/precio/<slug>)."""
+    d = (_vig_datos() or {}).get(slug)
+    if not d:
+        return Response(status_code=204) if beacon else RedirectResponse(f"https://www.flipazo.es/precio/{slug}", 302)
+    tienda = next((x for x in list(d.get("tiendas") or []) + list(d.get("reacond") or [])
+                   if x.get("tienda") == t), None) or d.get("mejor") or {}
+    if not tienda.get("url"):
+        return Response(status_code=204) if beacon else RedirectResponse(f"https://www.flipazo.es/precio/{slug}", 302)
+    url = _etiquetar(tienda["url"], canal, lugar, slug[:40])
+    try:
+        with _get_db() as con:
+            _met.registrar_click(con, request, deal_id=f"precio:{slug}", canal=canal, tipo="precio",
+                                 tienda=tienda.get("tienda") or "", lugar=lugar, origen=o, sesion=s,
+                                 ref=slug, etiqueta=f"{canal}.{lugar}",
+                                 admin=_require_admin(request) is not None)
+            con.commit()
+    except Exception as e:
+        print(f"⚠️  click precio {slug}: {e}")
+    return Response(status_code=204) if beacon else RedirectResponse(url=url, status_code=302)
+
+
+@app.get("/r/x/{u}")
+def beacon_externo(u: str, request: Request, canal: str = "web", lugar: str = "",
+                   o: str = "", s: str = ""):
+    """Clic hacia cualquier otra web que no es una tienda (canal de Telegram, redes…):
+    solo se anota, el navegador ya va directo. Dos segmentos (/r/x/<host>) para que
+    no lo capture /r/{deal_id}."""
+    host = _re.sub(r"[^a-z0-9.-]", "", (u or "").lower())[:60]
+    if host:
+        try:
+            with _get_db() as con:
+                _met.registrar_click(con, request, deal_id=f"ext:{host}", canal=canal, tipo="externo",
+                                     tienda=host, lugar=lugar, origen=o, sesion=s, ref=host,
+                                     admin=_require_admin(request) is not None)
+                con.commit()
+        except Exception:
+            pass
+    return Response(status_code=204)
+
+
+@app.post("/api/v")
+async def registrar_visita(request: Request):
+    """Página vista (fz-metricas.js, con sendBeacon). Sin cookies: la sesión es un id
+    aleatorio en sessionStorage. Sirve para saber por dónde entra la gente y cuántos
+    de los que entran acaban pinchando una oferta."""
+    try:
+        d = json.loads((await request.body())[:1500] or b"{}")
+        if not isinstance(d, dict):
+            return Response(status_code=204)
+        with _get_db() as con:
+            _met.registrar_visita(con, request, d, admin=_require_admin(request) is not None)
+            con.commit()
+    except Exception:
+        pass
+    return Response(status_code=204)
 
 
 # ── Enlaces de bio contables (Threads, Instagram…) ───────────────────────────
@@ -2867,13 +2984,43 @@ def admin_login(body: AdminLoginBody):
     return response
 
 
+def _anotar_ip_admin(request: Request) -> None:
+    """La IP desde la que se usa el panel es nuestra: sus clics son pruebas."""
+    try:
+        with _get_db() as con:
+            _met.marcar_ip_test(con, _met.ip_de(request))
+            con.commit()
+    except Exception:
+        pass
+
+
 @app.get("/admin/me")
 def admin_me(request: Request):
     """Verifica si hay sesión admin activa. Usado por el panel para comprobar auth."""
     payload = _require_admin(request)
     if not payload:
         return JSONResponse(status_code=401, content={"error": "No autenticado"})
+    _anotar_ip_admin(request)
     return {"username": payload.get("sub", "")}
+
+
+_METRICAS_CACHE: dict = {}
+
+
+@app.get("/admin/metricas")
+def admin_metricas(request: Request, dias: int = Query(default=30, ge=1, le=365)):
+    """Panel de métricas de /elmeromero: clics de personas, bots y pruebas nuestras,
+    visitas, por dónde entra la gente, qué sitio de la web vende (analytics/metricas.py)."""
+    if not _require_admin(request):
+        return JSONResponse(status_code=401, content={"error": "No autenticado"})
+    _anotar_ip_admin(request)
+    c = _METRICAS_CACHE.get(dias)
+    if c and time.time() - c[0] < 60:
+        return JSONResponse(content=c[1])
+    with _get_db() as con:
+        datos = _met.resumen(con, dias)
+    _METRICAS_CACHE[dias] = (time.time(), datos)
+    return JSONResponse(content=datos)
 
 
 @app.post("/admin/logout")
@@ -4290,7 +4437,7 @@ async def telegram_webhook(secret: str, request: Request):
             partes.append(
                 f"<b>−{pct}%</b> · {(d['titulo'] or '')[:70]}\n"
                 f"<b>{_fmt_eur(d['precio'] or 0)}</b>{ori} · {d['tienda']}\n"
-                f"https://flipazo.es/r/{d['deal_id']}?canal=telegram_ofertas\n")
+                f"https://www.flipazo.es/r/{d['deal_id']}?canal=telegram_ofertas\n")
         _tg_send(chat_id, "\n".join(partes))
         return {"ok": True}
 
@@ -4637,7 +4784,7 @@ def _wa_formatear_deals(nombre: str, emoji: str, deals: list) -> str:
         precio = float(d["precio"] or 0)
         orig   = float(d["precio_original"] or 0)
         desc   = int(d["descuento_pct"] or 0)
-        link   = f"https://flipazo.es/r/{d['deal_id']}?canal=whatsapp"
+        link   = f"https://www.flipazo.es/r/{d['deal_id']}?canal=whatsapp"
         precio_txt = (f"~{orig:.0f}€~ → *{precio:.2f}€*  (-{desc}%)" if orig > precio
                       else f"*{precio:.2f}€*")
         lineas.append(f"{i}. {(d['titulo'] or '')[:70]}")
@@ -5069,6 +5216,7 @@ def _vig_pagina(titulo: str, descripcion: str, canonical: str, cuerpo: str, json
   <style>{_VIG_CSS}</style>
   {_VIG_TEMA_JS}
   {jsonld}
+  <script src="https://www.flipazo.es/fz-metricas.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -5139,13 +5287,13 @@ def pagina_precio(slug: str):
         f'<div class="tienda"><span class="tienda__name">{_h(t["tienda"])}'
         f'{"<span class=tienda__best>Más barato</span>" if i == 0 and len(d["tiendas"]) > 1 else ""}</span>'
         f'<span class="tienda__price">{_h(_eur(t["precio"]))}</span>'
-        f'<a class="tienda__go" href="{_h(t["url"])}" rel="sponsored nofollow noopener" target="_blank">Ir a la tienda →</a></div>'
+        f'<a class="tienda__go" href="/r/p/{slug}?t={urllib.parse.quote(t["tienda"])}&amp;lugar=precio.tiendas" rel="sponsored nofollow noopener" target="_blank">Ir a la tienda →</a></div>'
         for i, t in enumerate(d["tiendas"]))
     filas_reacond = "".join(
         f'<div class="tienda"><span class="tienda__name">{_h(t["tienda"].split(" · ")[0])}'
         f'<span class="tienda__best" style="background:var(--surface);color:var(--ink-light)">{_h(t["tienda"].split(" · ")[1])}</span></span>'
         f'<span class="tienda__price">{_h(_eur(t["precio"]))}</span>'
-        f'<a class="tienda__go" href="{_h(t["url"])}" rel="sponsored nofollow noopener" target="_blank">Ir a la tienda →</a></div>'
+        f'<a class="tienda__go" href="/r/p/{slug}?t={urllib.parse.quote(t["tienda"])}&amp;lugar=precio.reacondicionados" rel="sponsored nofollow noopener" target="_blank">Ir a la tienda →</a></div>'
         for t in d.get("reacond", []))
     datos_html = (f'<div class="datos"><div class="dato"><b>{_h(_eur(m["precio"]))}</b><span>Mejor precio hoy</span></div>'
                   f'<div class="dato dato--min"><b>{_h(_eur(d["minimo"]))}</b><span>Mínimo visto</span></div>'
@@ -5174,7 +5322,7 @@ def pagina_precio(slug: str):
         <div class="ficha__price">{_h(_eur(m["precio"]))}</div>
         <p class="ficha__donde">en {_h(m["tienda"])} · actualizado el {_h(_fecha_es(m["fecha"]))}</p>
         {sello}<br>
-        <a class="cta" href="{_h(m["url"])}" rel="sponsored nofollow noopener" target="_blank">Ver en {_h(m["tienda"])}</a>
+        <a class="cta" href="/r/p/{slug}?t={urllib.parse.quote(m["tienda"])}&amp;lugar=precio.cta" rel="sponsored nofollow noopener" target="_blank">Ver en {_h(m["tienda"])}</a>
       </div>
     </section>
 
