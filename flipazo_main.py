@@ -1962,11 +1962,16 @@ async def verificar_con_keepa(productos: list[Producto]) -> list[Producto]:
 
 
 async def verificar_con_ccc(
-    productos: list[Producto], context: BrowserContext
+    productos: list[Producto], context: BrowserContext | None, solo_propio: bool = False
 ) -> list[Producto]:
     """
     Fallback cuando no hay KEEPA_API_KEY.
     Prioridad: historial propio (price_history) → CamelCamelCamel (Playwright).
+
+    solo_propio=True (ciclos FLASH, sin navegador): solo nuestro historial; lo que aún no
+    tiene historial propio se aplaza al ciclo completo, que sí consulta CCC. Hasta el
+    7-dic-2026 los ciclos flash publicaban Amazon SIN verificar (no hay clave de Keepa):
+    así salió un portátil de 791 € a 80 €.
     """
     print(f"\n📊 Verificando historial ({len(productos)} productos) — historial propio + CCC...")
     verificados: list[Producto] = []
@@ -1976,6 +1981,9 @@ async def verificar_con_ccc(
         min_h, avg_h, n_dias = _calcular_historial_amazon(p.asin)
         fuente = f"historial propio ({n_dias}d)"
 
+        if avg_h <= 0 and solo_propio:
+            print(f"   ⏳ Sin historial propio aún, al ciclo completo: {p.titulo[:45]}")
+            continue
         if avg_h <= 0:
             # 2. Fallback a CCC si no hay datos propios suficientes
             min_h, avg_h = await _scrape_ccc(p.asin, context)
@@ -2022,7 +2030,8 @@ async def verificar_con_ccc(
             print(f"   ⚠️  Sin historial CCC: {p.titulo[:45]}")
             verificados.append(p)
 
-        await asyncio.sleep(1.5)
+        if not solo_propio:
+            await asyncio.sleep(1.5)
 
     print(f"✅ {len(verificados)} productos con precio verificado")
     return verificados
@@ -3977,7 +3986,8 @@ async def run_pipeline(modo: str = "completo"):
                     # Fallback CCC — solo en COMPLETO (Playwright necesario)
                     amazon_verificados = await verificar_con_ccc(amazon_prods, browser)
                 else:
-                    amazon_verificados = amazon_prods  # Flash sin Keepa: sin verificar
+                    # Flash sin Keepa: nuestro historial (consulta a la BD, sin navegador)
+                    amazon_verificados = await verificar_con_ccc(amazon_prods, None, solo_propio=True)
             else:
                 amazon_verificados = amazon_prods
 
