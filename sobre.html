@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sobre Flipazo — Cómo encontramos chollos reales en España</title>
-  <meta name="description" content="Cómo funciona Flipazo: monitorizamos cientos de productos al día en Amazon, MediaMarkt y más, y solo publicamos descuentos reales superiores al 40%. Sin descuentos inflados. Pocas ofertas. Las correctas." />
+  <meta name="description" content="Cómo funciona Flipazo: apuntamos más de 2 millones de precios al día de tiendas españolas y solo publicamos lo que baja de verdad un 40 % o más. Pocas ofertas. Las correctas." />
   <link rel="canonical" href="https://www.flipazo.es/sobre" />
   <meta property="og:title" content="Sobre Flipazo — Cómo encontramos chollos reales en España" />
   <meta property="og:description" content="Pocas ofertas. Las correctas. Cómo verificamos cada chollo y por qué solo publicamos descuentos genuinos." />
@@ -41,320 +41,118 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Playfair+Display+SC:wght@700&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
 
   <style>
+    /* Sobre · rediseñada el 8-dic-2026 con las reglas de Hallmark (sin etiquetas en
+       mayúsculas, sin tarjetas de relleno, cifras reales). Marca intacta: logo, rojo
+       #F52834, Playfair Display + Nunito y modo oscuro. */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
       --brand:      #F52834;
+      --brand-soft: #FEF2F2;
       --ink:        #111827;
-      --ink-light:  #4B5563;
+      --ink-light:  #374151;
       --bg:         #FEFEF8;
       --surface:    #F3F4F6;
       --border:     #E5E7EB;
-      --text-mid:   #6B7280;
-      --text-dim:   #9CA3AF;
+      --text-mid:   #5B6472;
       --serif:      'Playfair Display', Georgia, serif;
-      --serif-sc:   'Playfair Display SC', Georgia, serif;
       --sans:       'Nunito', system-ui, sans-serif;
+      --medida:     680px;
     }
     [data-theme="dark"] {
       color-scheme: dark;
+      --brand-soft: #2A1215;
       --ink:        #F9FAFB;
       --ink-light:  #D1D5DB;
       --bg:         #111827;
       --surface:    #1F2937;
       --border:     #374151;
-      --text-mid:   #9CA3AF;
-      --text-dim:   #6B7280;
+      --text-mid:   #A3ACB9;
     }
-    [data-theme="dark"] .site-header { background: #111827; border-color: #1F2937; }
-    [data-theme="dark"] .criteria-card { border-color: #374151; }
-    [data-theme="dark"] .affiliate-box { background: #1a1500; border-color: #92400e; }
-    [data-theme="dark"] .footer { border-color: #374151; }
-    [data-theme="dark"] .page-hero { border-color: #374151; }
-    [data-theme="dark"] .criteria-section, [data-theme="dark"] .contact-section { border-color: #374151; }
-
-    html { scroll-behavior: smooth; }
-    /* clip (no hidden) para no crear contexto de scroll y no romper el header sticky */
-    body { background: var(--bg); color: var(--ink); font-family: var(--serif); -webkit-font-smoothing: antialiased; max-width: 100%; overflow-x: clip; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
+    body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.65; -webkit-font-smoothing: antialiased; overflow-x: clip; }
     a { color: var(--brand); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 
-    /* ── Site header ── */
-    .site-header { position: sticky; top: 0; z-index: 100; background: var(--bg); border-bottom: 1px solid var(--border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    /* ── Cabecera (igual que el resto de la web) ── */
+    .site-header { position: sticky; top: 0; z-index: 100; background: var(--bg); border-bottom: 1px solid var(--border); }
     .site-header__inner { display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 64px; gap: 24px; }
-    .site-logo { cursor: pointer; flex-shrink: 0; display: flex; align-items: center; text-decoration: none; }
+    .site-logo { flex-shrink: 0; display: flex; align-items: center; }
     .site-logo__img { display: block; height: 49px; width: auto; mix-blend-mode: multiply; }
     [data-theme="dark"] .site-logo__img { mix-blend-mode: screen; }
     .header-nav { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
-    .header-nav__link { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--text-mid); letter-spacing: 0.01em; transition: color 0.15s; }
+    .header-nav__link { font-size: 13px; font-weight: 600; color: var(--text-mid); transition: color 0.15s; }
     .header-nav__link:hover { color: var(--ink); text-decoration: none; }
     .header-nav__link--active { color: var(--brand); }
-    .theme-toggle { background: none; border: none; cursor: pointer; font-size: 15px; color: var(--text-mid); padding: 6px; border-radius: 8px; line-height: 1; transition: color 0.15s, background 0.15s; user-select: none; }
+    .theme-toggle { background: none; border: none; cursor: pointer; font-size: 15px; color: var(--text-mid); padding: 6px; border-radius: 8px; line-height: 1; transition: color 0.15s, background 0.15s; }
     .theme-toggle:hover { color: var(--ink); background: var(--surface); }
 
-    /* ── Hero ── */
-    .page-hero {
-      padding: 64px 40px 48px;
-      border-bottom: 1.5px solid #e0e0e0;
-      max-width: 800px;
-      margin: 0 auto;
-      text-align: center;
-    }
-    .page-hero__eyebrow {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--brand);
-      margin-bottom: 16px;
-    }
-    .page-hero__title {
-      font-family: var(--sans);
-      font-weight: 700;
-      font-size: clamp(22px, 2.8vw, 28px);
-      line-height: 1.3;
-      letter-spacing: -0.01em;
-      margin-bottom: 20px;
-    }
-    .page-hero__title em { font-style: normal; color: inherit; }
-    .page-hero__subtitle {
-      font-family: var(--sans);
-      font-size: 16px;
-      font-weight: 500;
-      color: var(--ink-light);
-      line-height: 1.75;
-      max-width: 560px;
-      margin: 0 auto;
-    }
+    /* ── Página ── */
+    .pagina { max-width: var(--medida); margin: 0 auto; padding: 72px 24px 40px; }
+    .titular { font-family: var(--serif); font-weight: 900; font-size: clamp(40px, 7vw, 68px); line-height: 1.02; letter-spacing: -0.02em; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+    .entrada { margin-top: 20px; font-size: clamp(18px, 2.2vw, 21px); line-height: 1.55; color: var(--ink-light); max-width: 34em; }
 
-    /* ── Content ── */
-    .content { max-width: 760px; padding: 48px 40px 80px; margin: 0 auto; }
+    /* La regla del 40 %: lo único que se recuerda de esta página */
+    .regla { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; margin: 56px 0 8px; padding: 28px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .regla__num { font-family: var(--serif); font-weight: 900; font-size: clamp(76px, 15vw, 148px); line-height: 0.9; color: var(--brand); letter-spacing: -0.04em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .regla p { font-size: 17px; color: var(--ink-light); max-width: 24em; }
 
-    .story-block { margin-bottom: 28px; text-align: left; }
-    .story-block p {
-      font-family: var(--sans);
-      font-size: 17px;
-      font-weight: 400;
-      line-height: 1.75;
-      color: #333;
-      margin: 0 0 18px;
-      max-width: 680px;
-    }
-    .story-block p:last-child { margin-bottom: 0; }
-    .story-block p strong { color: var(--ink); font-weight: 800; }
+    .seccion { margin-top: 64px; }
+    .seccion h2 { font-family: var(--serif); font-weight: 700; font-size: clamp(26px, 3.4vw, 32px); line-height: 1.15; margin-bottom: 18px; text-wrap: balance; }
+    .seccion p + p { margin-top: 14px; }
+    .nota { font-size: 15px; color: var(--text-mid); }
 
-    /* Párrafo destacado: el "manifiesto" del sistema */
-    .story-block--feature {
-      background: linear-gradient(160deg, #fafaf8, #fff);
-      border: 1.5px solid #ececec;
-      border-radius: 18px;
-      padding: 28px 30px;
-      margin: 32px 0 40px;
-      max-width: 680px;
-      box-shadow: 0 8px 28px rgba(0,0,0,0.05);
-    }
-    .story-block--feature p {
-      font-family: var(--serif);
-      font-size: 19px;
-      line-height: 1.6;
-      color: var(--ink);
-      font-weight: 500;
-      max-width: none;
-      text-align: left;
-    }
-    [data-theme="dark"] .story-block--feature { background: #1F2937; border-color: #374151; }
+    .pasos { list-style: none; counter-reset: paso; }
+    .pasos li { counter-increment: paso; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 16px; padding: 20px 0; border-top: 1px solid var(--border); }
+    .pasos li:first-child { border-top: none; padding-top: 4px; }
+    .pasos li::before { content: counter(paso); grid-row: span 2; font-family: var(--serif); font-weight: 900; font-size: 30px; line-height: 1.1; color: var(--brand); }
+    .pasos h3 { font-size: 18px; font-weight: 800; line-height: 1.35; }
+    .pasos p { color: var(--ink-light); font-size: 16px; }
 
-    .pull-quote {
-      padding: 8px 28px;
-      margin: 40px auto;
-      max-width: 640px;
-      text-align: center;
-    }
-    .pull-quote p {
-      font-family: var(--serif);
-      font-style: italic;
-      font-size: 26px;
-      line-height: 1.4;
-      color: var(--brand);
-      margin: 0;
-      font-weight: 700;
-    }
+    .canales { display: grid; grid-template-columns: 9em minmax(0, 1fr); column-gap: 20px; }
+    .canales dt, .canales dd { padding: 12px 0; border-top: 1px solid var(--border); }
+    .canales dt { font-weight: 800; }
+    .canales dd { color: var(--ink-light); font-size: 16px; }
+    .canales dd a { font-weight: 700; }
 
-    /* ── Criterios ── */
-    .criteria-section { margin: 48px 0; padding-top: 40px; border-top: 1.5px solid #e0e0e0; }
-    .criteria-section__label {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--ink-light);
-      margin-bottom: 20px;
-    }
-    /* ── Aquí no hay trampa ── */
-    .trust-section { margin: 40px 0; }
-    .trust-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
-    .trust-list li {
-      font-family: var(--sans); font-size: 17px; font-weight: 600; color: var(--ink);
-      line-height: 1.5; padding-left: 30px; position: relative;
-    }
-    .trust-list li::before {
-      content: "✓"; position: absolute; left: 0; top: -1px;
-      color: var(--brand); font-weight: 900; font-size: 18px;
-    }
-    .programs-line {
-      font-family: var(--sans); font-size: 13px; color: var(--ink-light);
-      line-height: 1.7; margin-top: 18px; padding-top: 14px; border-top: 1px solid #e0e0e0;
-    }
-    [data-theme="dark"] .programs-line { border-color: #374151; }
+    .correo { display: inline-block; margin-top: 18px; font-family: var(--serif); font-weight: 700; font-size: clamp(26px, 4vw, 34px); }
+    .redes { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    .red { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink); border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 14px; transition: border-color 0.15s, background 0.15s, color 0.15s; }
+    .red:hover { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); text-decoration: none; }
+    .red svg { flex-shrink: 0; }
 
-    /* ── Cómo funciona / financiación ── */
-    .fin-section { margin: 48px 0; padding-top: 40px; border-top: 1.5px solid #e0e0e0; }
-    [data-theme="dark"] .fin-section { border-color: #374151; }
-    .fin-heading {
-      font-family: var(--serif); font-size: 26px; font-weight: 900;
-      line-height: 1.25; color: var(--ink); margin-bottom: 22px;
-    }
-
-    .criteria-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-    .criteria-card {
-      border: 1.5px solid #e0e0e0;
-      border-radius: 8px;
-      padding: 20px 22px;
-    }
-    .criteria-card__num {
-      font-family: var(--serif);
-      font-weight: 900;
-      font-size: 28px;
-      color: var(--brand);
-      line-height: 1;
-      margin-bottom: 8px;
-    }
-    .criteria-card__text {
-      font-family: var(--sans);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink-light);
-      line-height: 1.5;
-    }
-
-    /* ── Affiliate box ── */
-    .affiliate-box {
-      background: #fffbe6;
-      border: 1.5px solid #f59e0b;
-      border-left: 4px solid #f59e0b;
-      padding: 20px 24px;
-      margin: 48px 0 32px;
-      border-radius: 4px;
-    }
-    .affiliate-box__label {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: #92400e;
-      margin-bottom: 10px;
-    }
-    .affiliate-box p {
-      font-family: var(--sans);
-      font-size: 13px;
-      line-height: 1.75;
-      color: #444;
-    }
-
-    /* ── Contact ── */
-    .contact-section {
-      margin-top: 48px;
-      padding-top: 40px;
-      border-top: 1.5px solid #e0e0e0;
-    }
-    .contact-section__label {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--ink-light);
-      margin-bottom: 16px;
-    }
-    .contact-section p {
-      font-family: var(--sans);
-      font-size: 14px;
-      color: var(--ink-light);
-      line-height: 1.7;
-    }
-    .contact-email {
-      display: inline-block;
-      margin-top: 12px;
-      font-family: var(--sans);
-      font-weight: 800;
-      font-size: 16px;
-      color: var(--brand);
-      text-decoration: none;
-    }
-    .contact-email:hover { text-decoration: underline; }
-
-    /* ── Canales / audiencia ── */
-    .channels-section { margin: 48px 0; padding-top: 40px; border-top: 1.5px solid #e0e0e0; }
-    .channels-section__label { font-family: var(--sans); font-size: 10px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-light); margin-bottom: 20px; }
-    .channels-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-    .channel-card { border: 1.5px solid #e0e0e0; border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
-    .channel-card__name { font-family: var(--sans); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
-    .channel-card__desc { font-family: var(--sans); font-size: 13px; color: var(--ink-light); line-height: 1.5; }
-    .channel-card__link { font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--brand); margin-top: 4px; }
-    .channel-card__link:hover { text-decoration: underline; }
-    [data-theme="dark"] .channel-card { border-color: #374151; }
-
-    /* ── Promo methods ── */
-    .promo-section { margin: 0 0 48px; padding: 20px 24px; background: #f0f8ff; border: 1.5px solid #bfdbfe; border-left: 4px solid #3b82f6; border-radius: 4px; }
-    [data-theme="dark"] .promo-section { background: #0f172a; border-color: #1e3a5f; }
-    .promo-section__label { font-family: var(--sans); font-size: 10px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #1d4ed8; margin-bottom: 10px; }
-    [data-theme="dark"] .promo-section__label { color: #93c5fd; }
-    .promo-section p { font-family: var(--sans); font-size: 13px; line-height: 1.75; color: #1e3a5f; }
-    [data-theme="dark"] .promo-section p { color: #bfdbfe; }
-
-    /* ── Social links ── */
-    .social-links { display: flex; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
-    .social-link { display: inline-flex; align-items: center; gap: 7px; font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--brand); border: 1.5px solid var(--border); border-radius: 6px; padding: 8px 14px; transition: border-color 0.15s, background 0.15s; }
-    .social-link:hover { border-color: var(--brand); background: #fef2f2; text-decoration: none; }
-    [data-theme="dark"] .social-link:hover { background: #1f0f0f; }
-    .social-link svg { flex-shrink: 0; }
-
-    /* ── Footer ── */
-    .footer {
-      border-top: 1.5px solid var(--border);
-      padding: 20px 40px;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-    }
-    .footer__links { display: flex; gap: 24px; flex-wrap: wrap; }
-    .footer__links a { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-mid); transition: color 0.15s; }
-    .footer__links a:hover { color: var(--brand); text-decoration: none; }
-    .footer__copy { font-family: var(--sans); font-size: 11px; color: var(--text-dim); }
+    /* ── Pie ── */
+    .footer { margin-top: 56px; border-top: 1px solid var(--border); padding: 24px 40px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .footer__links { display: flex; gap: 6px 20px; flex-wrap: wrap; }
+    .footer__links a { font-size: 14px; font-weight: 600; color: var(--text-mid); }
+    .footer__links a:hover { color: var(--brand); }
+    .footer__copy { font-size: 13px; color: var(--text-mid); }
 
     @media (max-width: 640px) {
-      /* El header no cabía en pantallas de 375-390px: logo (117px) + 4 enlaces,
-         todos con flex-shrink:0, sumaban ~475px → scroll horizontal en la página.
-         Se reduce logo, gaps y tipografía hasta que la fila entra sin desbordar. */
+      body { font-size: 16px; }
       .site-header__inner { padding: 0 14px; gap: 10px; height: 56px; }
       .site-logo__img { height: 36px; }
       .header-nav { gap: 12px; min-width: 0; }
       .header-nav__link { font-size: 12px; }
       .theme-toggle { padding: 4px; font-size: 14px; }
-      .page-hero, .content, .footer { padding-left: 18px; padding-right: 18px; }
-      .page-hero { padding-top: 40px; }
-      .criteria-grid { grid-template-columns: 1fr; }
-      .pull-quote { padding-left: 0; padding-right: 0; }
-      .story-block--feature { padding: 22px 20px; }
+      .pagina { padding: 44px 18px 32px; }
+      .regla { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 40px; }
+      .canales { grid-template-columns: minmax(0, 1fr); }
+      .canales dd { border-top: none; padding-top: 0; }
+      .footer { padding: 20px 18px 28px; }
     }
     @media (max-width: 380px) {
       .site-header__inner { padding: 0 12px; gap: 8px; }
       .site-logo__img { height: 32px; }
       .header-nav { gap: 9px; }
       .header-nav__link { font-size: 11.5px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
     }
   </style>
   <script>(function(){ var t = localStorage.getItem('flipazo_theme')||'light'; if(t==='dark') document.documentElement.setAttribute('data-theme','dark'); })();</script>
@@ -395,102 +193,90 @@
     </div>
   </header>
 
-  <div class="page-hero">
-    <p class="page-hero__eyebrow">Sobre Flipazo · España</p>
-    <h1 class="page-hero__title">Flipazo nació de una idea sencilla:<br><em>encontrar las mejores ofertas de Internet sin perder horas buscándolas.</em></h1>
-  </div>
+  <main class="pagina">
+    <h1 class="titular">Pocas ofertas. Las correctas.</h1>
+    <p class="entrada">Flipazo es una web hecha en Barcelona que vigila los precios de las tiendas online españolas y publica solo lo que baja de verdad un 40&nbsp;% o más. No es una tienda ni un comparador de precios.</p>
 
-  <div class="content">
-
-    <div class="story-block">
-      <p>Cada día aparecen miles de descuentos. La mayoría no valen la pena. Por eso desarrollamos un sistema que analiza precios históricos, detecta descuentos reales y filtra el ruido. Solo publicamos lo que cumple nuestros criterios: <strong>mínimo un 40% de descuento</strong>, en productos de marcas conocidas que recomendaríamos sin dudar.</p>
+    <div class="regla">
+      <span class="regla__num" aria-hidden="true">−40&nbsp;%</span>
+      <p>Es el descuento mínimo para salir en Flipazo. Lo calculamos sobre lo que el producto costaba de verdad, no sobre el precio tachado que pone la tienda.</p>
     </div>
 
-    <div class="story-block">
-      <p>Flipazo no es una tienda ni un comparador de precios. Es una selección editorial. A veces encontrarás ese producto que llevas meses esperando comprar al precio adecuado. Otras veces será una oferta tan buena que no sabías que la necesitabas hasta verla.</p>
-    </div>
+    <section class="seccion" aria-labelledby="como">
+      <h2 id="como">Cómo decidimos qué sale</h2>
+      <ol class="pasos">
+        <li>
+          <h3>Apuntamos los precios cada día</h3>
+          <p>Más de 2 millones de precios al día de las tiendas con las que trabajamos. De Amazon seguimos 36.428 productos desde el 19 de abril de 2026.</p>
+        </li>
+        <li>
+          <h3>Los comparamos con su precio de verdad</h3>
+          <p>Con nuestro propio historial. Si el precio tachado está inflado, recalculamos el descuento, y si así no llega al 40&nbsp;%, la oferta no sale.</p>
+        </li>
+        <li>
+          <h3>Ponemos un mínimo</h3>
+          <p>Un 40&nbsp;% de descuento real y 25&nbsp;€ de precio. La única excepción son los electrodomésticos grandes, que pueden salir desde un 30&nbsp;%; lo avisamos en la propia oferta.</p>
+        </li>
+        <li>
+          <h3>Después la seguimos mirando</h3>
+          <p>Cada pocas horas comprobamos que la oferta sigue en pie. Si sube o se agota, la marcamos como expirada. Entre el 7 y el 8 de diciembre de 2026 publicamos 201 ofertas y retiramos 124.</p>
+        </li>
+        <li>
+          <h3>Y tú nos avisas</h3>
+          <p>Si una oferta ya no está, pulsa «Expiró» en su tarjeta: nos llega y la revisamos.</p>
+        </li>
+      </ol>
+    </section>
 
-    <div class="story-block">
-      <p>No cobramos por publicar. No tenemos acuerdos con tiendas para favorecer unas ofertas sobre otras. <strong>La única razón por la que algo aparece en Flipazo es que el descuento es real y el producto merece la pena.</strong></p>
-    </div>
+    <section class="seccion" aria-labelledby="vivimos">
+      <h2 id="vivimos">De qué vivimos</h2>
+      <p>Flipazo es gratis y no tiene publicidad. Usamos enlaces de afiliado: si compras a través de uno, la tienda nos paga una pequeña comisión. A ti te cuesta exactamente lo mismo.</p>
+      <p>No cobramos por publicar ni tenemos acuerdos con tiendas para favorecer unas ofertas sobre otras. Una oferta sale porque el descuento es real, no por quién la vende.</p>
+      <p class="nota">Trabajamos con Amazon Afiliados, Tradedoubler, AWIN y los programas de afiliados de Decathlon y PcComponentes.</p>
+    </section>
 
-    <div class="story-block">
-      <p>Para mantener Flipazo gratuito y sin publicidad, usamos enlaces de afiliado. Si compras a través de uno de ellos, la tienda nos paga una pequeña comisión. A ti te cuesta exactamente lo mismo.</p>
-    </div>
+    <section class="seccion" aria-labelledby="donde">
+      <h2 id="donde">Dónde publicamos</h2>
+      <dl class="canales">
+        <dt>Web</dt>
+        <dd>Todas las ofertas, con filtros por tienda, categoría y precio. <a href="https://www.flipazo.es" target="_blank" rel="noopener">flipazo.es</a></dd>
+        <dt>Telegram</dt>
+        <dd>Cada oferta en cuanto la publicamos. <a href="https://t.me/flipazo" target="_blank" rel="noopener">t.me/flipazo</a></dd>
+        <dt>Threads</dt>
+        <dd>Historias sobre lo que cuestan de verdad las cosas. <a href="https://www.threads.net/@flipazo.es" target="_blank" rel="noopener">@flipazo.es</a></dd>
+        <dt>Instagram</dt>
+        <dd><a href="https://instagram.com/flipazo.es" target="_blank" rel="noopener">@flipazo.es</a></dd>
+        <dt>Blog</dt>
+        <dd>Guías para saber si una oferta es real y cuándo conviene comprar. <a href="/blog">flipazo.es/blog</a></dd>
+      </dl>
+    </section>
 
-    <div class="story-block story-block--feature">
-      <p>Nosotros hacemos el trabajo pesado. Tú solo apareces cuando hay algo bueno.</p>
-    </div>
-
-    <p class="programs-line">Programas activos y transparencia: Amazon Associates. Tradedoubler. En proceso de aprobación: Awin.</p>
-
-    <!-- Canales y audiencia -->
-    <div class="channels-section">
-      <p class="channels-section__label">Canales y audiencia</p>
-      <div class="channels-grid">
-        <div class="channel-card">
-          <p class="channel-card__name">Web — flipazo.es</p>
-          <p class="channel-card__desc">Actualizada automáticamente cada hora con las mejores ofertas. Scroll infinito, categorías, filtros.</p>
-          <a href="https://www.flipazo.es" class="channel-card__link" target="_blank" rel="noopener">flipazo.es →</a>
-        </div>
-        <div class="channel-card">
-          <p class="channel-card__name">Telegram</p>
-          <p class="channel-card__desc">Canal público con deals en tiempo real. Audiencia española. Notificaciones instantáneas.</p>
-          <a href="https://t.me/flipazo" class="channel-card__link" target="_blank" rel="noopener">t.me/flipazo →</a>
-        </div>
-        <div class="channel-card">
-          <p class="channel-card__name">Instagram</p>
-          <p class="channel-card__desc">Chollos visuales, novedades y contenido de ahorro para el público español.</p>
-          <a href="https://instagram.com/flipazo.es" class="channel-card__link" target="_blank" rel="noopener">@flipazo.es →</a>
-        </div>
-        <div class="channel-card">
-          <p class="channel-card__name">Blog editorial</p>
-          <p class="channel-card__desc">Artículos sobre ahorro, descuentos reales y cómo distinguir una oferta de una trampa.</p>
-          <a href="/blog" class="channel-card__link">flipazo.es/blog →</a>
-        </div>
+    <section class="seccion" aria-labelledby="contacto">
+      <h2 id="contacto">Escríbenos</h2>
+      <p>¿Tienes alguna pregunta, has visto un error en una oferta o un precio que no cuadra? Escríbenos y respondemos en un plazo máximo de 40 horas laborables.</p>
+      <a href="mailto:hola@flipazo.es" class="correo">hola@flipazo.es</a>
+      <div class="redes">
+        <a href="https://t.me/flipazo" class="red" target="_blank" rel="noopener" aria-label="Canal Telegram de Flipazo"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.16 13.947l-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.988.612z"/></svg> Telegram</a>
+        <a href="https://instagram.com/flipazo.es" class="red" target="_blank" rel="noopener" aria-label="Instagram de Flipazo"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg> Instagram</a>
+        <a href="https://x.com/flipazoES" class="red" target="_blank" rel="noopener" aria-label="X (Twitter) de Flipazo"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.763l7.737-8.835L2.25 2.25h6.63l4.26 5.632zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg> X</a>
       </div>
-    </div>
-
-    <!-- Contacto -->
-    <div class="contact-section">
-      <p class="contact-section__label">Contacto</p>
-      <p>¿Tienes alguna pregunta, has detectado un error en un deal o quieres reportar un precio incorrecto? Escríbenos y respondemos en un plazo máximo de 40 horas laborables.</p>
-      <a href="mailto:hola@flipazo.es" class="contact-email">hola@flipazo.es</a>
-      <div class="social-links" style="margin-top:20px">
-        <!-- Telegram -->
-        <a href="https://t.me/flipazo" class="social-link" target="_blank" rel="noopener" aria-label="Canal Telegram de Flipazo">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.16 13.947l-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.988.612z"/></svg>
-          Telegram
-        </a>
-        <!-- Instagram -->
-        <a href="https://instagram.com/flipazo.es" class="social-link" target="_blank" rel="noopener" aria-label="Instagram de Flipazo">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg>
-          Instagram
-        </a>
-        <!-- X / Twitter -->
-        <a href="https://x.com/flipazoES" class="social-link" target="_blank" rel="noopener" aria-label="X (Twitter) de Flipazo">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.763l7.737-8.835L2.25 2.25h6.63l4.26 5.632zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-          X / Twitter
-        </a>
-      </div>
-    </div>
-
-  </div>
+    </section>
+  </main>
 
   <footer class="footer">
-    <nav class="footer__links" aria-label="Legal">
+    <nav class="footer__links" aria-label="Pie de página">
       <a href="/">Ofertas</a>
       <a href="/sobre">Sobre</a>
       <a href="/blog">Blog</a>
       <a href="/privacidad">Privacidad</a>
       <a href="/cookies">Cookies</a>
-      <a href="/aviso-legal">Aviso Legal</a>
+      <a href="/aviso-legal">Aviso legal</a>
       <a href="mailto:hola@flipazo.es">Contacto</a>
       <a href="https://t.me/flipazo" target="_blank" rel="noopener">Telegram</a>
       <a href="https://instagram.com/flipazo.es" target="_blank" rel="noopener">Instagram</a>
       <a href="https://x.com/flipazoES" target="_blank" rel="noopener">X</a>
     </nav>
-    <span class="footer__copy">© 2026 Flipazo · Barcelona, España</span>
+    <span class="footer__copy">© 2026 Flipazo, Barcelona</span>
   </footer>
 
   <script>

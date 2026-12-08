@@ -111,7 +111,7 @@
     [data-theme="dark"] .site-header { background: #111827; border-color: #1F2937; }
 
     /* ── Base ────────────────────────────────────────────────────── */
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
     body {
       background: var(--bg);
       color: var(--ink);
@@ -210,125 +210,27 @@
       padding: 0 40px;
     }
 
-    /* ── Blog list view ──────────────────────────────────────────── */
-    #view-list { padding: 44px 0 80px; }
+    /* ── Blog list view ── (8-dic-2026: sin etiquetas en mayúsculas ni "Leer artículo",
+       el artículo más reciente destacado y el resto a dos columnas) */
+    #view-list { padding: 56px 0 80px; }
+    .blog-header { margin-bottom: 40px; }
+    .blog-header h1 { font-family: var(--serif); font-size: clamp(40px, 6vw, 60px); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; color: var(--ink); }
+    .blog-header__desc { font-size: clamp(17px, 2vw, 19px); color: var(--text-body); margin-top: 14px; line-height: 1.55; max-width: 36em; }
 
-    .blog-header {
-      border-bottom: 2px solid var(--border);
-      padding-bottom: 16px;
-      margin-bottom: 36px;
-    }
-    .blog-header__label {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--text-faint);
-      margin-bottom: 8px;
-    }
-    .blog-header h1 {
-      font-family: var(--serif);
-      font-size: clamp(24px, 4vw, 38px);
-      font-weight: 900;
-      line-height: 1.15;
-      color: var(--ink);
-    }
-    .blog-header__desc {
-      font-family: var(--sans);
-      font-size: 14px;
-      color: var(--text-mid);
-      margin-top: 8px;
-      line-height: 1.6;
-    }
-
-    /* ── Post cards ──────────────────────────────────────────────── */
-    .posts-grid { display: flex; flex-direction: column; gap: 0; }
-
-    .post-card {
-      display: grid;
-      grid-template-columns: 1fr;
-      border-bottom: 1px solid var(--border-faint);
-      padding: 28px 0;
-      cursor: pointer;
-      gap: 14px;
-      transition: background 0.15s;
-      text-decoration: none;
-      color: inherit;
-    }
-    .post-card:first-child { border-top: 1px solid var(--border-faint); }
-    .post-card:hover { background: var(--surface-hover); margin: 0 -24px; padding-left: 24px; padding-right: 24px; }
-
-    @media (min-width: 600px) {
-      .post-card { grid-template-columns: 200px 1fr; align-items: start; gap: 24px; }
-      .post-card--no-img { grid-template-columns: 1fr; }
-    }
-
-    .post-card__img {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      object-fit: cover;
-      border-radius: 10px;
-      background: var(--border);
-      display: block;
-    }
-    .post-card__body { display: flex; flex-direction: column; gap: 8px; }
-    .post-card__meta {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--text-faint);
-    }
-    .post-card__title {
-      font-family: var(--serif);
-      font-size: clamp(18px, 3vw, 24px);
-      font-weight: 700;
-      line-height: 1.25;
-      color: var(--ink);
-    }
-    .post-card:hover .post-card__title { color: var(--brand); }
-    .post-card__excerpt {
-      font-family: var(--sans);
-      font-size: 14px;
-      color: var(--text-mid);
-      line-height: 1.6;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .post-card__tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
-    .post-card__tag {
-      font-family: var(--sans);
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      padding: 3px 9px;
-      border: 1.5px solid var(--border-soft);
-      border-radius: 9999px;
-      color: var(--text-mid);
-    }
-    .post-card__readmore {
-      font-family: var(--sans);
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--brand);
-      margin-top: 4px;
-    }
-
-    .empty-blog {
-      text-align: center;
-      padding: 80px 20px;
-      font-family: var(--serif);
-      font-style: italic;
-      font-size: 20px;
-      color: var(--text-dim);
-    }
+    .lista-blog { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; }
+    .art { border-top: 1px solid var(--border); }
+    .art a { display: block; padding: 24px 0 28px; color: inherit; }
+    .art a:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 4px; }
+    .art__titulo { font-family: var(--serif); font-weight: 700; font-size: 22px; line-height: 1.25; color: var(--ink); text-wrap: balance; overflow-wrap: break-word; transition: color 0.15s; }
+    .art a:hover .art__titulo { color: var(--brand); }
+    .art__resumen { margin-top: 10px; font-size: 15px; line-height: 1.6; color: var(--text-body); }
+    .art__meta { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-mid); }
+    .art__meta span:first-child { font-weight: 700; color: var(--ink-light); }
+    .art--destacado { grid-column: 1 / -1; border-top: 2px solid var(--ink); }
+    .art--destacado a { padding: 28px 0 40px; }
+    .art--destacado .art__titulo { font-size: clamp(28px, 4vw, 40px); font-weight: 900; line-height: 1.12; max-width: 22em; }
+    .art--destacado .art__resumen { font-size: 17px; max-width: 40em; }
+    .empty-blog { padding: 40px 0; color: var(--text-mid); }
 
     /* ── Spinner ─────────────────────────────────────────────────── */
     .spinner {
@@ -337,8 +239,6 @@
       font-family: var(--sans);
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
       color: var(--text-faint);
     }
 
@@ -352,8 +252,6 @@
       font-family: var(--sans);
       font-size: 11px;
       font-weight: 800;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
       color: var(--text-mid);
       cursor: pointer;
       margin-bottom: 32px;
@@ -377,8 +275,6 @@
       font-family: var(--sans);
       font-size: 10px;
       font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
       color: var(--text-faint);
       margin-bottom: 12px;
     }
@@ -406,8 +302,6 @@
       font-family: var(--sans);
       font-size: 9px;
       font-weight: 800;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
       padding: 4px 10px;
       border: 1.5px solid var(--border-soft);
       border-radius: 9999px;
@@ -484,64 +378,29 @@
     .post-content th { background: var(--surface); font-weight: 800; font-family: var(--sans); }
     .post-content hr { border: none; border-top: 1px solid var(--border); margin: 2.2em 0; }
 
-    /* ── Footer ──────────────────────────────────────────────────── */
-    .footer {
-      border-top: 1px solid var(--border);
-      padding: 28px 40px 80px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      background: var(--bg);
-    }
-    .footer__grid {
-      display: grid;
-      grid-template-columns: 1.2fr 1fr 1fr;
-      gap: 44px;
-      padding-bottom: 36px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
-    }
-    .footer__col-title {
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--text-faint);
-      margin-bottom: 12px;
-    }
-    .footer__brand { font-size: 22px; font-weight: 900; color: var(--brand); font-family: var(--sans); }
-    .footer__tagline { font-family: var(--sans); font-size: 13px; color: var(--text-body); line-height: 1.75; margin-top: 8px; }
-    .footer__principles { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-    .footer__principles li { font-family: var(--sans); font-size: 12px; color: var(--text-body); line-height: 1.6; padding-left: 18px; position: relative; }
-    .footer__principles li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 900; font-size: 11px; }
-    .footer__urgency-text { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--text-body); line-height: 1.7; margin-bottom: 14px; }
-    .footer__cta-text { font-family: var(--serif); font-weight: 900; font-size: 17px; color: var(--brand); line-height: 1.3; margin-bottom: 14px; }
-    .footer__cta-btn { display: inline-block; font-family: var(--sans); font-size: 13px; font-weight: 700; color: #fff; background: var(--brand); padding: 9px 20px; border-radius: 9999px; transition: background 0.15s; }
-    .footer__cta-btn:hover { background: var(--brand-hover); }
-    .footer__bottom { display: flex; flex-direction: column; gap: 6px; }
-    .footer__top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .footer__links { display: flex; gap: 20px; flex-wrap: wrap; }
-    .footer__links a { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-mid); transition: color 0.15s; }
+    /* ── Footer ── */
+    .footer { border-top: 1px solid var(--border); padding: 24px 40px 40px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+    .footer__links { display: flex; gap: 6px 20px; flex-wrap: wrap; }
+    .footer__links a { font-size: 14px; font-weight: 600; color: var(--text-mid); transition: color 0.15s; }
     .footer__links a:hover { color: var(--brand); }
-    .footer__copy { font-family: var(--sans); font-size: 11px; color: var(--text-faint); line-height: 1.8; }
-    .footer__affiliate { font-family: var(--sans); font-size: 11px; color: var(--text-dim); line-height: 1.7; max-width: 680px; }
+    .footer__affiliate { font-size: 13px; color: var(--text-mid); line-height: 1.6; max-width: 46em; }
+    .footer__copy { font-size: 13px; color: var(--text-mid); }
 
     /* ── Responsive ──────────────────────────────────────────────── */
-    @media (max-width: 900px) {
-      .footer__grid { grid-template-columns: 1fr; gap: 28px; }
+    @media (max-width: 720px) {
+      .lista-blog { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 768px) {
       .site-header__inner { padding: 0 18px; }
       .blog-subnav { padding: 0 18px; }
       .container { padding: 0 18px; }
-      .footer { padding: 24px 18px 60px; }
-      .post-card:hover { margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
+      .footer { padding: 20px 18px 40px; }
+      #view-list { padding-top: 40px; }
     }
     @media (max-width: 480px) {
       .container { padding: 0 16px; }
-      .post-card:hover { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
     }
+    body { overflow-x: clip; }
   </style>
   <!-- Google Analytics — carga solo con consentimiento previo -->
   <script>
@@ -596,12 +455,23 @@
   <main id="view-list">
     <div class="container">
       <div class="blog-header">
-        <p class="blog-header__label">Blog</p>
-        <h1>Guías &amp; Análisis</h1>
-        <p class="blog-header__desc">Consejos para comprar mejor, guías de producto y análisis de mercado.</p>
+        <h1>Blog</h1>
+        <p class="blog-header__desc">Lo que aprendemos mirando precios cada día: cómo saber si una oferta es real, cuándo conviene comprar y dónde están los outlets.</p>
       </div>
-      <div class="posts-grid" id="js-posts-grid" role="list">
-        <div class="spinner">Cargando…</div>
+      <div class="posts-grid" id="js-posts-grid">
+<!-- LISTA:INICIO -->
+<ol class="lista-blog">
+  <li class="art art--destacado"><a href="/blog/que-puedo-regalar"><h2 class="art__titulo">¿Qué puedo regalar? Ideas por presupuesto y por persona, con las ofertas de hoy</h2><p class="art__resumen">Ideas de regalo hay de sobra. Lo difícil es acertar sin pagar de más. Aquí tienes ideas por persona y, justo debajo, las ofertas que hay hoy en cada presupuesto.</p><p class="art__meta"><span>Guía de regalos</span><span>Actualizado el 7 de diciembre de 2026</span><span>3 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/amazon-precio-historico-como-verificarlo"><h2 class="art__titulo">Historial de precios de Amazon: así lo guardamos para saber si una oferta es real</h2><p class="art__resumen">Amazon cambia los precios a menudo y el precio tachado no dice cuánto costaba de verdad un producto. El historial sí. Por eso guardamos el nuestro y lo miramos antes de publicar cada oferta.</p><p class="art__meta"><span>Cómo trabajamos</span><span>Actualizado el 7 de diciembre de 2026</span><span>4 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/como-saber-si-una-oferta-es-real"><h2 class="art__titulo">¿Esta oferta es real? Cómo comprobarlo en dos minutos</h2><p class="art__resumen">El precio tachado lo pone la tienda y nadie lo revisa antes de que lo veas tú. Estas son las cuatro comprobaciones que hacemos antes de publicar una oferta, explicadas para que las puedas hacer sin nosotros.</p><p class="art__meta"><span>Guía</span><span>Actualizado el 26 de noviembre de 2026</span><span>5 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/calendario-rebajas-espana-2026"><h2 class="art__titulo">Black Friday 2026 y calendario de rebajas en España: todas las fechas</h2><p class="art__resumen">Black Friday, Cyber Monday, rebajas de enero, Día sin IVA, Prime Day y fechas de regalos. Todo el calendario en un sitio, con lo que estamos viendo en los precios esta semana.</p><p class="art__meta"><span>Calendario</span><span>Actualizado el 26 de noviembre de 2026</span><span>3 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/cuando-comprar-mas-barato-espana"><h2 class="art__titulo">¿Cuándo es más barato comprar? El mejor momento para cada producto</h2><p class="art__resumen">Cada producto tiene su época barata, casi siempre ligada al final de su temporada o a la llegada del modelo nuevo. Esta es la guía por categoría para planificar las compras grandes.</p><p class="art__meta"><span>Guía de compra</span><span>Actualizado el 26 de noviembre de 2026</span><span>2 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/outlet-tiendas-espana-donde-encontrar"><h2 class="art__titulo">Dónde está el outlet de cada tienda en España (Decathlon, MediaMarkt, Amazon…)</h2><p class="art__resumen">Casi todas las grandes tiendas tienen un rincón de outlet, devoluciones o segunda mano con precios más bajos. No siempre se ve desde la portada. Aquí tienes dónde buscar en cada una.</p><p class="art__meta"><span>Outlet</span><span>Actualizado el 26 de noviembre de 2026</span><span>2 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/ofertas-en-espana-hoy"><h2 class="art__titulo">Ofertas de hoy en España: qué tiendas tienen más chollos ahora mismo</h2><p class="art__resumen">Cada día pasan por nuestro filtro miles de precios de tiendas españolas. Estos son los números del último mes: qué tiendas dan más chollos, en qué, y cómo no picar con los falsos.</p><p class="art__meta"><span>Guía de compras</span><span>Actualizado el 26 de noviembre de 2026</span><span>3 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/por-que-ponen-el-precio-tachado"><h2 class="art__titulo">Por qué ponen el precio tachado (y de dónde sale ese número)</h2><p class="art__resumen">El precio tachado no está ahí para informarte. Está para que el precio de al lado te parezca barato. Te contamos por qué funciona, de dónde sale ese número y qué dice la ley.</p><p class="art__meta"><span>Psicología</span><span>Actualizado el 26 de noviembre de 2026</span><span>3 min de lectura</span></p></a></li>
+  <li class="art"><a href="/blog/efecto-black-friday-como-suben-precios"><h2 class="art__titulo">Black Friday 2026: ¿suben los precios antes para luego bajarlos? Lo hemos medido</h2><p class="art__resumen">Todos los años se dice que las tiendas suben los precios antes del Black Friday para luego &quot;rebajarlos&quot;. Como guardamos el precio de cada producto todos los días, lo hemos comprobado. La respuesta tiene matices.</p><p class="art__meta"><span>Datos</span><span>Actualizado el 26 de noviembre de 2026</span><span>4 min de lectura</span></p></a></li>
+</ol>
+<!-- LISTA:FIN -->
       </div>
     </div>
   </main>
@@ -632,42 +502,18 @@
 
   <!-- ── FOOTER ────────────────────────────────────────────────── -->
   <footer class="footer">
-    <div class="footer__grid">
-      <div class="footer__col">
-        <span class="footer__brand">Flipazo</span>
-        <p class="footer__tagline">Flipazo analiza miles de productos cada hora y publica solo los que superan el 40% de descuento. De marcas que ya conoces. Sin relleno. Sin patrocinios.</p>
-      </div>
-      <div class="footer__col">
-        <h4 class="footer__col-title">Cómo funciona</h4>
-        <ul class="footer__principles">
-          <li><strong>Descuentos verificados</strong> — solo si superan el 40% sobre el precio histórico</li>
-          <li><strong>Marcas reconocidas</strong> — sin marcas blancas, sin productos sin historial</li>
-          <li><strong>Modelo transparente</strong> — usamos enlaces de afiliado. Ninguna marca paga para ser publicada.</li>
-        </ul>
-      </div>
-      <div class="footer__col">
-        <h4 class="footer__col-title">Para los que miran dos veces</h4>
-        <p class="footer__urgency-text">Algunas de estas ofertas no son solo un ahorro. Son productos que puedes comprar hoy y vender mañana con margen.</p>
-        <p class="footer__cta-text">Siempre llegas tarde a los chollos. Hasta hoy.</p>
-        <a href="/" class="footer__cta-btn">Ver deals →</a>
-      </div>
-    </div>
-    <div class="footer__bottom">
-      <div class="footer__top">
-        <nav class="footer__links" aria-label="Legal">
-          <a href="/privacidad">Privacidad</a>
-          <a href="/cookies">Cookies</a>
-          <a href="/aviso-legal">Aviso Legal</a>
-          <a href="mailto:hola@flipazo.es">Contacto</a>
-          <a href="https://t.me/flipazo" target="_blank" rel="noopener">Telegram</a>
-        </nav>
-      </div>
-      <p class="footer__affiliate">
-        Algunos enlaces son de afiliado: si compras a través de ellos podemos recibir una comisión
-        sin coste adicional para ti. Participamos en Amazon Associates (tag: flipazo-21) y Awin.
-      </p>
-      <p class="footer__copy">© 2026 Flipazo · Barcelona, España · Precios sujetos a cambio sin previo aviso</p>
-    </div>
+    <nav class="footer__links" aria-label="Pie de página">
+      <a href="/">Ofertas</a>
+      <a href="/sobre">Sobre</a>
+      <a href="/faq">Preguntas frecuentes</a>
+      <a href="/privacidad">Privacidad</a>
+      <a href="/cookies">Cookies</a>
+      <a href="/aviso-legal">Aviso legal</a>
+      <a href="mailto:hola@flipazo.es">Contacto</a>
+      <a href="https://t.me/flipazo" target="_blank" rel="noopener">Telegram</a>
+    </nav>
+    <p class="footer__affiliate">Algunos enlaces son de afiliado: si compras a través de ellos podemos recibir una comisión sin coste adicional para ti. Trabajamos con Amazon Afiliados, Tradedoubler y AWIN. Los precios pueden cambiar sin previo aviso.</p>
+    <p class="footer__copy">© 2026 Flipazo, Barcelona</p>
   </footer>
 
   <script>
@@ -801,6 +647,7 @@
     /* ── Data loading ── */
     async function loadList() {
       const grid = document.getElementById("js-posts-grid");
+      if (grid.querySelector(".lista-blog")) return;     // ya la escribe scripts/blog/build.py
       try {
         let posts = [];
         try {
@@ -816,20 +663,12 @@
           grid.innerHTML = `<div class="empty-blog">Próximamente — el blog está en construcción.</div>`;
           return;
         }
-        grid.innerHTML = posts.map(p => {
-          const tagsHtml = p.tags ? p.tags.split(",").map(t => `<span class="post-card__tag">${escHtml(t.trim())}</span>`).join("") : "";
-          return `
-          <a class="post-card${p.imagen_url ? "" : " post-card--no-img"}" href="/blog/${escHtml(p.slug)}" role="listitem" aria-label="${escHtml(p.titulo)}">
-            ${p.imagen_url ? `<img class="post-card__img" src="${escHtml(p.imagen_url)}" alt="${escHtml(p.titulo)}" loading="lazy" onerror="this.style.display='none'" />` : ""}
-            <div class="post-card__body">
-              <p class="post-card__meta">${fmtDate(p.created_at || p.fecha)}</p>
-              <h2 class="post-card__title">${escHtml(p.titulo)}</h2>
-              ${p.resumen || p.descripcion ? `<p class="post-card__excerpt">${escHtml(p.resumen || p.descripcion)}</p>` : ""}
-              ${tagsHtml ? `<div class="post-card__tags">${tagsHtml}</div>` : ""}
-              <span class="post-card__readmore">Leer artículo →</span>
-            </div>
-          </a>`;
-        }).join("");
+        grid.innerHTML = '<ol class="lista-blog">' + posts.map((p, i) =>
+          `<li class="art${i === 0 ? " art--destacado" : ""}"><a href="/blog/${escHtml(p.slug)}">
+            <h2 class="art__titulo">${escHtml(p.titulo)}</h2>
+            ${p.resumen || p.descripcion ? `<p class="art__resumen">${escHtml((p.resumen || p.descripcion).replace(/\*+/g, ""))}</p>` : ""}
+            <p class="art__meta">${p.tags ? `<span>${escHtml(p.tags)}</span>` : ""}<span>Actualizado el ${fmtDate(p.updated_at || p.created_at)}</span></p>
+          </a></li>`).join("") + "</ol>";
       } catch (e) {
         grid.innerHTML = `<div class="empty-blog">Error al cargar el blog. Inténtalo de nuevo.</div>`;
         console.error("[blog] loadList error:", e);
@@ -839,7 +678,7 @@
     /* ── Events ── */
     document.getElementById("js-back").addEventListener("click", () => {
       showList();
-      if (!document.getElementById("js-posts-grid").querySelector(".post-card")) loadList();
+      if (!document.getElementById("js-posts-grid").querySelector(".lista-blog")) loadList();
     });
 
     window.addEventListener("popstate", () => showList());

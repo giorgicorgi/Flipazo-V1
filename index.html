@@ -104,6 +104,7 @@
       --navy:           #2C3E50;
       --teal:           #14C1AE;
       --teal-light:     #E6F9F7;
+      --teal-ink:       #0D7A6F;
       --slate:          #B5CCD7;
 
       /* Semantic aliases — keeps JS-generated HTML compatible */
@@ -1501,6 +1502,9 @@
     .vote-btn--up.voted   { border-color: var(--teal); color: var(--teal); background: var(--teal-light); }
     .vote-btn--flag.voted { border-color: var(--brand); color: var(--brand); background: rgba(245,40,52,0.06); }
     .vote-btn--comment { padding: 4px 7px; color: var(--text-faint); }
+    /* Con comentarios: el número a la vista y el verde claro de "Estás ahorrando" */
+    .vote-btn--comment.vote-btn--con { border-color: var(--teal); color: var(--teal-ink); background: var(--teal-light); }
+    [data-theme="dark"] .vote-btn--comment.vote-btn--con { color: var(--teal); background: rgba(20,193,174,0.15); }
     .vote-btn--comment:hover { color: var(--ink); border-color: var(--ink); background: var(--surface); }
     .vote-btn--like { padding: 4px 7px; color: var(--text-faint); }
     .vote-btn--like:hover { color: var(--brand); border-color: var(--brand); background: rgba(245,40,52,0.05); }
@@ -3035,6 +3039,12 @@
     /* El botón de comentarios crece para mostrar el contador (si ≥1) */
     .mhcomment { width: auto; min-width: 26px; padding: 0 5px; gap: 2px; border-radius: 13px; }
     .mhcomment .mh-count { font-family: var(--sans); font-size: 10px; font-weight: 700; color: var(--text-dim); line-height: 1; }
+    .mhcomment--con { background: var(--teal-light); }
+    .mhcomment--con svg { stroke: var(--teal-ink); }
+    .mhcomment--con .mh-count { color: var(--teal-ink); }
+    [data-theme="dark"] .mhcomment--con { background: rgba(20,193,174,0.15); }
+    [data-theme="dark"] .mhcomment--con svg { stroke: var(--teal); }
+    [data-theme="dark"] .mhcomment--con .mh-count { color: var(--teal); }
 
     /* ── Corazón sobrepuesto (tarjetas redondas / circle card) ──── */
     .mhlike--overlay {
@@ -4910,7 +4920,7 @@
           <span class="vote-count">${flagCount}</span>
           <span style="font-size:8px;letter-spacing:.12em">Expiró</span>
         </button>
-        <button class="vote-btn vote-btn--comment"
+        <button class="vote-btn vote-btn--comment${d.comment_count > 0 ? " vote-btn--con" : ""}" data-comments="${dealId}"
                 onclick="openComments('${dealId}', this)"
                 aria-label="Comentarios" title="Ver comentarios">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -7555,7 +7565,7 @@
 
   function _renderCommentBtn(d) {
     const n = d.comment_count || 0;
-    return `<button class="mhcomment" data-id="${d.id}"
+    return `<button class="mhcomment${n > 0 ? " mhcomment--con" : ""}" data-id="${d.id}" data-comments="${d.id}"
       aria-label="Comentarios" title="Ver comentarios"
       onclick="openComments('${d.id}',this)">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9830,8 +9840,17 @@
       if (res.status === 401) { closeComments(); showLoginGate('Sesión expirada, vuelve a iniciar sesión'); return; }
       if (!res.ok) { const d = await res.json(); alert(d.error || 'Error al enviar'); return; }
       ta.value = ''; ta.style.height = 'auto';
-      const card = document.querySelector(`article.deal [onclick*="openComments('${dealId}')"]`);
-      if (card) { const countEl = card.querySelector('.vote-count'); if (countEl) countEl.textContent = parseInt(countEl.textContent || '0') + 1; }
+      document.querySelectorAll(`[data-comments="${dealId}"]`).forEach(b => {
+        const movil = b.classList.contains('mhcomment');
+        let c = b.querySelector(movil ? '.mh-count' : '.vote-count');
+        if (!c) {
+          c = document.createElement('span');
+          c.className = movil ? 'mh-count' : 'vote-count';
+          b.querySelector('svg').after(c);
+        }
+        c.textContent = (parseInt(c.textContent || '0', 10) || 0) + 1;
+        b.classList.add(movil ? 'mhcomment--con' : 'vote-btn--con');
+      });
       await loadComments(dealId);
     } catch { alert('Error de conexión'); } finally { btn.disabled = false; }
   }

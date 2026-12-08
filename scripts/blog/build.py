@@ -240,6 +240,7 @@ def construir(path: Path) -> dict:
         "created_at": meta["publicado"] + "T00:00:00Z",
         "updated_at": meta.get("actualizado", meta["publicado"]) + "T00:00:00Z",
         "imagen_url": None, "contenido": cuerpo.strip(),
+        "lectura": max(1, round(palabras / 220)),
     }
 
 
@@ -258,6 +259,43 @@ def main(args: list[str]) -> None:
     lista.sort(key=lambda p: p["updated_at"], reverse=True)
     pj.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"✓ posts.json ({len(lista)} artículos)")
+    escribir_indice(lista)
+
+
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def _fecha_larga(iso: str) -> str:
+    y, m, d = iso[:10].split("-")
+    return f"{int(d)} de {MESES[int(m) - 1]} de {y}"
+
+
+def escribir_indice(lista: list) -> None:
+    """La lista de artículos, escrita dentro de blog.html (entre LISTA:INICIO y
+    LISTA:FIN). Antes la pintaba el navegador a partir de posts.json: sin JavaScript
+    la página salía vacía y Google no veía los enlaces. El más reciente va destacado."""
+    e = lambda s: html.escape(s or "", quote=True)
+    items = []
+    for i, p in enumerate(lista):
+        pub, upd = p["created_at"][:10], p["updated_at"][:10]
+        cuando = ("Actualizado el " if upd != pub else "Publicado el ") + _fecha_larga(upd)
+        lect = f"{p['lectura']} min de lectura" if p.get("lectura") else ""
+        meta = "".join(f"<span>{e(x)}</span>" for x in (p.get("tags"), cuando, lect) if x)
+        items.append(
+            f'  <li class="art{" art--destacado" if i == 0 else ""}"><a href="/blog/{e(p["slug"])}">'
+            f'<h2 class="art__titulo">{e(p["titulo"])}</h2>'
+            f'<p class="art__resumen">{e(texto_plano(p.get("resumen") or ""))}</p>'
+            f'<p class="art__meta">{meta}</p></a></li>')
+    bloque = '<ol class="lista-blog">\n' + "\n".join(items) + "\n</ol>"
+    bh = RAIZ / "blog.html"
+    h = bh.read_text(encoding="utf-8")
+    nuevo, n = re.subn(r"(<!-- LISTA:INICIO -->).*?(<!-- LISTA:FIN -->)",
+                       lambda m: m.group(1) + "\n" + bloque + "\n" + m.group(2), h, flags=re.S)
+    if n != 1:
+        raise SystemExit("blog.html: no encuentro los marcadores LISTA:INICIO / LISTA:FIN")
+    bh.write_text(nuevo, encoding="utf-8")
+    print(f"✓ blog.html (índice con {len(lista)} artículos)")
 
 
 if __name__ == "__main__":
