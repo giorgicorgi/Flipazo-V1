@@ -3107,6 +3107,16 @@ class DeduplicacionDB:
                 "SELECT 1 FROM deals_borrados WHERE deal_id = ?", (deal_id,)
             ).fetchone():
                 return True
+            # Ya expirado porque no era rebaja (regla de los 30 días, scrapers/veredicto.py):
+            # al mismo precio no vuelve a salir; si baja más de un 2 %, sí.
+            try:
+                fila = con.execute(
+                    "SELECT precio FROM deals_publicados WHERE deal_id = ? AND expirado = 1 "
+                    "AND expirado_motivo = 'precio_de_siempre'", (deal_id,)).fetchone()
+            except sqlite3.OperationalError:
+                fila = None          # columna aún no creada (la crea la API al arrancar)
+            if fila and fila[0] and p.precio_actual >= fila[0] * 0.98:
+                return True
             # Mismo producto exacto (deal_id): no se republica DENTRO de la ventana TTL
             # (DEDUP_TTL_HORAS = 7 días). Pasado ese plazo se permite reaparecer, para que
             # los buenos chollos vuelvan a la superficie en vez de silenciar el canal.

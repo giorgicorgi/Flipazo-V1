@@ -1213,7 +1213,28 @@ def _price_verifier_loop() -> None:
             _verificar_vigentes()
         except Exception as e:
             print(f"❌ Revisión semanal error: {e}")
+        try:
+            _revision_precio_de_siempre()
+        except Exception as e:
+            print(f"❌ Revisión de los 30 días error: {e}")
         time.sleep(_VERIFIER_INTERVAL_S)
+
+
+_ultima_revision_30d = 0.0
+
+
+def _revision_precio_de_siempre() -> None:
+    """Una vez al día: expira lo que ya no es rebaja según nuestro historial (lleva 30
+    días al mismo precio y nunca estuvo al «antes»). Ver scrapers/veredicto.py."""
+    global _ultima_revision_30d
+    if time.time() - _ultima_revision_30d < 20 * 3600:
+        return
+    _ultima_revision_30d = time.time()
+    from scrapers.veredicto import revisar_precio_de_siempre
+    with _get_db() as con:
+        r = revisar_precio_de_siempre(con)
+    print(f"🗓️  Revisión de los 30 días: {r['revisadas']} vivas, {r['expiradas']} ya no eran rebaja "
+          f"{r['por_tienda'] or ''}")
 
 
 _verifier_started = False

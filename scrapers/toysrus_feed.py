@@ -33,7 +33,7 @@ _API_BASE       = "https://api.tradedoubler.com/1.0/products.json"
 _PAGE_SIZE      = 100   # máximo aceptado por ToysRus (500 → 400 Bad Request)
 
 _DESCUENTO_MIN    = 40
-_PRECIO_MIN       = 25.0
+_PRECIO_MIN       = 8.0        # como PRECIO_MINIMO_LC: los juguetes suelen ser baratos (9-dic-2026)
 _PRECIO_MAX       = 800.0
 _PRECIO_TRACK_MAX = 1500.0   # más amplio para registrar historial de juguetes caros
 _DIAS_HISTORIAL   = 30
