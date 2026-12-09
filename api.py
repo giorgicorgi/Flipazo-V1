@@ -1647,6 +1647,7 @@ def get_deals(
     tienda:    Optional[str]   = Query(default=None),
     categoria: Optional[str]   = Query(default=None),
     max_price: Optional[float] = Query(default=None, ge=0, description="Filtra deals con precio <= max_price (€)"),
+    estado:    Optional[str]   = Query(default=None, description="vivas | expiradas"),
 ):
     """Devuelve deals publicados ordenados del más reciente al más antiguo."""
     where_clauses, params = [], []
@@ -1663,6 +1664,12 @@ def get_deals(
         where_clauses.append("categoria = ?"); params.append(categoria.lower())
     if max_price is not None:
         where_clauses.append("precio <= ?"); params.append(max_price)
+    # Con un filtro, la web baja primero solo lo vivo (~2.500) y deja lo expirado
+    # (~15.000) para el final del scroll: bajarlo todo eran ~90 peticiones (9-dic-2026).
+    if estado == "vivas":
+        where_clauses.append("COALESCE(expirado,0) = 0")
+    elif estado == "expiradas":
+        where_clauses.append("COALESCE(expirado,0) = 1")
 
     where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
