@@ -137,7 +137,11 @@ def _toca_feed(fid: str) -> bool:
         return ahora >= prox
     last = _feed_last.get(fid)
     if last is None:
-        return ahora.hour == _HORA_SLOT.get(fid, 0)     # estreno: espera a su turno
+        # Estreno: va YA. Antes esperaba a "su hora" (la de Lidl, las 6), y si ningún
+        # ciclo completo caía en esa hora no se bajaba nunca: Lidl pasó del 1 al 9-dic-2026
+        # sin una sola descarga. El estado vive en disco (.td_feeds.json), así que esto
+        # solo pasa con feeds nuevos, no en cada reinicio.
+        return True
     desde = ahora - last
     if fid in _REFRESCO_H:
         return desde >= timedelta(hours=_REFRESCO_H[fid])

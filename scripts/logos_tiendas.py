@@ -1,21 +1,25 @@
 """
-scripts/logos_tiendas.py — Logos de tienda de un solo color para las tarjetas de oferta.
+scripts/logos_tiendas.py — Logos de tienda para las tarjetas de oferta.
 
 Lee los originales de "Logos Tiendas/" (PNG o SVG, como vengan) y escribe en logos/
-una máscara PNG por tienda: el dibujo de la marca sin su fondo, recortado al borde y a
-64 px de alto. El color no va en el archivo: lo pone el CSS (`.logo-tienda`, con
-mask-image), así que todos salen con la misma tinta y en modo oscuro se aclaran solos.
+un PNG por tienda con SUS colores (las marcas piden no cambiarlos), sin el relleno de
+alrededor, recortado al borde y a 64 px de alto. La uniformidad la dan la pastilla
+blanca común y el mismo peso visual (área parecida), no un color único.
+(Del 9 al 10-dic-2026 fueron máscaras de un solo color; se descartó por eso.)
 
 Al terminar imprime el mapa para `_LOGOS_TIENDA` en index.html
 ([archivo, ancho/alto, ajuste]).
 
 Para añadir una tienda: deja su logo en "Logos Tiendas/", añade una línea a LOGOS con
 el nombre EXACTO de la tienda en la BD (deals_publicados.tienda) y el modo:
-  alpha   el dibujo ya está sobre transparente (Amazon, MediaMarkt…)
-  fondo   se quita el color de fondo, el de la esquina (Foot Locker, Decathlon…)
-  relleno el dibujo opaco menos lo blanco: banderín con el texto calado (El Corte Inglés)
+  color    el logo tal cual sobre transparente (Amazon, MediaMarkt, El Corte Inglés…)
+  sin_fondo  se quita el fondo liso que lo rodea y se dejan sus colores (Padel Market)
+  letras   logo claro sobre un recuadro: se queda el dibujo en el color de la marca
+           (`tinta`), que es su versión oficial en positivo (Foot Locker, Decathlon)
+  recuadro el recuadro ES el logo: se recorta alrededor del dibujo dejando un margen
+           del propio fondo (Esdemarca)
 y, si hace falta, `solo_abajo` (quedarse con la palabra de debajo del símbolo) o `ajuste`
-(un logo muy pesado, como ESD, se encoge un poco).
+(un logo muy pesado se encoge un poco).
 
     venv/bin/python scripts/logos_tiendas.py
 """
@@ -36,15 +40,15 @@ ALTO = 64
 TINTA = (17, 24, 39)
 
 LOGOS = {
-    "Adidas":        {"archivo": "Adidas_2022_logo.svg", "modo": "alpha", "slug": "adidas"},
-    "Amazon":        {"archivo": "Amazon_logo.svg", "modo": "alpha", "slug": "amazon"},
-    "Desigual":      {"archivo": "Desigual_logo_2022.svg", "modo": "alpha", "slug": "desigual"},
-    "Esdemarca":     {"archivo": "Esdemarca_logo.png", "modo": "fondo", "slug": "esdemarca", "ajuste": 0.78},
-    "Foot Locker":   {"archivo": "Foot_Locker_2020_Wordmark_Logo.svg", "modo": "fondo", "slug": "footlocker", "ajuste": 0.95},
-    "ElCorteIngles": {"archivo": "Logo_Corte_Inglés.svg", "modo": "relleno", "slug": "elcorteingles"},
-    "MediaMarkt":    {"archivo": "Media_Markt_logo.svg", "modo": "alpha", "slug": "mediamarkt"},
-    "Padel Market":  {"archivo": "Padelmarket.png", "modo": "fondo", "slug": "padelmarket"},
-    "Decathlon":     {"archivo": "decathlon.png", "modo": "fondo", "slug": "decathlon", "solo_abajo": True},
+    "Adidas":        {"archivo": "Adidas_2022_logo.svg", "modo": "color", "slug": "adidas"},
+    "Amazon":        {"archivo": "Amazon_logo.svg", "modo": "color", "slug": "amazon"},
+    "Desigual":      {"archivo": "Desigual_logo_2022.svg", "modo": "color", "slug": "desigual"},
+    "Esdemarca":     {"archivo": "Esdemarca_logo.png", "modo": "recuadro", "slug": "esdemarca", "ajuste": 0.85},
+    "Foot Locker":   {"archivo": "Foot_Locker_2020_Wordmark_Logo.svg", "modo": "letras", "tinta": (0, 0, 0), "slug": "footlocker", "ajuste": 0.95},
+    "ElCorteIngles": {"archivo": "Logo_Corte_Inglés.svg", "modo": "color", "slug": "elcorteingles", "ajuste": 1.1},
+    "MediaMarkt":    {"archivo": "Media_Markt_logo.svg", "modo": "color", "slug": "mediamarkt"},
+    "Padel Market":  {"archivo": "Padelmarket.png", "modo": "sin_fondo", "slug": "padelmarket"},
+    "Decathlon":     {"archivo": "decathlon.png", "modo": "letras", "tinta": (54, 67, 186), "slug": "decathlon", "solo_abajo": True},
 }
 
 
@@ -67,6 +71,13 @@ def _abrir(ruta: pathlib.Path) -> Image.Image:
         asyncio.run(_svg_a_png(ruta, tmp))
         ruta = tmp
     return Image.open(ruta).convert("RGBA")
+
+
+def _alfa(im: Image.Image, modo: str) -> Image.Image:
+    """Lo que es dibujo (255) y lo que es fondo (0), según el modo."""
+    if modo == "color":
+        return im.getchannel("A")
+    return _mascara(im, "fondo")
 
 
 def _mascara(im: Image.Image, modo: str) -> Image.Image:
@@ -105,14 +116,27 @@ def main() -> None:
     DESTINO.mkdir(exist_ok=True)
     filas = []
     for tienda, c in LOGOS.items():
-        m = _mascara(_abrir(ORIGEN / c["archivo"]), c["modo"])
+        im = _abrir(ORIGEN / c["archivo"])
+        modo = c["modo"]
+        a = _alfa(im, modo)
         if c.get("solo_abajo"):
-            m = _solo_abajo(m)
-        m = m.crop(m.point(lambda v: 255 if v > 12 else 0).getbbox())
-        ancho = max(1, round(m.size[0] * ALTO / m.size[1]))
-        m = m.resize((ancho, ALTO), Image.LANCZOS)
-        out = Image.new("RGBA", m.size, TINTA + (255,))
-        out.putalpha(m)
+            a = _solo_abajo(a)
+            im = im.crop((0, im.size[1] - a.size[1], im.size[0], im.size[1]))
+        caja = a.point(lambda v: 255 if v > 12 else 0).getbbox()
+        if modo == "recuadro":
+            # margen del propio fondo alrededor del dibujo: el 18 % del alto
+            m = round((caja[3] - caja[1]) * 0.18)
+            caja = (max(0, caja[0] - m), max(0, caja[1] - m), min(im.size[0], caja[2] + m), min(im.size[1], caja[3] + m))
+            out = im.crop(caja).convert("RGBA")
+        else:
+            im, a = im.crop(caja), a.crop(caja)
+            if modo == "letras":
+                out = Image.new("RGBA", im.size, tuple(c["tinta"]) + (255,))
+            else:
+                out = im.copy()
+            out.putalpha(a)
+        ancho = max(1, round(out.size[0] * ALTO / out.size[1]))
+        out = out.resize((ancho, ALTO), Image.LANCZOS)
         out.save(DESTINO / f"{c['slug']}.png", optimize=True)
         ratio = round(ancho / ALTO, 2)
         ajuste = f", {c['ajuste']}" if c.get("ajuste") else ""

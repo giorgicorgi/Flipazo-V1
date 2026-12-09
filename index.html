@@ -1241,10 +1241,11 @@
     .deal__badge--logo { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; }
     .logo-tienda {
       display: block; width: calc(var(--w) * var(--k, 1) * 1px); height: calc(var(--h) * var(--k, 1) * 1px);
-      background: var(--ink);
-      -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
+      object-fit: contain;
     }
-    [data-theme="dark"] .deal__badge--logo .logo-tienda { background: #E5E7EB; }
+    /* Los logos van con sus colores, pensados para fondo claro: la pastilla sigue
+       blanca también en modo oscuro */
+    [data-theme="dark"] .deal__badge--logo { background: #FFFFFF; border-color: #FFFFFF; }
     .deals-grid--mosaic .deal__badge--logo { height: 20px; padding: 0 7px; --k: .8; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .deal__badge--garaje {
@@ -6488,19 +6489,20 @@
   };
   function _storeLabel(s) { return _STORE_LABELS[s] || s; }
 
-  // Logos de tienda en la esquina de la tarjeta (prueba del 9-dic-2026). Todos en un
-  // solo color: son máscaras PNG (/logos/, sacadas de "Logos Tiendas" con el dibujo de
-  // cada marca, sin su fondo) y la tinta la pone el CSS, así que en oscuro salen claros.
-  // Mismo "peso" visual: área parecida, los anchos más bajos y los cuadrados más altos.
+  // Logos de tienda en la esquina de la tarjeta (prueba desde el 9-dic-2026). Cada uno
+  // con SUS colores (las marcas piden no cambiarlos; del 9 al 10-dic fueron de un solo
+  // color). La uniformidad la dan la pastilla blanca común y el mismo "peso" visual:
+  // área parecida, los anchos más bajos y los cuadrados más altos. PNG en /logos/,
+  // generados por scripts/logos_tiendas.py desde "Logos Tiendas".
   // [archivo, ancho/alto, ajuste]. Para volver al nombre en texto: _LOGOS_TIENDA_ON = false.
   const _LOGOS_TIENDA_ON = true;
   const _LOGOS_TIENDA = {
     "Adidas": ["adidas", 1.69],
     "Amazon": ["amazon", 3.31],
     "Desigual": ["desigual", 4.27],
-    "Esdemarca": ["esdemarca", 2.48, 0.78],
+    "Esdemarca": ["esdemarca", 2.09, 0.85],
     "Foot Locker": ["footlocker", 6.98, 0.95],
-    "ElCorteIngles": ["elcorteingles", 1.78],
+    "ElCorteIngles": ["elcorteingles", 1.78, 1.1],
     "MediaMarkt": ["mediamarkt", 7.45],
     "Padel Market": ["padelmarket", 3.92],
     "Decathlon": ["decathlon", 7.14]
@@ -6509,7 +6511,7 @@
     const l = _LOGOS_TIENDA_ON && _LOGOS_TIENDA[t];
     if (!l) return "";
     const h = Math.min(16, Math.max(10, Math.sqrt(640 / l[1]))) * (l[2] || 1);
-    return `<i class="logo-tienda" style="--w:${(h * l[1]).toFixed(1)};--h:${h.toFixed(1)};--logo:url(/logos/${l[0]}.png)" aria-hidden="true"></i>`;
+    return `<img class="logo-tienda" src="/logos/${l[0]}.png" alt="" style="--w:${(h * l[1]).toFixed(1)};--h:${h.toFixed(1)}" loading="lazy" decoding="async">`;
   }
   function _allStores() {
     const s = new Set(_KNOWN_STORES);

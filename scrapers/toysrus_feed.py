@@ -205,63 +205,47 @@ def _registrar_precios(productos: list[dict]) -> None:
 
 def _calcular_deals(productos: list[dict]) -> list[dict]:
     """
-    Para cada EAN con ≥ MIN_DIAS_DATOS días de historial (excluyendo hoy),
-    compara el precio actual con el máximo histórico de los últimos 30 días.
-    El precio máximo debe haberse registrado en ≥ _MIN_DIAS_EN_MAX días distintos
-    para filtrar precios erróneos/MSRP del feed que solo aparecen 1-2 días.
+    Para cada EAN con ≥ MIN_DIAS_DATOS días de historial (excluyendo hoy), compara el
+    precio de hoy con su precio HABITUAL de los últimos 30 días: la misma regla que el
+    resto de tiendas (scrapers/price_drop.referencia_de_serie: el precio dominante, no
+    el máximo, y fuera las series en yoyó).
+
+    Hasta el 9-dic-2026 se comparaba con el MÁXIMO de 30 días visto ≥3 días: un juguete
+    que llevaba 5 días a 164,99 € y 3 a 299,99 € habría salido como −45 %.
     """
+    from scrapers.price_drop import referencia_de_serie, evaluar_bajada
+
     hoy      = datetime.utcnow().strftime("%Y-%m-%d")
     hace_30d = (datetime.utcnow() - timedelta(days=_DIAS_HISTORIAL)).strftime("%Y-%m-%d")
 
     prod_map = {p["ean"]: p for p in productos}
-
+    series: dict[str, list] = {}
     with sqlite3.connect(DB_PATH) as con:
         _init_tablas(con)
-        rows = con.execute("""
-            WITH base AS (
-                SELECT ean,
-                       MAX(precio)  AS precio_max,
-                       COUNT(fecha) AS n_dias
-                FROM   toysrus_precios
-                WHERE  fecha >= ? AND fecha < ?
-                GROUP  BY ean
-                HAVING COUNT(fecha) >= ?
-            )
-            SELECT b.ean, b.precio_max, b.n_dias,
-                   COUNT(p.fecha) AS dias_en_max
-            FROM   base b
-            JOIN   toysrus_precios p
-                   ON  p.ean   = b.ean
-                   AND p.fecha >= ? AND p.fecha < ?
-                   AND p.precio >= b.precio_max * 0.98
-            GROUP  BY b.ean
-            HAVING COUNT(p.fecha) >= ?
-        """, (hace_30d, hoy, _MIN_DIAS_DATOS,
-              hace_30d, hoy, _MIN_DIAS_EN_MAX)).fetchall()
+        for ean, fecha, precio in con.execute(
+                "SELECT ean, fecha, precio FROM toysrus_precios WHERE fecha >= ? AND fecha < ?",
+                (hace_30d, hoy)):
+            if ean in prod_map:
+                series.setdefault(ean, []).append((fecha, precio))
 
     deals: list[dict] = []
-    for (ean, precio_max, _n_dias, _dias_en_max) in rows:
-        prod = prod_map.get(ean)
-        if not prod:
-            continue  # producto ya no in-stock hoy
-
+    for ean, puntos in series.items():
+        if len({f for f, _ in puntos}) < _MIN_DIAS_DATOS:
+            continue
+        prod = prod_map[ean]
         precio_hoy = prod["precio"]
-        if precio_hoy <= 0:
+        if precio_hoy <= 0 or not (_PRECIO_MIN <= precio_hoy <= _PRECIO_MAX):
             continue
-        if not (_PRECIO_MIN <= precio_hoy <= _PRECIO_MAX):
+        ref = referencia_de_serie(puntos)
+        res = evaluar_bajada(ref, precio_hoy, descuento_min=_DESCUENTO_MIN)
+        if not res:
             continue
-        if precio_max <= precio_hoy:
-            continue   # sin bajada
-
-        descuento_pct = int((1 - precio_hoy / precio_max) * 100)
-        if descuento_pct < _DESCUENTO_MIN:
-            continue
-
+        precio_ref, descuento_pct = res
         deals.append({
             "titulo":          prod["nombre"],
             "asin":            prod["url"],
             "precio_actual":   precio_hoy,
-            "precio_original": round(precio_max, 2),
+            "precio_original": round(precio_ref, 2),
             "descuento_pct":   descuento_pct,
             "tienda":          "ToysRus",
             "imagen_url":      prod["imagen_url"],
