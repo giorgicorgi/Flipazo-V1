@@ -152,7 +152,7 @@ LISTA = [
     ("iphone-18-pro-256gb",      "Apple iPhone 18 Pro (256 GB)",           "moviles",  r"^Apple iPhone 18 Pro, .*\b256 ?GB"),
     ("apple-pencil-usb-c",       "Apple Pencil (USB-C)",                   "tablets",  r"^Apple Pencil - USB-C"),
     ("galaxy-buds3-fe",          "Samsung Galaxy Buds3 FE",                "audio",    r"^(?!REACONDICIONADO).*Galaxy Buds3 FE"),
-    ("jbl-live-780nc",           "JBL Live 780NC",                         "audio",    r"^(?!REACONDICIONADO).*JBL Live 780 ?NC"),
+    ("jbl-live-780nc",           "JBL Live 780NC",                         "audio",    r"^(?!REACONDICIONADO).*JBL\s+Live\s+780\s?NC"),
     ("jbl-grip",                 "JBL Grip",                               "audio",    r"^(?!REACONDICIONADO).*JBL Grip\b"),
     ("galaxy-watch8-lte-44mm",   "Samsung Galaxy Watch8 (44 mm, LTE)",     "relojes",  r"^(?!REACONDICIONADO).*Galaxy Watch8 LTE 44 ?mm"),
     ("playstation-portal",       "PlayStation Portal",                     "gaming",   r"^(?!REACONDICIONADO).*Sony PlayStation Portal"),
