@@ -335,3 +335,6 @@ a { color: inherit; text-decoration: none; }
 /* Tablas anchas: se deslizan dentro del artículo en vez de ensanchar la página */
 .tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 1.3em; }
 .tabla-scroll table { margin-bottom: 0; min-width: 100%; }
+
+/* «Historias» en el menú: solo en ordenador */
+@media (max-width: 767px) { .header-nav__link--escritorio { display: none !important; } }

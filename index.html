@@ -3066,7 +3066,20 @@
     .mhlike--overlay svg { width: 15px; height: 15px; stroke: #fff; }
     .mhlike--overlay.mhlike--liked svg { fill: #FF2255; stroke: #FF2255; }
     .mhlike--overlay:hover { background: rgba(0,0,0,.42); }
-  </style>
+    /* Historias de Threads en Explorar */
+    .hist-card {
+      flex: 0 0 280px; display: flex; flex-direction: column; gap: 8px; min-height: 176px;
+      padding: 18px 18px 16px; border-radius: 16px; background: #16171B; color: #FFFFFF; text-decoration: none;
+    }
+    .hist-card__t { font-family: var(--serif); font-weight: 900; font-size: 20px; line-height: 1.15; }
+    .hist-card__g { font-size: 13px; line-height: 1.5; max-height: 6em; color: rgba(255,255,255,.8);
+      display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .hist-card__v { margin-top: auto; font-size: 12px; font-weight: 800; color: #F4B942; }
+    .hist-card:hover .hist-card__t { text-decoration: underline; text-underline-offset: 3px; }
+  
+    /* «Historias» en el menú: solo en ordenador (en el móvil no cabe un cuarto enlace) */
+    @media (max-width: 767px) { .header-nav__link--escritorio { display: none !important; } }
+</style>
   <script src="/fz-metricas.js" defer></script>
 </head>
 
@@ -3130,6 +3143,7 @@
       <!-- Nav -->
       <nav class="header-nav" aria-label="Navegación principal">
         <a href="/sobre" class="header-nav__link">Sobre</a>
+        <a href="/historia" class="header-nav__link header-nav__link--escritorio">Historias</a>
         <a href="/blog" class="header-nav__link">Blog</a>
         <a href="/cuenta" id="js-cuenta-link" class="header-nav__link">Mi&nbsp;Cuenta</a>
       </nav>
@@ -4043,6 +4057,7 @@
         <h3>Flipazo</h3>
         <ul>
           <li><a href="/sobre">Sobre nosotros</a></li>
+          <li><a href="/historia">Historias</a></li>
           <li><a href="/precio">Precios vigilados</a></li>
           <li><a href="/cupones">Cupones</a></li>
           <li><a href="/blog">Blog</a></li>
@@ -6505,7 +6520,8 @@
     "ElCorteIngles": ["elcorteingles", 1.78, 1.1],
     "MediaMarkt": ["mediamarkt", 7.45],
     "Padel Market": ["padelmarket", 3.92],
-    "Decathlon": ["decathlon", 7.14]
+    "Decathlon": ["decathlon", 7.14],
+    "Carrefour": ["carrefour", 1.53]
   };
   function _logoTienda(t) {
     const l = _LOGOS_TIENDA_ON && _LOGOS_TIENDA[t];
@@ -7806,7 +7822,7 @@
   }
   // Oculta en Explorar desde el 9-dic-2026 (el usuario: "por ahora no aporta mucho").
   // Las páginas /precio siguen vivas. Para volver a enseñarla: true.
-  const _VIG_EN_EXPLORAR = false;
+  const _VIG_EN_EXPLORAR = true;      // de vuelta el 9-dic-2026, con las fichas mejoradas
   function _vigFilaHtml() {
     if (!_VIG_EN_EXPLORAR) return "";
     if (!_vigData || !_vigData.length) return "";
@@ -7825,6 +7841,33 @@
       sub = "Lo que más se compra, con su mejor precio de hoy en varias tiendas";
     }
     return _mhSection(titulo, lista.map(_vigTarjeta).join(""), "location.href='/precio'", sub);
+  }
+
+  // ── Historias de @flipazo.es (9-dic-2026) ───────────────────────
+  // Las historias que contamos en Threads tienen su versión completa en /historia/<slug>.
+  // Hasta hoy solo se llegaba desde Threads; esta fila las enseña en la web.
+  var _histData = null, _histPidiendo = false;
+  function _histCargar() {
+    if (_histData || _histPidiendo || USE_MOCK) return;
+    _histPidiendo = true;
+    fetch(API_BASE + "/api/historias?limit=9")
+      .then(r => r.ok ? r.json() : [])
+      .then(d => { _histData = Array.isArray(d) ? d : []; const el = document.getElementById("js-hist-row"); if (el) el.innerHTML = _histFilaHtml(); })
+      .catch(() => {})
+      .finally(() => { _histPidiendo = false; });
+  }
+  function _histLecturas(n) {
+    return n >= 1e6 ? (n / 1e6).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " M"
+         : n >= 1e3 ? Math.round(n / 1e3) + " mil" : String(n || 0);
+  }
+  function _histFilaHtml() {
+    if (!_histData || !_histData.length) return "";
+    const top = [..._histData].sort((a, b) => (b.vistas || 0) - (a.vistas || 0)).slice(0, 3);
+    const cards = top.map(h => `<a class="hist-card" href="/historia/${esc(h.slug)}">
+        <span class="hist-card__t">${esc(h.titulo || "")}</span>
+        <span class="hist-card__g">${esc(String(h.gancho || "").split("\n")[0])}</span>
+        <span class="hist-card__v">${_histLecturas(h.vistas)} lecturas en Threads</span></a>`).join("");
+    return _mhSection("Historias de @flipazo.es", cards, "location.href='/historia'", "Lo que valen las cosas de verdad, contado en Threads");
   }
 
   function _mhSection(title, cards, seeAllJs, subtitle) {
@@ -8704,7 +8747,9 @@
     rows.splice(2, 0, `<div id="js-vig-row">${_vigFilaHtml()}</div>`);
     if (esMovil && couponsSection) rows.splice(5, 0, couponsSection);
     rows.splice(7, 0, catSection);   // Explorar → 8º lugar del feed
+    rows.splice(4, 0, `<div id="js-hist-row">${_histFilaHtml()}</div>`);   // Historias de Threads
     _vigCargar();
+    _histCargar();
 
     mh.innerHTML = behindBanner + rows.join("");
 

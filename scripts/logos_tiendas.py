@@ -49,6 +49,7 @@ LOGOS = {
     "MediaMarkt":    {"archivo": "Media_Markt_logo.svg", "modo": "color", "slug": "mediamarkt"},
     "Padel Market":  {"archivo": "Padelmarket.png", "modo": "sin_fondo", "slug": "padelmarket"},
     "Decathlon":     {"archivo": "decathlon.png", "modo": "letras", "tinta": (54, 67, 186), "slug": "decathlon", "solo_abajo": True},
+    "Carrefour":     {"archivo": "Carrefour_Groupe.svg", "modo": "color", "slug": "carrefour"},
 }
 
 

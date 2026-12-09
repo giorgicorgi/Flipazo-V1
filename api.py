@@ -5091,7 +5091,8 @@ def _vig_grafica(serie: list) -> str:
 # de cada marca). Tienda sin logo todavía: su nombre en texto.
 _VIG_LOGOS = {"Amazon": ("amazon", 3.31), "MediaMarkt": ("mediamarkt", 7.45),
               "ElCorteIngles": ("elcorteingles", 1.78), "El Corte Inglés": ("elcorteingles", 1.78),
-              "Decathlon": ("decathlon", 7.14), "Foot Locker": ("footlocker", 6.98)}
+              "Decathlon": ("decathlon", 7.14), "Foot Locker": ("footlocker", 6.98),
+              "Carrefour": ("carrefour", 1.53)}
 # Un color fijo por tienda en la gráfica (el color sigue a la tienda, no a su puesto)
 _VIG_COLORES = {"MediaMarkt": "#E0393E", "Amazon": "#F08A24", "Carrefour": "#257DE0",
                 "PCBox": "#00A884", "TodoConsolas": "#6A4CE2", "El Corte Inglés": "#0A8A3A"}
@@ -5341,6 +5342,7 @@ a:hover { text-decoration: underline; }
 .footer__links { display: flex; gap: 22px; flex-wrap: wrap; }
 .footer__links a { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-mid); }
 .footer__links a:hover { color: var(--brand); text-decoration: none; }
+@media (max-width: 767px) { .header-nav__link--escritorio { display: none !important; } }
 .footer__copy { font-size: 11px; color: var(--text-dim); }
 .legal { font-size: 12px; color: var(--text-dim); text-align: center; margin-top: 40px; }
 
@@ -5422,6 +5424,7 @@ def _vig_pagina(titulo: str, descripcion: str, canonical: str, cuerpo: str, json
         <a href="https://www.flipazo.es/" class="header-nav__link">Ofertas</a>
         <a href="{_VIG_BASE}" class="header-nav__link header-nav__link--active">Precios</a>
         <a href="https://www.flipazo.es/cupones" class="header-nav__link">Cupones</a>
+        <a href="https://www.flipazo.es/historia" class="header-nav__link header-nav__link--escritorio">Historias</a>
         <a href="https://www.flipazo.es/blog" class="header-nav__link">Blog</a>
         <button class="theme-toggle" onclick="(function(){{var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',t);localStorage.setItem('flipazo_theme',t);this.textContent=t==='dark'?'☀':'☾';}}).call(this)" aria-label="Cambiar tema">☾</button>
       </nav>
@@ -5436,6 +5439,7 @@ def _vig_pagina(titulo: str, descripcion: str, canonical: str, cuerpo: str, json
       <a href="https://www.flipazo.es/blog">Blog</a>
       <a href="https://www.flipazo.es/faq">FAQ</a>
       <a href="https://www.flipazo.es/sobre">Sobre</a>
+      <a href="https://www.flipazo.es/historia">Historias</a>
       <a href="https://www.flipazo.es/privacidad">Privacidad</a>
       <a href="mailto:hola@flipazo.es">Contacto</a>
     </nav>

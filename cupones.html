@@ -167,7 +167,10 @@
       .coupon__stub { width: 112px; padding: 14px 8px; }
       .coupon__title { font-size: 14.5px; }
     }
-  </style>
+  
+    /* «Historias» en el menú: solo en ordenador (en el móvil no cabe un cuarto enlace) */
+    @media (max-width: 767px) { .header-nav__link--escritorio { display: none !important; } }
+</style>
   <script>(function(){ var t = localStorage.getItem('flipazo_theme')||'light'; if(t==='dark') document.documentElement.setAttribute('data-theme','dark'); })();</script>
   <script>
     (function(){
@@ -197,6 +200,7 @@
       <nav class="header-nav" aria-label="Navegación principal">
         <a href="/" class="header-nav__link">Ofertas</a>
         <a href="/cupones" class="header-nav__link header-nav__link--active">Cupones</a>
+        <a href="/historia" class="header-nav__link header-nav__link--escritorio">Historias</a>
         <a href="/blog" class="header-nav__link">Blog</a>
         <a href="/sobre" class="header-nav__link">Sobre</a>
         <button class="theme-toggle" onclick="(function(){var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',t);localStorage.setItem('flipazo_theme',t);this.textContent=t==='dark'?'☀':'☾';}).call(this)" aria-label="Cambiar tema">☾</button>
@@ -233,6 +237,7 @@
       <a href="/blog">Blog</a>
       <a href="/faq">FAQ</a>
       <a href="/sobre">Sobre</a>
+      <a href="/historia">Historias</a>
       <a href="/privacidad">Privacidad</a>
       <a href="mailto:hola@flipazo.es">Contacto</a>
     </nav>

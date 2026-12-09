@@ -266,7 +266,10 @@
       .header-nav { gap: 9px; }
       .header-nav__link { font-size: 11.5px; }
     }
-  </style>
+  
+    /* «Historias» en el menú: solo en ordenador (en el móvil no cabe un cuarto enlace) */
+    @media (max-width: 767px) { .header-nav__link--escritorio { display: none !important; } }
+</style>
   <script>(function(){ var t = localStorage.getItem('flipazo_theme')||'light'; if(t==='dark') document.documentElement.setAttribute('data-theme','dark'); })();</script>
   <!-- Google Analytics — carga solo con consentimiento previo -->
   <script>
@@ -297,6 +300,7 @@
       </a>
       <nav class="header-nav" aria-label="Navegación principal">
         <a href="/" class="header-nav__link">Ofertas</a>
+        <a href="/historia" class="header-nav__link header-nav__link--escritorio">Historias</a>
         <a href="/blog" class="header-nav__link">Blog</a>
         <a href="/sobre" class="header-nav__link">Sobre</a>
         <a href="/cuenta" class="header-nav__link">Mi&nbsp;Cuenta</a>
@@ -359,6 +363,7 @@
       <a href="/">Ofertas</a>
       <a href="/sobre">Sobre</a>
       <a href="/blog">Blog</a>
+      <a href="/historia">Historias</a>
       <a href="/faq">FAQ</a>
       <a href="/privacidad">Privacidad</a>
       <a href="/cookies">Cookies</a>

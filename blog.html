@@ -401,7 +401,10 @@
       .container { padding: 0 16px; }
     }
     body { overflow-x: clip; }
-  </style>
+  
+    /* «Historias» en el menú: solo en ordenador (en el móvil no cabe un cuarto enlace) */
+    @media (max-width: 767px) { .header-nav__link--escritorio { display: none !important; } }
+</style>
   <!-- Google Analytics — carga solo con consentimiento previo -->
   <script>
     (function(){
@@ -436,6 +439,7 @@
       <!-- Nav -->
       <nav class="header-nav" aria-label="Navegación principal">
         <a href="/" class="header-nav__link">Ofertas</a>
+        <a href="/historia" class="header-nav__link header-nav__link--escritorio">Historias</a>
         <a href="/blog" class="header-nav__link header-nav__link--active" aria-current="page">Blog</a>
         <a href="/cuenta" class="header-nav__link">Mi&nbsp;Cuenta</a>
         <button id="theme-toggle" class="theme-toggle" onclick="toggleTheme()" aria-label="Cambiar tema" title="Cambiar tema">☾</button>
@@ -505,6 +509,7 @@
     <nav class="footer__links" aria-label="Pie de página">
       <a href="/">Ofertas</a>
       <a href="/sobre">Sobre</a>
+      <a href="/historia">Historias</a>
       <a href="/faq">Preguntas frecuentes</a>
       <a href="/privacidad">Privacidad</a>
       <a href="/cookies">Cookies</a>
