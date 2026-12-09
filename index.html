@@ -1238,15 +1238,17 @@
       pointer-events: none;
     }
     /* Logo de la tienda en lugar del nombre (ver _LOGOS_TIENDA) */
-    .deal__badge--logo { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; }
-    .logo-tienda {
+    .deal__badge--logo { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; }
+    /* Con la clase doble: la regla de las fotos del producto (.deal__image-wrap img: 100 %,
+       8 px de relleno, zoom al pasar el ratón) pesaba más y dejaba el logo en ~36×11 px */
+    .logo-tienda, .deal__image-wrap img.logo-tienda {
       display: block; width: calc(var(--w) * var(--k, 1) * 1px); height: calc(var(--h) * var(--k, 1) * 1px);
-      object-fit: contain;
+      object-fit: contain; padding: 0; mix-blend-mode: normal; transform: none; transition: none; max-width: none;
     }
     /* Los logos van con sus colores, pensados para fondo claro: la pastilla sigue
        blanca también en modo oscuro */
     [data-theme="dark"] .deal__badge--logo { background: #FFFFFF; border-color: #FFFFFF; }
-    .deals-grid--mosaic .deal__badge--logo { height: 20px; padding: 0 7px; --k: .8; }
+    .deals-grid--mosaic .deal__badge--logo { height: 24px; padding: 0 8px; --k: .85; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .deal__badge--garaje {
       background: var(--brand);
@@ -2376,6 +2378,20 @@
     }
     .scard__logo:active { transform: scale(0.91); }
     .scard__name { font-size: 10px; font-weight: 600; color: var(--text-mid); text-align: center; white-space: nowrap; }
+    /* Tiendas con logo (9-dic-2026): baldosa blanca, también en modo oscuro (logos a color) */
+    .scard--logo { min-width: 124px; gap: 4px; }
+    .scard__tile {
+      width: 124px; height: 72px; border-radius: 14px; background: #FFFFFF; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.06);
+      transition: transform 150ms, box-shadow 150ms; padding: 0 10px;
+    }
+    .scard--logo:hover .scard__tile { box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+    .scard--logo:active .scard__tile { transform: scale(0.95); }
+    .scard__tile--texto { font-family: var(--serif); font-weight: 900; font-size: 15px; color: #16171B; text-align: center; line-height: 1.1; }
+    [data-theme="dark"] .scard__tile { border-color: #FFFFFF; }
+    .scard--logo .scard__name { font-size: 12px; font-weight: 700; color: var(--ink); margin-top: 4px; }
+    .scard__n { font-size: 11px; color: var(--text-mid); }
+    .mhome__scroll--tiendas { gap: 12px; }
 
     /* ── Whero: card ancho destacado ── */
     .whero {
@@ -3984,7 +4000,7 @@
        Las guías del blog siguen enlazadas aquí (enlazado interno para Google). -->
   <style>
     .footer.ffoot {
-      display: block; margin-top: 56px; padding: 56px 40px 88px;
+      display: block; margin-top: 56px; padding: 48px 40px 56px;
       background: var(--surface); border-top: none; border-radius: 28px 28px 0 0;
     }
     [data-theme="dark"] .footer.ffoot { background: #0B1220; }
@@ -3996,7 +4012,7 @@
       font-size: clamp(20px, 2.4vw, 28px); color: var(--ink);
     }
     .ffoot__slogan span { color: var(--brand); }
-    .ffoot__social { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
+    .ffoot__social { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
     .ffoot__social a {
       width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
       background: var(--card-bg); border: 1px solid var(--border); color: var(--ink);
@@ -4004,34 +4020,43 @@
     }
     .ffoot__social a:hover { background: var(--brand); border-color: var(--brand); color: #fff; transform: translateY(-2px); }
     .ffoot__social svg { width: 19px; height: 19px; fill: currentColor; }
+    /* Sin anclaje de scroll en el pie ni en el final del listado (10-dic-2026): si lo único
+       a la vista era el pie, el navegador lo tomaba de ancla y, al añadir tarjetas encima,
+       bajaba la página para seguir enseñándolo → el final nunca se alejaba y el listado se
+       pintaba entero de golpe (o, al revés, no volvía a pedir más) */
+    #js-footer, #js-sentinel, #js-load-indicator { overflow-anchor: none; }
+    /* Enlaces del pie, compactos (10-dic-2026: ocupaban media pantalla en el móvil) */
     .ffoot__cols {
-      display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px;
-      max-width: 880px; margin: 44px auto 0; padding-top: 32px; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: 2fr 1.7fr 0.8fr; gap: 24px;
+      max-width: 920px; margin: 30px auto 0; padding-top: 22px; border-top: 1px solid var(--border);
     }
     .ffoot__col h3 {
-      font-family: var(--sans); font-size: 11px; font-weight: 800; letter-spacing: .12em;
-      text-transform: uppercase; color: var(--text-dim); margin: 0 0 12px;
+      font-family: var(--sans); font-size: 10.5px; font-weight: 800; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--text-dim); margin: 0 0 8px;
     }
-    .ffoot__col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
-    .ffoot__col--guias ul { grid-template-columns: 1fr 1fr; column-gap: 24px; }
-    .ffoot__col a { font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--ink-light); text-decoration: none; }
+    .ffoot__col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+    .ffoot__col--guias ul, .ffoot__col--flipazo ul { grid-template-columns: 1fr 1fr; column-gap: 20px; }
+    .ffoot__col a { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--ink-light); text-decoration: none; }
     .ffoot__col a:hover { color: var(--brand); }
     .ffoot__legal {
-      max-width: 880px; margin: 32px auto 0; text-align: center;
+      max-width: 880px; margin: 22px auto 0; text-align: center;
       font-family: var(--sans); font-size: 11.5px; line-height: 1.7; color: var(--text-dim);
     }
     @media (max-width: 767px) {
-      .footer.ffoot { padding: 44px 20px 96px; border-radius: 22px 22px 0 0; }
+      .footer.ffoot { padding: 36px 16px 88px; border-radius: 22px 22px 0 0; }
       .ffoot__logo { height: 72px; }
-      .ffoot__cols { grid-template-columns: 1fr 1fr; gap: 28px 20px; margin-top: 36px; }
-      .ffoot__col--guias { grid-column: 1 / -1; }
-      .ffoot__col--guias ul { grid-template-columns: 1fr; }
+      /* En el móvil, cada bloque en filas corridas en vez de un enlace por línea */
+      .ffoot__cols { grid-template-columns: 1fr; gap: 14px; margin-top: 24px; padding-top: 18px; }
+      .ffoot__col ul, .ffoot__col--guias ul { display: flex; flex-wrap: wrap; gap: 0 16px; }
+      .ffoot__col a { font-size: 13px; line-height: 30px; }
+      .ffoot__col h3 { margin-bottom: 2px; }
+      .ffoot__legal { font-size: 11px; line-height: 1.6; }
     }
   </style>
   <footer class="footer ffoot" id="js-footer">
     <div class="ffoot__brand">
       <img class="ffoot__logo" src="/flipazo-logo.png" alt="Flipazo" height="92" loading="lazy">
-      <p class="ffoot__slogan">Pocas ofertas. <span>Las correctas.</span></p>
+      <p class="ffoot__slogan">Filtramos el ruido. <span>Publicamos lo que merece la pena.</span></p>
       <nav class="ffoot__social" aria-label="Redes sociales">
         <a href="https://t.me/flipazo" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 2.8c.9-.3 1.7.2 1.4 1.5z"/></svg></a>
         <a href="https://www.threads.net/@flipazo.es" target="_blank" rel="noopener" aria-label="Threads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.3 11.1c-.1 0-.2-.1-.3-.1-.2-3-1.8-4.8-4.6-4.8h-.1c-1.7 0-3.1.7-3.9 2l1.5 1c.6-.9 1.5-1.1 2.3-1.1 1 0 1.7.3 2.2.9.3.4.6 1 .7 1.7-.8-.1-1.7-.2-2.6-.1-2.6.2-4.3 1.7-4.2 3.8.1 1.1.6 2 1.5 2.6.8.5 1.8.8 2.8.7 1.4-.1 2.5-.6 3.2-1.6.6-.8.9-1.7 1-2.9.7.4 1.2.9 1.4 1.6.5 1.1.5 2.9-.9 4.3-1.3 1.3-2.8 1.8-5.1 1.8-2.6 0-4.5-.8-5.7-2.4-1.2-1.5-1.8-3.6-1.8-6.3s.6-4.8 1.8-6.3c1.2-1.6 3.1-2.4 5.7-2.4 2.6 0 4.6.8 5.9 2.4.6.8 1.1 1.8 1.4 2.9l1.8-.5c-.4-1.4-1-2.6-1.8-3.6C17.8 1.6 15.4.6 12.3.6h-.1C9.1.6 6.7 1.6 5.1 3.6 3.6 5.4 2.9 7.9 2.9 11v.1c0 3.1.7 5.6 2.2 7.4 1.6 2 4 3 7.1 3h.1c2.8 0 4.7-.7 6.4-2.4 2.2-2.2 2.1-4.9 1.4-6.6-.5-1.2-1.5-2.2-2.8-2.9zm-4.7 4.6c-1.2.1-2.4-.5-2.5-1.5 0-.8.6-1.7 2.4-1.8h.6c.7 0 1.3.1 1.9.2-.2 2.4-1.4 3-2.4 3.1z"/></svg></a>
@@ -4053,7 +4078,7 @@
           <li><a href="/blog/outlet-tiendas-espana-donde-encontrar">El outlet de cada tienda</a></li>
         </ul>
       </div>
-      <div class="ffoot__col">
+      <div class="ffoot__col ffoot__col--flipazo">
         <h3>Flipazo</h3>
         <ul>
           <li><a href="/sobre">Sobre nosotros</a></li>
@@ -4076,7 +4101,7 @@
     </div>
 
     <p class="ffoot__legal">
-      Algunos enlaces son de afiliado (Amazon, Tradedoubler y Awin): si compras a través de ellos podemos recibir una comisión sin coste para ti. Los precios pueden cambiar.<br>
+      Algunos enlaces son de afiliado (Amazon, Tradedoubler, Awin y Decathlon): si compras a través de ellos podemos recibir una comisión sin coste para ti. En calidad de Afiliado de Amazon, obtenemos ingresos por las compras adscritas que cumplen los requisitos aplicables. Los precios pueden cambiar.<br>
       © 2026 Flipazo · Barcelona, España
     </p>
   </footer>
@@ -5988,10 +6013,11 @@
   }
 
   // ── Fetch ─────────────────────────────────────────────────────
-  async function fetchDeals(limit, offset, tipo = null) {
+  async function fetchDeals(limit, offset, tipo = null, estado = null) {
     if (USE_MOCK) return offset === 0 ? MOCK_DEALS : [];
     let url = `${API_URL}?limit=${limit}&offset=${offset}`;
     if (tipo) url += `&tipo=${encodeURIComponent(tipo)}`;
+    if (estado) url += `&estado=${estado}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(res.status);
     return res.json();
@@ -6004,6 +6030,7 @@
 
   let _totalDealsDB     = null;   // navegables ahora (30 días) → cabecera del listado
   let _historicoDealsDB = null;   // todas las verificadas → cifra de credibilidad del hero
+  var _vivasDB = null;            // ofertas vivas ahora (con «Ocultar expiradas»)
 
   async function fetchTotalCount() {
     if (USE_MOCK) return;
@@ -6013,6 +6040,7 @@
         const data = await r.json();
         _totalDealsDB = data.total || null;
         _historicoDealsDB = data.historico || null;
+        _vivasDB = (typeof data.vivas === "number") ? data.vivas : null;
         updateCount();
         // Cifra grande y siempre visible en el hero: es la que da credibilidad.
         if (_historicoDealsDB) {
@@ -6029,9 +6057,16 @@
     const el = document.getElementById("js-count");
     // Con cualquier filtro puesto se cuenta lo que cumple el filtro, no el total de la web
     // (con "Menos de 15/25 €" o varias tiendas decía "15.342 ofertas").
-    if (activeCategory !== "todas" || activeStore || searchQuery || _priceFiltroActivo() || _paraTiView || activeLowCost || _fselActivo() || _ocultarExpiradas) {
-      const n = allDeals.filter(d => dealMatchesFilters(d)).length;
-      el.textContent = `${n} oferta${n !== 1 ? "s" : ""}${hasMore ? "+" : ""}`;
+    const _conFiltro = activeCategory !== "todas" || activeStore || searchQuery || _priceFiltroActivo() || _paraTiView || activeLowCost || _fselActivo();
+    if (!_conFiltro && _ocultarExpiradas && _vivasDB !== null) {
+      // Solo «Ocultar expiradas»: lo vivo de toda la web, no lo descargado hasta ahora
+      // (decía «23 ofertas+» con 290 tarjetas en pantalla)
+      el.textContent = `${_vivasDB.toLocaleString("es-ES")} ofertas`;
+    } else if (_conFiltro || _ocultarExpiradas) {
+      // Se cuentan las vivas: las expiradas siguen al final del listado, pero no son ofertas
+      const n = allDeals.filter(d => !d.expirado && dealMatchesFilters(d)).length;
+      const sigue = hasMore && (_fase === "vivas" || _fase === "todas");
+      el.textContent = `${n.toLocaleString("es-ES")} oferta${n !== 1 ? "s" : ""}${sigue ? "+" : ""}`;
     } else if (_totalDealsDB !== null) {
       el.textContent = `${_totalDealsDB.toLocaleString("es-ES")} ofertas`;
     } else {
@@ -6082,6 +6117,12 @@
   }
 
   // ── Load more ─────────────────────────────────────────────────
+  // Con un filtro se baja el catálogo para filtrarlo aquí. Hasta el 9-dic-2026 se bajaba
+  // ENTERO (17.800 ofertas, ~90 peticiones, ~19 MB): en el móvil el listado tardaba
+  // medio minuto y el contador se quedaba en «400 ofertas+». Ahora va en dos fases:
+  // primero solo lo vivo (~2.500, páginas de 500) y lo expirado, al final del scroll.
+  var _fase = "todas", _offApi = 0;
+
   async function loadMore() {
     if (isLoading || !hasMore || searchQuery) return;
     isLoading = true;
@@ -6089,18 +6130,29 @@
 
     try {
       const isCatFilter = activeCategory !== "todas" || !!activeStore || activeLowCost || _priceFiltroActivo() || _paraTiView || _fselActivo();
-      const limit = isCatFilter ? 200 : PAGE_SIZE;
       const offPedido = currentOffset;
-      if (offPedido === 0) { _gridResto = []; _gridTope = _GRID_TANDA; }
-      const batch = await fetchDeals(limit, currentOffset);
+      if (offPedido === 0) {
+        _gridResto = []; _gridTope = _GRID_TANDA; _offApi = 0;
+        _fase = isCatFilter ? "vivas" : (_ocultarExpiradas ? "solo_vivas" : "todas");
+      }
+      const faseAntes = _fase;
+      const limit = _fase === "vivas" ? 500 : isCatFilter ? 200 : PAGE_SIZE;
+      const batch = await fetchDeals(limit, _fase === "todas" ? currentOffset : _offApi, null,
+                                     _fase === "todas" ? null : _fase === "solo_vivas" ? "vivas" : _fase);
       // Si el listado se reinició mientras llegaba esta página (otro filtro), es de
       // otra carga: descartarla y empezar la nueva. Antes se pegaba con el offset
       // equivocado y el listado se saltaba páginas.
       if (currentOffset !== offPedido) {
         showLoading(false); isLoading = false; loadMore(); return;
       }
-      if (batch.length < limit) hasMore = false;
-      if (batch.length === 0) { showLoading(false); isLoading = false; return; }
+      if (batch.length < limit) {
+        // Lo vivo, completo → lo expirado, solo si se llega al final del scroll
+        if (_fase === "vivas" && !_ocultarExpiradas) { _fase = "expiradas"; _offApi = 0; }
+        else hasMore = false;
+      } else {
+        _offApi += batch.length;
+      }
+      if (batch.length === 0) { showLoading(false); isLoading = false; updateCount(); _seguirSiVisible(); return; }
 
       if (currentOffset === 0 && batch.length > 0) {
         lastSeenRowid = Math.max(...batch.map(d => d.rowid || 0));
@@ -6113,7 +6165,7 @@
 
       // Cabecera, hero y barra de tiendas recorren todo lo cargado: con un filtro
       // llegan ~80 páginas seguidas, así que solo se refrescan en la 1ª y la última.
-      const _refrescar = offPedido === 0 || !hasMore;
+      const _refrescar = offPedido === 0 || !hasMore || faseAntes !== _fase;
       if (_refrescar) { updateHero(); updateIntroHero(); }
 
       const grid    = document.getElementById("js-grid");
@@ -6143,13 +6195,13 @@
           if (gridDeals.length > hueco) _gridResto = _gridResto.concat(gridDeals.slice(hueco));
         }
       }
-      if (_refrescar || (currentOffset / limit) % 10 === 0) updateCount();
+      if (_refrescar || isCatFilter || _ocultarExpiradas) updateCount();
       if (_refrescar) buildStoreBar();
 
       // Con filtro activo (categoría/tienda/sort) cargamos TODAS las páginas para
       // mostrar absolutamente todo lo que cae en esa categoría, no solo la 1ª página.
       const _wantAll = activeCategory !== "todas" || !!activeStore || activeLowCost || _priceFiltroActivo() || _paraTiView || _fselActivo();
-      if (hasMore && (_wantAll || grid.querySelectorAll(".deal").length < 8)) {
+      if (hasMore && ((_wantAll && _fase === "vivas") || grid.querySelectorAll(".deal").length < 8)) {
         showLoading(false); isLoading = false; loadMore(); return;
       }
       checkPaywall();
@@ -6170,13 +6222,24 @@
   // Así que, mientras el final se vea, se sigue: primero la cola, luego otra página.
   function _seguirSiVisible() {
     requestAnimationFrame(() => {
-      if (_scrollingToBottom || _mhomeActive || searchQuery || isLoading) return;
+      if (_scrollingToBottom || _mhomeActive || searchQuery) return;
       const s = document.getElementById("js-sentinel");
       if (!s || s.getBoundingClientRect().top > window.innerHeight + 300) return;
+      // La cola se pinta AUNQUE haya una descarga en marcha: antes se esperaba a que
+      // acabara y, en una categoría (que bajaba el catálogo entero, medio minuto en el
+      // móvil), el listado se quedaba en 48 tarjetas sin cargar más al bajar (10-dic-2026)
       if (_gridPintarMas()) _seguirSiVisible();
-      else if (hasMore) loadMore();
+      else if (hasMore && !isLoading) loadMore();
     });
   }
+  // Red de seguridad: el aviso del IntersectionObserver solo llega cuando el final ENTRA
+  // en pantalla; si ya estaba a la vista (o Safari se lo salta), el scroll también tira.
+  var _seguirPend = false;
+  window.addEventListener("scroll", () => {
+    if (_seguirPend) return;
+    _seguirPend = true;
+    setTimeout(() => { _seguirPend = false; _seguirSiVisible(); }, 250);
+  }, { passive: true });
 
   // ── Poll nuevos deals ─────────────────────────────────────────
   async function pollNew() {
@@ -6526,7 +6589,7 @@
   function _logoTienda(t) {
     const l = _LOGOS_TIENDA_ON && _LOGOS_TIENDA[t];
     if (!l) return "";
-    const h = Math.min(16, Math.max(10, Math.sqrt(640 / l[1]))) * (l[2] || 1);
+    const h = Math.min(18, Math.max(11, Math.sqrt(900 / l[1]))) * (l[2] || 1);
     return `<img class="logo-tienda" src="/logos/${l[0]}.png" alt="" style="--w:${(h * l[1]).toFixed(1)};--h:${h.toFixed(1)}" loading="lazy" decoding="async">`;
   }
   function _allStores() {
@@ -7781,16 +7844,27 @@
     { name: "Decathlon",      abbr: "DEC", color: "#0082C3" },
   ];
 
-  function _renderStoreRow() {
-    const storeLabel = s => s.label || s.name;
-    return _MH_STORES.map(s =>
-      `<a class="scard" href="#" onclick="event.preventDefault();mhomeStore('${s.name}')">
-        <div class="scard__logo" style="background:${s.color}18;border-color:${s.color}30">
-          <span style="color:${s.color};font-size:10px;font-weight:900">${s.abbr}</span>
-        </div>
-        <span class="scard__name">${storeLabel(s)}</span>
-      </a>`
-    ).join("");
+  // «Explorar productos por tienda» (9-dic-2026): con su logo, ordenadas por ofertas vivas.
+  // El logo se dibuja con el mismo «peso» para todos: área parecida, sin pasarse de ancho.
+  function _logoTiendaGrande(t) {
+    const l = _LOGOS_TIENDA_ON && _LOGOS_TIENDA[t];
+    if (!l) return "";
+    const h = Math.min(34, Math.sqrt(2300 / l[1]), 104 / l[1]) * (l[2] || 1);
+    return `<img class="logo-tienda" src="/logos/${l[0]}.png" alt="" style="--w:${(h * l[1]).toFixed(1)};--h:${h.toFixed(1)}" loading="lazy" decoding="async">`;
+  }
+  function _renderStoreRow(deals) {
+    const n = {};
+    (deals || []).forEach(d => { if (d.tienda && !d.expirado) n[d.tienda] = (n[d.tienda] || 0) + 1; });
+    let tiendas = Object.keys(n).sort((a, b) => n[b] - n[a]);
+    if (!tiendas.length) tiendas = _MH_STORES.map(s => s.name);
+    return tiendas.map(t => {
+      const logo = _logoTiendaGrande(t);
+      return `<a class="scard scard--logo" href="#" onclick="event.preventDefault();mhomeStore('${esc(t)}')">
+        <div class="scard__tile${logo ? "" : " scard__tile--texto"}">${logo || esc(_storeLabel(t))}</div>
+        <span class="scard__name">${esc(_storeLabel(t))}</span>
+        ${n[t] ? `<span class="scard__n">${n[t].toLocaleString("es-ES")} oferta${n[t] !== 1 ? "s" : ""}</span>` : ""}
+      </a>`;
+    }).join("");
   }
 
   // ── Section builder ───────────────────────────────────────────
@@ -7890,25 +7964,41 @@
     </section>`;
   }
 
-  // Una fila por cada subcategoría de las categorías que las tienen
-  // (Tecnología, Deportes, Moda): "Tecnología — Audio", "Deporte — Pádel", etc.
-  function _mhSubcatSections(deals) {
-    const order = ["tecnologia", "deportes", "moda", "belleza"];
-    const out = [];
-    for (const catId of order) {
-      const sd = _SUBCAT_DEFS[catId];
-      if (!sd) continue;
-      const catLabel = (CATEGORIAS.find(c => c.id === catId) || {}).label || catId;
-      for (const sc of sd.list) {
-        if (sc.id === "todas") continue;
-        const rowDeals = deals.filter(d => dealInCategory(d, catId) && sc.test(d)).slice(0, 40);
-        if (!rowDeals.length) continue;
-        out.push(_mhSection(`${catLabel} — ${sc.label}`,
-                            rowDeals.map(renderHCard).join(""),
-                            `mhomeSubcat('${catId}','${sc.id}')`));
-      }
-    }
+  // ── Filas de categoría (9-dic-2026) ──────────────────────────────────────
+  // Antes había una fila por SUBCATEGORÍA ("Deportes — Natación" con 1 producto), de cuando
+  // no había catálogo para llenar las categorías. Ahora una fila por categoría, ordenadas
+  // por nº de ofertas; Deportes en un solo carrusel y Electrónica con sus subcategorías
+  // grandes. Dentro de cada fila se intercalan tiendas (o deportes) para que no sean 40
+  // zapatillas de la misma tienda seguidas.
+  function _mhMezclar(list, clave, max = 40) {
+    const colas = new Map();
+    list.forEach(d => { const k = clave(d) || ""; if (!colas.has(k)) colas.set(k, []); colas.get(k).push(d); });
+    const qs = [...colas.values()], out = [];
+    while (out.length < max && qs.some(q => q.length)) for (const q of qs) if (q.length && out.length < max) out.push(q.shift());
     return out;
+  }
+  function _mhSubcatDe(catId, d) {
+    const sd = _SUBCAT_DEFS[catId];
+    const sc = sd && sd.list.find(x => x.id !== "todas" && x.test(d));
+    return sc ? sc.id : d.tienda;
+  }
+  function _mhCatFila(catId, deals, titulo) {
+    const items = deals.filter(d => dealInCategory(d, catId));
+    const label = titulo || ((CATEGORIAS.find(c => c.id === catId) || {}).label || catId);
+    const clave = catId === "deportes" ? (d => _mhSubcatDe("deportes", d)) : (d => d.tienda);
+    const sub = `${items.length.toLocaleString("es-ES")} oferta${items.length !== 1 ? "s" : ""}`;
+    return { id: catId, n: items.length,
+             html: _mhSection(label, _mhMezclar(items, clave).map(renderHCard).join(""), `mhomeCat('${catId}')`, sub) };
+  }
+  // Electrónica: solo las subcategorías importantes (las que tienen ≥25 ofertas, máx. 3)
+  function _mhTecSubfilas(deals) {
+    const tec = deals.filter(d => dealInCategory(d, "tecnologia"));
+    return TECH_SUBCATS.filter(sc => sc.id !== "todas")
+      .map(sc => ({ sc, items: tec.filter(d => sc.test(d)) }))
+      .filter(x => x.items.length >= 25)
+      .sort((a, b) => b.items.length - a.items.length).slice(0, 3)
+      .map(x => _mhSection(`Electrónica — ${x.sc.label}`, _mhMezclar(x.items, d => d.tienda).map(renderHCard).join(""),
+                           `mhomeSubcat('tecnologia','${x.sc.id}')`, `${x.items.length} ofertas`));
   }
 
   // ── Entrada animada de las filas horizontales de Explorar (GSAP + ScrollTrigger) ──
@@ -8688,9 +8778,6 @@
       .filter(d => (_ahora - new Date(d.timestamp || 0).getTime()) <= _maxAntiguedadMs)
       .sort((a,b) => (b.descuento_pct||0)-(a.descuento_pct||0))
       .slice(0, 40);
-    const hogarDeals    = deals.filter(d => dealInCategory(d, "hogar")).slice(0, 40);
-    const bellezaDeals  = deals.filter(d => dealInCategory(d, "belleza")).slice(0, 40);
-    const juguetesDeals = deals.filter(d => dealInCategory(d, "juguetes")).slice(0, 40);
 
     const lowcostSection = lcDeals.length ? `<section class="mhome__section">
       <div class="mhome__section-head">
@@ -8705,9 +8792,11 @@
       ${_renderCategoryGrid()}
     </section>`;
 
-    const storeSection = `<section class="mhome__section">
-      <div class="mhome__section-head"><h2 class="mhome__section-title">Tiendas</h2></div>
-      <div class="mhome__scroll">${_renderStoreRow()}</div>
+    const storeSection = `<section class="mhome__section" data-lugar="explorar-tiendas">
+      <div class="mhome__section-head"><h2 class="mhome__section-title">Explorar productos por tienda</h2>${`<div class="mhome__arrows" aria-hidden="true">
+        <button class="mhome__arrow" onclick="this.closest('.mhome__section').querySelector('.mhome__scroll').scrollBy({left:-440,behavior:'smooth'})" aria-label="Anterior">‹</button>
+        <button class="mhome__arrow" onclick="this.closest('.mhome__section').querySelector('.mhome__scroll').scrollBy({left:440,behavior:'smooth'})" aria-label="Siguiente">›</button></div>`}</div>
+      <div class="mhome__scroll mhome__scroll--tiendas">${_renderStoreRow(deals)}</div>
     </section>`;
 
     // Cupones y códigos: carrusel con las mismas tarjetas (copiar código al pulsarlo).
@@ -8728,26 +8817,28 @@
       ? (featured ? renderWhero(featured) : "")
       : "";
 
-    // Filas del feed. "Explorar" (tags de categorías) se coloca en el 8º lugar.
-    // "Para ti" va la primera: es lo que el usuario ha pedido ver.
+    // Orden de las filas (9-dic-2026):
+    //   Para ti · Mayores descuentos · Juguetes (temporada de regalos) · Precios vigilados ·
+    //   las 2 categorías con más ofertas · Cupones (móvil) · Tiendas · el resto de
+    //   categorías por nº de ofertas (Electrónica con sus subcategorías grandes) ·
+    //   Menos de 25 € · Historias · Explorar (todas las categorías)
+    const juguetes = _mhCatFila("juguetes", deals);
+    const cats = ["moda", "deportes", "tecnologia", "hogar", "belleza", "mascotas"]
+      .map(id => _mhCatFila(id, deals)).filter(c => c.n >= 3).sort((a, b) => b.n - a.n);
+    const catHtml = c => c.id === "tecnologia" ? [c.html, ..._mhTecSubfilas(deals)] : [c.html];
     const rows = [
       _paraTiSection(deals),
       _mhSection("Mayores descuentos", topDiscDeals.map(renderDiscountCard).join(""), null, "Ordenados por % de ahorro"),
-      lowcostSection,
+      juguetes.html,
+      `<div id="js-vig-row">${_vigFilaHtml()}</div>`,
+      ...cats.slice(0, 2).flatMap(catHtml),
+      esMovil ? couponsSection : "",
       storeSection,
-      ..._mhSubcatSections(deals),
-      _mhSection("Hogar y cocina",   hogarDeals.map(renderHCard).join(""),    "mhomeCat('hogar')"),
-      _mhSection("Belleza",          bellezaDeals.map(renderHCard).join(""),  "mhomeCat('belleza')"),
-      _mhSection("Juguetes y juegos", juguetesDeals.map(renderHCard).join(""), "mhomeCat('juguetes')"),
+      ...cats.slice(2).flatMap(catHtml),
+      lowcostSection,
+      `<div id="js-hist-row">${_histFilaHtml()}</div>`,
+      catSection,
     ].filter(s => s && s.trim());
-    // Cupones y códigos → 6ª fila (24-nov: antes iban arriba del todo y el usuario
-    // los quería más abajo). Solo en móvil: en desktop van junto al hero.
-    // "En su precio mínimo" / precios vigilados → 3ª fila. Va antes que los cupones
-    // en el splice, así los cupones siguen en la 6ª.
-    rows.splice(2, 0, `<div id="js-vig-row">${_vigFilaHtml()}</div>`);
-    if (esMovil && couponsSection) rows.splice(5, 0, couponsSection);
-    rows.splice(7, 0, catSection);   // Explorar → 8º lugar del feed
-    rows.splice(4, 0, `<div id="js-hist-row">${_histFilaHtml()}</div>`);   // Historias de Threads
     _vigCargar();
     _histCargar();
 
@@ -8796,7 +8887,9 @@
       // 1ª página PEQUEÑA (120): pinta rápido en móvil (antes 500 = ~540KB → lento
       // en el navegador in-app de Threads). El resto se trae en segundo plano.
       const FIRST = 120;
-      const first = await fetch(`${API_URL}?limit=${FIRST}&offset=0`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      // Solo vivas (9-dic-2026): con las expiradas, las 2.000 más recientes dejaban fuera
+      // a medio catálogo vivo y las filas se quedaban cortas.
+      const first = await fetch(`${API_URL}?limit=${FIRST}&offset=0&estado=vivas`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
       _mhomeDeals = first;
       if (!allDeals.length) { allDeals = first; currentOffset = first.length; hasMore = false; }
       _renderIfHome(first);
@@ -8808,12 +8901,12 @@
       // Threads (cada página esperaba a la anterior) y la home se quedaba a medio
       // llenar mientras tanto. Los offsets son conocidos de antemano, así que no
       // hace falta esperar a una para pedir la siguiente.
-      const _PAGE = 500, _MAX = 2000;
+      const _PAGE = 500, _MAX = 4000;
       if (first.length === FIRST) {
         const offsets = [];
         for (let o = first.length; o < _MAX; o += _PAGE) offsets.push(o);
         const paginas = await Promise.all(offsets.map(o =>
-          fetch(`${API_URL}?limit=${_PAGE}&offset=${o}`)
+          fetch(`${API_URL}?limit=${_PAGE}&offset=${o}&estado=vivas`)
             .then(r => r.ok ? r.json() : [])
             .catch(() => [])
         ));

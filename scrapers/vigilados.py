@@ -179,6 +179,20 @@ LISTA = [
 _NO = re.compile(r"funda|correa|protector|reacondicionad|carcasa|\bcable\b|soporte|recambio|"
                  r"cristal templado|estuche para", re.I)
 _RX = [(slug, re.compile(rx, re.I)) for slug, _n, _c, rx in LISTA]
+_NOMBRES = {slug: n for slug, n, _c, _rx in LISTA}
+_PATRONES = {slug: rx for slug, _n, _c, rx in LISTA}
+
+# Packs con juego o suscripción (9-dic-2026): MediaMarkt vende «Switch 2 + Sports Resort +
+# 3 meses NSO» al mismo precio que la consola sola y salía uno u otro según el día, mientras
+# Amazon vigilaba la consola sola (y Carrefour, por el EAN aprendido, el pack de la Lite con
+# Tomodachi Life). Cada tienda tiene que vigilar EL MISMO producto: los packs, fuera.
+_PACK = re.compile(r"\+\s*(?:juego|\d+\s*(?:meses|d[ií]as)|suscr|nso\b|tomodachi|mario|pok[eé]mon|elden|zelda)|"
+                   r"\bjuego\b|game ?key|suscripci[oó]n|suscr\.|\b\d+\s*(?:meses|d[ií]as)\b.{0,12}\b(?:nso|online)\b|"
+                   r"\bpack\b|\bbundle\b", re.I)
+
+
+def _es_pack(titulo: str, slug: str) -> bool:
+    return bool(_PACK.search(titulo or "")) and not _PACK.search(_NOMBRES.get(slug, ""))
 
 
 def _init(con):
@@ -237,6 +251,8 @@ def registrar_mediamarkt(raw: list) -> int:
         for slug, rx in _RX:
             if not rx.search(titulo):
                 continue
+            if _es_pack(titulo, slug):
+                break
             p = _precio(item)
             if p <= 0:
                 break
@@ -268,6 +284,8 @@ def registrar_tiendas(vig: dict) -> int:
     """vig = {(slug, tienda): (precio, url, titulo, imagen)} → una fila por producto/tienda/día."""
     por_tienda: dict = {}
     for (slug, tienda), v in vig.items():
+        if _es_pack(v[2], slug):
+            continue
         por_tienda.setdefault(tienda, {})[slug] = v
     total = 0
     for tienda, mejor in por_tienda.items():
@@ -294,7 +312,7 @@ def registrar_por_ean(raw: list, tienda: str) -> int:
     mejor = {}
     for item in raw or []:
         slug = idx.get(_ean(item))
-        if not slug:
+        if not slug or _es_pack(item.get("name") or "", slug):
             continue
         p = _precio(item)
         if p <= 0:
@@ -334,7 +352,35 @@ def _palabras(nombre: str) -> list:
     return [w for w in re.findall(r"[a-z0-9áéíóúñ+]+", n) if len(w) >= 2 and w not in _GENERICAS]
 
 
-def _coincide(nombre: str, titulo_amazon: str, por_ean: bool = False) -> bool:
+_UNIDAD = re.compile(r"^\d+(?:gb|tb|mb|mah|mm|cm|hz|w|v|ml|kg|bar|pa|ghz|mhz|mp|fps|rpm|ppp|dpi|lm|nits|l)$")
+
+
+def _codigos(texto: str) -> set:
+    """Códigos de modelo («9675cc», «ec685», «bn750eu», «exam440»): letras y ≥3 cifras."""
+    t = re.sub(r"\\.", " ", (texto or "").lower())
+    return {w for w in re.findall(r"[a-z0-9]+", t)
+            if len(w) >= 4 and re.search(r"[a-z]", w) and len(re.findall(r"\d", w)) >= 3 and not _UNIDAD.match(w)}
+
+
+def _numeros_modelo(nombre: str) -> list:
+    """[(palabra anterior, número)] que forman parte del modelo («Switch 2», «iPhone 17»,
+    «S26», «Watch8»). Sin las cifras de especificación («144 Hz», «1200 W»)."""
+    n = re.sub(r"\([^)]*\)", " ", nombre.lower())
+    n = re.sub(r"\b\d+\s*(?:hz|w|mah|bar|pa|l|ml|gb|tb)\b", " ", n)
+    palabras = re.findall(r"[a-z0-9]+", n)
+    return [(palabras[i - 1] if i else "", w) for i, w in enumerate(palabras)
+            if re.search(r"\d", w) and w not in ("5g", "4g") and not _codigos(w)]
+
+
+def _mismo_codigo(a: str, b: str) -> bool:
+    """9675cc ≠ 9517s (otro modelo); hx9911 ≈ hx9913 y bn750 ≈ bn750eu (color/versión)."""
+    if a.startswith(b) or b.startswith(a):
+        return True
+    comun = len(os.path.commonprefix([a, b]))
+    return comun >= min(len(a), len(b)) - 1
+
+
+def _coincide(nombre: str, titulo_amazon: str, por_ean: bool = False, patron: str = "") -> bool:
     """Buscando por nombre: TODAS las palabras del nombre en el título de Amazon.
     Buscando por EAN el resultado ya es ese producto: basta con 2 palabras (el precio
     se comprueba aparte), porque Amazon escribe "LG OLED65C54LA" y no "OLED C5 65"."""
@@ -358,10 +404,45 @@ def _coincide(nombre: str, titulo_amazon: str, por_ean: bool = False) -> bool:
     extra = set(re.findall(r"[a-z0-9+]+", t[:60])) & _VARIANTES
     if extra - set(_palabras(nombre)):
         return False
-    if re.search(r"[a-z0-9]\+", t[:60]) and "+" not in nombre:       # "Note 15 Pro+", "S26+"
+    if re.search(r"[a-z0-9]\+(?!\s?\d)", t[:60]) and "+" not in nombre:       # "Note 15 Pro+", "S26+" (no «4+128GB»)
+        return False
+    # ── Que sea EL MISMO producto (9-dic-2026: la «Switch 2» de Amazon era la Switch 1, y
+    # los dos Galaxy Watch8 de 44 mm eran el de 40 mm Bluetooth) ──
+    if _PACK.search(titulo_amazon) and not _PACK.search(nombre):
+        return False
+    t_junto = re.sub(r"\s+", "", t)
+    for antes, w in _numeros_modelo(nombre):
+        # Las cifras solas, sueltas («Switch 2») o pegadas a su palabra («Ultra2»); con letras
+        # pueden ir dentro de un código («OLED55C64LA» → c6)
+        suelto = re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", t)
+        if not suelto and (antes + w) not in t_junto and not ((re.search(r"[a-z]", w) or len(w) >= 3) and w in t_junto):
+            return False
+    nl = nombre.lower()
+    mm_n = set(re.findall(r"(\d+)\s?mm", nl))
+    mm_t = set(re.findall(r"(\d+)\s?mm", t))
+    if mm_n and mm_t and not mm_n & mm_t:
+        return False
+    movil = r"\blte\b|\b4g\b|cellular|e-?sim"
+    if re.search(r"\blte\b|\b4g\b", nl) and not re.search(movil, t):
+        return False
+    if re.search(r"\bbt\b", nl) and re.search(movil, t):
+        return False
+    # Código de modelo: si los dos lo dicen, tiene que ser el mismo (Braun 9675CC ≠ 9517s)
+    cp, ct = _codigos(patron), _codigos(t)
+    if cp and ct and not any(_mismo_codigo(a, b) for a in cp for b in ct):
         return False
     hay = [w for w in pal if re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", t)]
     return bool(pal) and (len(hay) >= min(2, len(pal)) if por_ean else len(hay) == len(pal))
+
+
+def _referencias(con) -> dict:
+    """{slug: mediana de lo que cuesta en las demás tiendas (7 días)}. La mediana y no el
+    mínimo: un marketplace barato abría la puerta a otro modelo en Amazon."""
+    precios: dict = {}
+    for s, p in con.execute("SELECT slug, precio FROM vigilados_precios WHERE tienda != 'Amazon' "
+                            "AND tienda NOT LIKE '%·%' AND fecha >= date('now','-7 days')"):
+        precios.setdefault(s, []).append(p)
+    return {s: sorted(v)[len(v) // 2] for s, v in precios.items() if v}
 
 
 def _init_asin(con):
@@ -393,9 +474,7 @@ async def vigilar_amazon(context, extraer_precios, max_por_ciclo: int = 10) -> i
         asins = {s: a for s, a in con.execute("SELECT slug, asin FROM vigilados_asin")}
         hechos = {s for (s,) in con.execute(
             "SELECT slug FROM vigilados_precios WHERE tienda='Amazon' AND fecha=?", (hoy,))}
-        ref_mm = {s: p for s, p in con.execute(
-            "SELECT slug, MIN(precio) FROM vigilados_precios WHERE tienda!='Amazon' "
-            "AND fecha >= date('now','-7 days') GROUP BY slug")}
+        ref_mm = _referencias(con)
         eans = {}
         for s, e in con.execute("SELECT slug, ean FROM vigilados_ean"):
             eans.setdefault(s, e)
@@ -425,12 +504,12 @@ async def vigilar_amazon(context, extraer_precios, max_por_ciclo: int = 10) -> i
                         for card in (await _tarjetas(page, "https://www.amazon.es/s?k=" + _up.quote(q)))[:3 if por_ean else 6]:
                             a = await card.get_attribute("data-asin") or ""
                             tit = await _titulo_tarjeta(card)
-                            if len(a) != 10 or not _coincide(nombres[slug], tit, por_ean):
+                            if len(a) != 10 or not _coincide(nombres[slug], tit, por_ean, _PATRONES.get(slug, "")):
                                 continue
                             p, _ = await extraer_precios(card)
                             ref = ref_mm.get(slug)
-                            if p <= 0 or (ref and not (0.6 * ref <= p <= 1.4 * ref)):
-                                continue        # otro tamaño/capacidad, o un accesorio
+                            if p <= 0 or (ref and not (0.7 * ref <= p <= 1.35 * ref)):
+                                continue        # otro modelo, otra capacidad o un accesorio
                             asin_ok, tit_ok = a, tit
                             precios[slug] = (p, f"https://www.amazon.es/dp/{a}?tag=flipazo-21", tit[:200], "")
                             break

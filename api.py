@@ -1895,7 +1895,8 @@ def get_count():
         total = con.execute("SELECT COUNT(*) FROM deals_publicados").fetchone()[0]
         historico = total
         desde = con.execute("SELECT MIN(publicado_en) FROM deals_publicados").fetchone()[0] or ""
-    return {"total": total, "historico": historico, "desde": desde[:10]}
+        vivas = con.execute("SELECT COUNT(*) FROM deals_publicados WHERE COALESCE(expirado,0) = 0").fetchone()[0]
+    return {"total": total, "historico": historico, "vivas": vivas, "desde": desde[:10]}
 
 
 # ── Escaparate de Navidad: juguetes y videojuegos para regalar ─────────────────
