@@ -136,6 +136,8 @@ discovery/               ← scoring.py + emotional_layer.py (hooks con Haiku)
 
 **Métricas (7-dic-2026):** todo clic hacia fuera pasa por `/r/…` o por el beacon de `fz-metricas.js` (incluido en todas las páginas: `<script src="/fz-metricas.js" defer>`) con `tipo`, `lugar` (`data-lugar` del contenedor o su id), `origen` de la visita y `sesion`. Persona/bot/prueba se decide al LEER (`Clasificador`): admin con sesión abierta o IP de `ips_test` (se anota sola al abrir el panel) = prueba. Cada enlace de afiliado lleva etiqueta (`link_builder.etiquetar` = `FZ.etiquetar`): AWIN `clickref/2/3`, TD `epi/epi2`; Amazon solo por tag de canal (`AMAZON_TAGS_CANAL`, tags creados en su panel). Ventas: AWIN por API cada 3 h (`conversiones`); TD necesita token de informes; Amazon no tiene API. **Al añadir una página nueva: incluir `fz-metricas.js`; un bloque nuevo con enlaces: darle `data-lugar`.**
 
+**Logos de tienda (prueba desde el 9-dic-2026):** la pastilla de la esquina de cada tarjeta lleva el logo en lugar del nombre. Son máscaras de un solo color en `logos/` (las genera `scripts/logos_tiendas.py` desde la carpeta «Logos Tiendas»; el color lo pone el CSS) y el mapa `_LOGOS_TIENDA` en index.html. **Para volver al texto: `_LOGOS_TIENDA_ON = false`.** Tienda sin logo = texto como antes.
+
 **index.html:** `USE_MOCK` activo solo en `file://` o localhost. `PAGE_SIZE = 24`. Categorías asignadas client-side por regex. `pollNew()` cada 5 min. IntersectionObserver en `#js-sentinel`.
 
 **Afiliados (`affiliate/link_builder.py`):**

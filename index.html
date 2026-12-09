@@ -1237,6 +1237,16 @@
       backdrop-filter: blur(4px);
       pointer-events: none;
     }
+    /* Logo de la tienda en lugar del nombre (ver _LOGOS_TIENDA) */
+    .deal__badge--logo { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; }
+    .logo-tienda {
+      display: block; width: calc(var(--w) * var(--k, 1) * 1px); height: calc(var(--h) * var(--k, 1) * 1px);
+      background: var(--ink);
+      -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
+    }
+    [data-theme="dark"] .deal__badge--logo .logo-tienda { background: #E5E7EB; }
+    .deals-grid--mosaic .deal__badge--logo { height: 20px; padding: 0 7px; --k: .8; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .deal__badge--garaje {
       background: var(--brand);
       color: #fff;
@@ -4829,7 +4839,10 @@
     const hotClass   = isChollazo ? " deal--hot deal--chollazo" : (isHot ? " deal--hot" : "");
     // El badge de la esquina siempre muestra el nombre de la tienda (los sellos
     // "CHOLLAZO/DESTACADO" tapaban de dónde venía el deal).
-    const overlayBadge = `<span class="deal__badge ${badgeClass}">${badgeLabel}</span>`;
+    const _logo = isReventa ? "" : _logoTienda(d.tienda || "");
+    const overlayBadge = _logo
+      ? `<span class="deal__badge deal__badge--logo" title="${esc(_storeLabel(badgeLabel))}">${_logo}<span class="sr-only">${esc(_storeLabel(badgeLabel))}</span></span>`
+      : `<span class="deal__badge ${badgeClass}">${badgeLabel}</span>`;
 
     const imgHtml = `<div class="deal__image-wrap">
            ${overlayBadge}
@@ -4939,7 +4952,7 @@
       <article class="deal${hotClass}${isExpired ? ' deal--expirado' : ''}">
         ${imgHtml}
         ${tagsHtml}
-        <p class="deal__store">${d.tienda || ""}</p>
+        <p class="deal__store">${esc(_storeLabel(d.tienda || ""))}</p>
         ${titleBlock}
         ${socialHtml}
         <div class="deal__pricing">
@@ -6474,6 +6487,30 @@
     "Eureka Electrodomésticos": "Eureka",
   };
   function _storeLabel(s) { return _STORE_LABELS[s] || s; }
+
+  // Logos de tienda en la esquina de la tarjeta (prueba del 9-dic-2026). Todos en un
+  // solo color: son máscaras PNG (/logos/, sacadas de "Logos Tiendas" con el dibujo de
+  // cada marca, sin su fondo) y la tinta la pone el CSS, así que en oscuro salen claros.
+  // Mismo "peso" visual: área parecida, los anchos más bajos y los cuadrados más altos.
+  // [archivo, ancho/alto, ajuste]. Para volver al nombre en texto: _LOGOS_TIENDA_ON = false.
+  const _LOGOS_TIENDA_ON = true;
+  const _LOGOS_TIENDA = {
+    "Adidas": ["adidas", 1.69],
+    "Amazon": ["amazon", 3.31],
+    "Desigual": ["desigual", 4.27],
+    "Esdemarca": ["esdemarca", 2.48, 0.78],
+    "Foot Locker": ["footlocker", 6.98, 0.95],
+    "ElCorteIngles": ["elcorteingles", 1.78],
+    "MediaMarkt": ["mediamarkt", 7.45],
+    "Padel Market": ["padelmarket", 3.92],
+    "Decathlon": ["decathlon", 7.14]
+  };
+  function _logoTienda(t) {
+    const l = _LOGOS_TIENDA_ON && _LOGOS_TIENDA[t];
+    if (!l) return "";
+    const h = Math.min(16, Math.max(10, Math.sqrt(640 / l[1]))) * (l[2] || 1);
+    return `<i class="logo-tienda" style="--w:${(h * l[1]).toFixed(1)};--h:${h.toFixed(1)};--logo:url(/logos/${l[0]}.png)" aria-hidden="true"></i>`;
+  }
   function _allStores() {
     const s = new Set(_KNOWN_STORES);
     _poolDeals().forEach(d => d.tienda && s.add(d.tienda));
@@ -7747,7 +7784,7 @@
   // la API); mientras no haya 4 así, la fila se llama "Precios vigilados".
   var _vigData = null, _vigPidiendo = false;
   function _vigCargar() {
-    if (_vigData || _vigPidiendo || USE_MOCK) return;
+    if (_vigData || _vigPidiendo || USE_MOCK || !_VIG_EN_EXPLORAR) return;
     _vigPidiendo = true;
     fetch(API_BASE + "/api/vigilados")
       .then(r => r.ok ? r.json() : [])
@@ -7765,7 +7802,11 @@
         ${v.en_minimo ? `<span class="deal__tag deal__tag--rebajado" style="margin-top:4px;align-self:flex-start">📉 En su mínimo</span>` : ""}
       </div></a></div>`;
   }
+  // Oculta en Explorar desde el 9-dic-2026 (el usuario: "por ahora no aporta mucho").
+  // Las páginas /precio siguen vivas. Para volver a enseñarla: true.
+  const _VIG_EN_EXPLORAR = false;
   function _vigFilaHtml() {
+    if (!_VIG_EN_EXPLORAR) return "";
     if (!_vigData || !_vigData.length) return "";
     const enMin = _vigData.filter(v => v.en_minimo);
     let lista, titulo, sub;
