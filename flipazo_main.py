@@ -1001,6 +1001,13 @@ async def _buscar_precio_amazon_mas_barato(
     return None
 
 
+# "NN %" que es un descuento: no el "85 % reclamado/vendido" de las ofertas flash
+_PCT_DEALS_RE = re.compile(r'(\d+)\s*%(?!\s*(?:reclamad|vendid|comprad))', re.I)
+# Líneas del texto de una tarjeta que son precio o reclamo, nunca el nombre del producto
+_ETIQUETA_PRECIO_RE = re.compile(
+    r'€|%|^(?:precio|oferta|ahorra|antes|desde|termina|env[ií]o|prime|cup[oó]n|m[aá]s vendido)\b', re.I)
+
+
 async def _extraer_de_deals(page: Page, vistos: set) -> list[Producto]:
     """
     Extrae productos de la página /deals de Amazon.
@@ -1019,7 +1026,10 @@ async def _extraer_de_deals(page: Page, vistos: set) -> list[Producto]:
                 continue
 
             texto = await card.inner_text()
-            match_desc = re.search(r'(\d+)\s*%', texto)
+            # El primer "NN %" no siempre es el descuento: en las ofertas flash Amazon
+            # pone "85 % reclamado" (lo ya vendido). Así salió un 379 € → 249,79 € como
+            # −85 % (9-dic-2026), cuando era un −34 %.
+            match_desc = _PCT_DEALS_RE.search(texto)
             if not match_desc:
                 continue
             descuento = int(match_desc.group(1))
@@ -1036,8 +1046,6 @@ async def _extraer_de_deals(page: Page, vistos: set) -> list[Producto]:
             if not precios:
                 continue
             precio_actual = float(precios[0].replace(',', '.'))
-            if not _precio_aceptable(precio_actual, descuento):
-                continue
             precio_badge = round(precio_actual / (1 - descuento / 100), 2)
             if len(precios) > 1:
                 precio_ext = float(precios[1].replace(',', '.'))
@@ -1045,10 +1053,21 @@ async def _extraer_de_deals(page: Page, vistos: set) -> list[Producto]:
                 precio_original = precio_ext if precio_ext <= precio_badge * 1.5 else precio_badge
             else:
                 precio_original = precio_badge
+            # Con dos precios, manda el descuento que sale de ellos si el porcentaje
+            # leído no cuadra (más de 5 puntos de diferencia)
+            if precio_original > precio_actual:
+                real = round((1 - precio_actual / precio_original) * 100)
+                if abs(real - descuento) > 5:
+                    descuento = real
+            if not _precio_aceptable(precio_actual, descuento):
+                continue
 
-            # Título desde primer texto largo del elemento
+            # Título: la primera línea larga que NO sea una etiqueta de precio. Amazon
+            # mete "Precio de la oferta: 249,79 €" (texto de accesibilidad) antes del
+            # nombre, y se publicaron 6 ofertas con eso por título (nov-dic 2026).
             titulo = next(
-                (t.strip() for t in texto.split('\n') if len(t.strip()) > 20),
+                (t.strip() for t in texto.split('\n')
+                 if len(t.strip()) > 20 and not _ETIQUETA_PRECIO_RE.search(t.strip())),
                 ""
             )
             if not titulo or not _es_producto_valido(titulo, descuento, precio=precio_actual):

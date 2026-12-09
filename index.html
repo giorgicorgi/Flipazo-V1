@@ -3754,6 +3754,10 @@
        oro y deporte verde. La etiqueta de arriba dice de qué categoría es cada tarjeta. */
     .bf--nav .bf__tile--azul  { background: linear-gradient(160deg, #2563EB 0%, #1E40AF 100%); }
     .bf--nav .bf__tile--verde { background: linear-gradient(160deg, #0E9F6E 0%, #0B6B4B 100%); }
+    /* Amazon (9-dic-2026): la tienda que más convierte tiene su propia tarjeta */
+    .bf--nav .bf__tile--amz { background: linear-gradient(160deg, #232F3E 0%, #131A22 100%); }
+    .bf--nav .bf__tile--amz .nav__cat { background: rgba(255,153,0,.2); color: #FFB547; }
+    .bf--nav .bf__tile--amz .bf__upto { background: #FF9900; color: #131A22; }
     .nav__cat {
       align-self: flex-start; font: 800 11px/1 var(--sans); letter-spacing: .07em; text-transform: uppercase;
       background: rgba(255,255,255,.18); padding: 5px 9px; border-radius: 999px; margin-bottom: 8px;
@@ -8283,6 +8287,29 @@
       : `<div class="bf__grid">${salida.map(_bfThumb).join("")}</div>`;
     return abre + deco + cat + head + cuerpo + mas + `</div>`;
   }
+  // Regalos de Amazon de las cuatro categorías, alternando categoría (si no, serían
+  // seis auriculares) y de 15 € para arriba: una selección, no lo más barato.
+  function _navAmazon(usados) {
+    const porCat = _NAV_CATS.map(c => _bfOrdenar(_navCache[c] || [])
+      .filter(d => d.tienda === "Amazon" && !usados.has(d.id) && (d.precio_actual || 0) >= 15));
+    const out = [], vistos = new Set();
+    for (let r = 0; out.length < 24 && porCat.some(l => l.length > r); r++)
+      for (const l of porCat) {
+        const d = l[r];
+        if (d && !vistos.has(d.id)) { vistos.add(d.id); out.push(d); }
+      }
+    return out;
+  }
+  function _navTileAmazon(tam, salida, maxPct, i) {
+    const go = `_navVerTodo('__amazon')`;
+    return `<div class="bf__tile bf__tile--amz nav--${tam}" style="--i:${i}" data-tema="nav_amazon" data-lugar="navidad-amazon">
+      ${tam === "alto" ? `<span class="nav__deco" aria-hidden="true">🎁</span>` : ""}
+      <span class="nav__cat"><i aria-hidden="true">📦</i> Amazon</span>
+      <a class="bf__head" href="#" onclick="event.preventDefault();${go}"><h3 class="bf__h">Regalos en Amazon</h3><span class="bf__upto">hasta −${maxPct}%</span></a>
+      <div class="bf__grid">${salida.map(_bfThumb).join("")}</div>
+      <a class="bf__more" href="#" onclick="event.preventDefault();${go}">Ver todo ›</a></div>`;
+  }
+
   var _NAV_PESTANAS = {
     juguetes: {
       eyebrow: "Juguetes para regalar", go: "mhomeCat('juguetes')", cta: "Ver todos los juguetes",
@@ -8389,6 +8416,9 @@
     if (temaId === "__todo") {
       t = { h: "Todos los regalos", test: () => true };
       pool = _NAV_CATS.reduce((a, c) => a.concat(_navCache[c] || []), []);
+    } else if (temaId === "__amazon") {
+      t = { h: "Regalos en Amazon", test: d => d.tienda === "Amazon" };
+      pool = _NAV_CATS.reduce((a, c) => a.concat(_navCache[c] || []), []);
     } else {
       const cat = _NAV_CATS.find(c => _NAV_PESTANAS[c].temas.some(x => x.id === temaId));
       if (!cat) return;
@@ -8469,6 +8499,17 @@
       <button class="bf__cta" type="button" onclick="_navVerTodo('__todo')">Ver todos los regalos <span aria-hidden="true">→</span></button>
     </div>`];
 
+    // Amazon, la primera tras la grande: una columna entera (6 productos) o media (4)
+    let celdasAmz = 0;
+    const amz = _navAmazon(usados);
+    if (amz.length >= 4) {
+      const tam = amz.length >= 6 ? "alto" : "std";
+      const salida = amz.slice(0, _NAV_NECESITA[tam]);
+      salida.forEach(d => usados.add(d.id));
+      _navPools.nav_amazon = { cola: amz.filter(d => !salida.includes(d)).concat(salida), ptr: 0 };
+      tiles.push(_navTileAmazon(tam, salida, Math.max(...amz.map(d => d.descuento_pct || 0)), i++));
+      celdasAmz = _NAV_CELDAS[tam];
+    }
     // Temas de cada categoría con al menos 4 productos, alternando categorías; cada
     // uno toma el tamaño que le toca en el mosaico (o uno menor si no le llegan productos)
     const cand = {};
@@ -8476,7 +8517,7 @@
       cand[c] = _NAV_PESTANAS[c].temas.map(t => ({ c, t, pool: orden[c].filter(t.test) }))
         .filter(x => x.pool.length >= 4).slice(0, _NAV_POR_CAT);
     }
-    let k = 0, celdas = 0;
+    let k = celdasAmz ? 1 : 0, celdas = celdasAmz;
     for (let r = 0; r < _NAV_POR_CAT; r++) {
       for (const c of _NAV_CATS) {
         const x = cand[c][r];
