@@ -186,8 +186,10 @@ _PATRONES = {slug: rx for slug, _n, _c, rx in LISTA}
 # 3 meses NSO» al mismo precio que la consola sola y salía uno u otro según el día, mientras
 # Amazon vigilaba la consola sola (y Carrefour, por el EAN aprendido, el pack de la Lite con
 # Tomodachi Life). Cada tienda tiene que vigilar EL MISMO producto: los packs, fuera.
+# Ojo: «juego» suelto o «Game Key Card» NO son pack: es el formato del propio juego (Pokopia,
+# Metroid). El pack se reconoce por el «+ Juego», «+ 3 meses NSO», «con … 30 días NSO».
 _PACK = re.compile(r"\+\s*(?:juego|\d+\s*(?:meses|d[ií]as)|suscr|nso\b|tomodachi|mario|pok[eé]mon|elden|zelda)|"
-                   r"\bjuego\b|game ?key|suscripci[oó]n|suscr\.|\b\d+\s*(?:meses|d[ií]as)\b.{0,12}\b(?:nso|online)\b|"
+                   r"suscripci[oó]n|suscr\.|\b\d+\s*(?:meses|d[ií]as)\b.{0,12}\b(?:nso|online)\b|"
                    r"\bpack\b|\bbundle\b", re.I)
 
 
