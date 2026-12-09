@@ -1246,16 +1246,24 @@ def _indexnow_precios() -> None:
 
 
 def _revision_precio_de_siempre() -> None:
-    """Una vez al día: expira lo que ya no es rebaja según nuestro historial (lleva 30
-    días al mismo precio y nunca estuvo al «antes»). Ver scrapers/veredicto.py."""
+    """Una vez al día, ¿sigue siendo rebaja? Cada oferta tiene un solo juez (scrapers/veredicto.py):
+      · «antes» que anuncia la TIENDA (Padel Market, Foot Locker, MediaMarkt, Desigual,
+        Esdemarca…) → la tienda: si su feed de hoy ya no la rebaja ≥40 %, expira.
+      · «antes» calculado por NOSOTROS (Decathlon, ToysRus, modo histórico) → la regla de
+        los 30 días con nuestro historial.
+    Si la tienda dice que es oferta, es oferta, diga lo que diga nuestro historial (9-dic-2026)."""
     global _ultima_revision_30d
     if time.time() - _ultima_revision_30d < 20 * 3600:
         return
     _ultima_revision_30d = time.time()
-    from scrapers.veredicto import revisar_precio_de_siempre
+    from scrapers.veredicto import revisar_precio_de_siempre, revisar_rebaja_de_tienda
     with _get_db() as con:
+        r = revisar_rebaja_de_tienda(con)
+        print(f"🏷️  Revisión de la tienda: {r['revisadas']} vivas con «antes» de la tienda, {r['encontradas']} en su feed "
+              f"de hoy, {r['expiradas']} que la tienda ya no rebaja {r['por_tienda'] or ''}, "
+              f"«antes» actualizado en {r['antes_corregido']}")
         r = revisar_precio_de_siempre(con)
-    print(f"🗓️  Revisión de los 30 días: {r['revisadas']} vivas, {r['expiradas']} ya no eran rebaja "
+    print(f"🗓️  Revisión de los 30 días («antes» nuestro): {r['revisadas']} vivas, {r['expiradas']} ya no eran rebaja "
           f"{r['por_tienda'] or ''}")
 
 
