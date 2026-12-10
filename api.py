@@ -1657,6 +1657,45 @@ def health():
     return {"status": "ok", "ts": datetime.now(timezone.utc).isoformat()}
 
 
+# Columnas de una oferta tal como las sirve /api/deals (las usa también /api/deals/del-dia).
+_DEAL_COLUMNAS = """
+            rowid,
+            deal_id         AS id,
+            titulo,
+            tienda,
+            tipo,
+            precio          AS precio_actual,
+            precio_original,
+            descuento_pct,
+            imagen_url,
+            url_afiliado    AS url_affiliate,
+            precio_wallapop,
+            beneficio_neto,
+            razonamiento,
+            COALESCE(votes_up,       0) AS votes_up,
+            COALESCE(votes_down,     0) AS votes_down,
+            COALESCE(categoria,     '') AS categoria,
+            COALESCE(pros,        '[]') AS pros,
+            COALESCE(contras,     '[]') AS contras,
+            COALESCE(flags_expirado, 0) AS flags_expirado,
+            COALESCE(expirado,       0) AS expirado,
+            COALESCE(deal_score,     0) AS deal_score,
+            COALESCE(hook,          '') AS hook,
+            COALESCE(social_context,'') AS social_context,
+            COALESCE(emotional_tags,'[]') AS emotional_tags,
+            COALESCE(stock_qty,      0) AS stock_qty,
+            COALESCE(pocas_unidades,'') AS pocas_unidades,
+            COALESCE(tallas,        '') AS tallas,
+            precio_actualizado_en,
+            precio_publicado,
+            precio_verificado,
+            precio_verificado_en,
+            COALESCE(mas_rebajado,   0) AS mas_rebajado,
+            publicado_en    AS timestamp,
+            (SELECT COUNT(*) FROM deal_comments WHERE deal_id = deals_publicados.deal_id) AS comment_count
+"""
+
+
 @app.get("/api/deals")
 def get_deals(
     limit:     int = Query(default=50, ge=1, le=500),
@@ -1693,41 +1732,7 @@ def get_deals(
 
     sql = f"""
         SELECT
-            rowid,
-            deal_id         AS id,
-            titulo,
-            tienda,
-            tipo,
-            precio          AS precio_actual,
-            precio_original,
-            descuento_pct,
-            imagen_url,
-            url_afiliado    AS url_affiliate,
-            precio_wallapop,
-            beneficio_neto,
-            razonamiento,
-            COALESCE(votes_up,       0) AS votes_up,
-            COALESCE(votes_down,     0) AS votes_down,
-            COALESCE(categoria,     '') AS categoria,
-            COALESCE(pros,        '[]') AS pros,
-            COALESCE(contras,     '[]') AS contras,
-            COALESCE(flags_expirado, 0) AS flags_expirado,
-            COALESCE(expirado,       0) AS expirado,
-            COALESCE(deal_score,     0) AS deal_score,
-            COALESCE(hook,          '') AS hook,
-            COALESCE(social_context,'') AS social_context,
-            COALESCE(emotional_tags,'[]') AS emotional_tags,
-            COALESCE(stock_qty,      0) AS stock_qty,
-            COALESCE(pocas_unidades,'') AS pocas_unidades,
-            COALESCE(tallas,        '') AS tallas,
-            precio_actualizado_en,
-            precio_publicado,
-            precio_verificado,
-            precio_verificado_en,
-            COALESCE(mas_rebajado,   0) AS mas_rebajado,
-            publicado_en    AS timestamp,
-            (SELECT COUNT(*) FROM deal_comments WHERE deal_id = deals_publicados.deal_id) AS comment_count
-        FROM deals_publicados
+{_DEAL_COLUMNAS}        FROM deals_publicados
         {where_sql}
         ORDER BY publicado_en DESC
         LIMIT ? OFFSET ?
@@ -2100,6 +2105,112 @@ def _verificar_navidad() -> dict:
     if filas:
         print(f"🫀 Prueba de vida: {len(filas)} ofertas en {time.time() - t0:.0f} s — {cuenta}")
     return cuenta
+
+
+# ── Oferta del día (10-dic-2026) ──────────────────────────────────────────────
+# Antes la elegía cada navegador entre lo que tuviera cargado: la de MAYOR DESCUENTO de
+# las últimas 24 h, sin mirar nada más. Salía un maletín para armas largas de caza
+# (−60 %) por delante de unos Sony WH-CH720N. Ahora aquí se ordenan por ATRACTIVO las
+# ofertas vivas y confirmadas, y el navegador sortea una entre las primeras: sigue siendo
+# una por navegador y día (index.html, getDealOfDay).
+_DIA_TOP = 24                      # candidatas que se mandan (el navegador sortea entre las 8 primeras)
+_DIA_TOPE_TIENDA = 4               # variedad: que Foot Locker no llene la lista con tallas sueltas
+_DIA_TIENDAS_NO = {"Esdemarca", "Desigual"}     # outlet permanente: no aportan a la portada
+_DIA_PRECIO_MIN = 25.0
+# Nichos que casi nadie compra y productos que no se lucen como destacado
+_DIA_NICHO = _re.compile(
+    r"\barmas?\b|rifle|escopeta|carabina|\bcaza\b|tiro deportivo|munici[oó]n|solognac|"
+    r"\bpesca\b|caperlan|\bcarretes?\b|señuelo|equitaci[oó]n|fouganza|"
+    r"\b(?:body|bodies|pelele|ranita|patucos?|babero|primera puesta)\b|"
+    r"\bbeb[eé]s?\b.{0,40}(?:camiseta|pantal|vestido|chaqueta|pijama|conjunto|legging|sudadera|jersey)|"
+    r"(?:camiseta|pantal|vestido|chaqueta|pijama|conjunto|legging|sudadera|jersey).{0,40}\bbeb[eé]s?\b|"
+    r"(?:recambios?|repuestos?)\s+(?:para|compatibles?|de)\b|^(?:\w+\s+){0,2}(?:recambios?|repuestos?)\b|"
+    r"filtros? de|cartucho|t[oó]ner|\btinta\b|neum[aá]tico|aceite (?:de )?motor|bater[ií]a de coche|"
+    r"bolsas? de aspirador|pienso|arena para|hal[oó]gena|bombilla|kit de uni[oó]n|adaptador|\bcable\b|"
+    r"\bfunda\b|protector de pantalla|carcasa|tornill|abrazadera|manguera|\bpieza\b|accesorios? (?:para|de)|"
+    r"incontinencia|pa[ñn]al|compresas|ortop[eé]d|preservativ|lubricante", _re.I)
+_dia_cache = {"ts": 0.0, "datos": None, "pesos_ts": 0.0, "pesos": {}}
+
+
+def _dia_pesos_categoria() -> dict:
+    """Peso de cada categoría según los clics de PERSONAS a ofertas en 30 días (sin bots,
+    sin el panel ni las IP de prueba). 1 la más pulsada; 0,4 una sin clics. La raíz suaviza:
+    con 62 clics a tecnología y 2 a juguetes, juguetes queda en 0,5 y no en 0,03."""
+    if _dia_cache["pesos"] and time.time() - _dia_cache["pesos_ts"] < 6 * 3600:
+        return _dia_cache["pesos"]
+    desde = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    cuenta: dict = {}
+    with _get_db() as con:
+        try:
+            ips_test = {r[0] for r in con.execute("SELECT ip FROM ips_test")}
+        except sqlite3.OperationalError:
+            ips_test = set()
+        for ip, ua, admin, cat in con.execute(
+                "SELECT c.ip, c.user_agent, c.admin, d.categoria FROM clicks c "
+                "JOIN deals_publicados d ON d.deal_id = c.deal_id WHERE c.ts >= ?", (desde,)):
+            if admin or ip in ips_test or _es_bot(ip, ua):
+                continue
+            cuenta[cat or ""] = cuenta.get(cat or "", 0) + 1
+    mx = max(cuenta.values()) if cuenta else 0
+    pesos = {c: 0.4 + 0.6 * (n / mx) ** 0.5 for c, n in cuenta.items()} if mx else {}
+    _dia_cache.update(pesos=pesos, pesos_ts=time.time())
+    return pesos
+
+
+def _dia_atractivo(r, pesos: dict) -> float:
+    """Nota del pipeline + descuento + ahorro en € (con tope: una tele de 5.000 € no debe
+    ganar solo por ahorrar mucho), todo por el peso de su categoría."""
+    import math
+    ahorro = max(0.0, (r["precio_original"] or 0) - (r["precio"] or 0))
+    base = (r["deal_score"] or 0) + 0.4 * (r["descuento_pct"] or 0) + 6 * math.log2(1 + min(ahorro, 150) / 20)
+    return pesos.get(r["categoria"] or "", 0.4) * base
+
+
+def _dia_familia(titulo: str) -> str:
+    """Mismo modelo en otra talla o color = la misma candidata."""
+    t = _re.sub(r"\s*-\s*(?:talla|negro|blanco|gris|rojo|azul|verde|rosa|beige|marr[oó]n|morado|"
+                r"amarillo|naranja|p[uú]rpura).*$", "", (titulo or "").lower())
+    return " ".join(t.split()[:4])
+
+
+@app.get("/api/deals/del-dia")
+def get_deals_del_dia():
+    """Candidatas a «Oferta del día», de más a menos atractiva. Solo ofertas vivas y
+    confirmadas (publicadas o con precio real visto en las últimas _NAV_VIVA_H horas),
+    de ≥25 €, con foto, sin tiendas outlet ni nichos (`_DIA_NICHO`)."""
+    if _dia_cache["datos"] is not None and time.time() - _dia_cache["ts"] < 600:
+        return JSONResponse(content=_dia_cache["datos"])
+    limite = (datetime.now(timezone.utc) - timedelta(hours=_NAV_VIVA_H)).isoformat()
+    pesos = _dia_pesos_categoria()
+    with _get_db() as con:
+        filas = con.execute(
+            "SELECT deal_id, titulo, tienda, precio, precio_original, descuento_pct, deal_score, categoria "
+            "FROM deals_publicados WHERE COALESCE(expirado,0) = 0 AND precio >= ? "
+            "AND COALESCE(imagen_url,'') != '' AND (publicado_en >= ? OR vivo_confirmado_en >= ?)",
+            (_DIA_PRECIO_MIN, limite, limite)).fetchall()
+        orden = sorted((r for r in filas
+                        if r["tienda"] not in _DIA_TIENDAS_NO and not _DIA_NICHO.search(r["titulo"] or "")),
+                       key=lambda r: _dia_atractivo(r, pesos), reverse=True)
+        ids, por_tienda, familias = [], {}, set()
+        for r in orden:
+            fam = _dia_familia(r["titulo"])
+            if fam in familias or por_tienda.get(r["tienda"], 0) >= _DIA_TOPE_TIENDA:
+                continue
+            familias.add(fam)
+            por_tienda[r["tienda"]] = por_tienda.get(r["tienda"], 0) + 1
+            ids.append(r["deal_id"])
+            if len(ids) >= _DIA_TOP:
+                break
+        if ids:
+            rows = con.execute(
+                f"SELECT {_DEAL_COLUMNAS} FROM deals_publicados WHERE deal_id IN ({','.join('?' * len(ids))})",
+                ids).fetchall()
+        else:
+            rows = []
+    por_id = {r["id"]: _normalize_deal_row(r) for r in rows}
+    datos = [por_id[i] for i in ids if i in por_id]
+    _dia_cache.update(datos=datos, ts=time.time())
+    return JSONResponse(content=datos)
 
 
 @app.get("/api/deals/indice")
