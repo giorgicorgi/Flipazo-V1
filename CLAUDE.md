@@ -142,7 +142,7 @@ discovery/               ← scoring.py + emotional_layer.py (hooks con Haiku)
 
 **Explorar (10-dic-2026):** una fila por CATEGORÍA ordenada por nº de ofertas vivas (`_mhCatFila`), Juguetes arriba, Deportes en un solo carrusel (intercala subdeportes), Electrónica con sus 3 subcategorías de ≥25 ofertas (`_mhTecSubfilas`) y «Explorar productos por tienda» con logos (`_renderStoreRow`). Explorar solo pide ofertas vivas.
 
-**Legal:** titular de flipazo.es = Jorge Uribe (aviso legal y privacidad). Sin IDs de afiliado en las páginas; la frase obligatoria de Amazon («En calidad de Afiliado de Amazon…») va en el aviso legal y en el pie. El logo lleva ™ (registro de marca en curso) dentro de `flipazo-logo.png` (651×251).
+**Legal:** titular de flipazo.es = Jorge Uribe (aviso legal y privacidad). Sin IDs de afiliado en las páginas; la frase obligatoria de Amazon («En calidad de Afiliado de Amazon…») va en el aviso legal y en el pie. El logo lleva ™ (registro de marca en curso) dentro de `flipazo-logo.png` (651×251). **Privacidad (10-dic-2026):** `/privacidad` describe cada dato que guardamos y a qué proveedor va. Al añadir una tabla con datos personales, un proveedor nuevo o una cookie, actualizar `/privacidad` y `/cookies`. El plazo de 12 meses para IP/navegador de visitas y clics lo aplica `metricas.anonimizar_antiguos` (`MESES_DATOS_TECNICOS`) una vez al día: si cambia uno, cambiar el otro.
 
 **index.html:** `USE_MOCK` activo solo en `file://` o localhost. `PAGE_SIZE = 24`. Categorías asignadas client-side por regex. `pollNew()` cada 5 min. IntersectionObserver en `#js-sentinel`.
 
