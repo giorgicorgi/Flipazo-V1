@@ -966,6 +966,11 @@ async def _buscar_precio_amazon_mas_barato(
                 if not _titulos_comparten_termino(titulo, titulo_res):
                     continue
 
+                # Mismo modelo pero es un recambio/accesorio «para» ese producto.
+                if _es_accesorio_de(titulo, titulo_res, modelo):
+                    print(f"   🧩 Amazon {asin} es un accesorio, no el producto: {titulo_res[:55]}")
+                    continue
+
                 precio_actual, precio_original = await _extraer_precios_busqueda(card)
                 if precio_actual <= 0:
                     continue
@@ -1163,6 +1168,61 @@ def _titulos_comparten_termino(t1: str, t2: str) -> bool:
     def toks(t: str) -> set:
         return {w for w in re.findall(r'[a-záéíóúñü]{4,}', t.lower()) if w not in _TITULO_STOP}
     return bool(toks(t1) & toks(t2))
+
+
+# Palabras con las que un título de Amazon anuncia algo hecho PARA otro producto.
+_PARA_OTRO_RE = re.compile(
+    r'(?:para|compatibles?|apt[oa]s?|v[aá]lid[oa]s?|repuestos?|recambios?|sustitut[oa]s?)', re.I)
+_TOKEN_RE = re.compile(r'\w[\w\-/.+]*')
+
+
+def _es_accesorio_de(titulo_origen: str, titulo_amazon: str, modelo: str) -> bool:
+    """True si el resultado de Amazon es un accesorio o recambio PARA el producto de origen.
+
+    Un accesorio lleva en el título la marca y el código de modelo del aparato, así que
+    el ancla de modelo y `_titulos_comparten_termino` lo dan por el mismo producto. Pasó
+    el 10-dic-2026: la plancha Philips STE1040/20 de MediaMarkt (51,90 €) se cambió por
+    «Accesorios Aspiradora para Philips STE1040» (kit genérico de boquillas, 33,99 €) y
+    salió con el título de la plancha y un −63 %. Igual con filtros «para aspiradora
+    Rowenta AC9736», un depósito «compatible con… Philips GC7840», un mando «para LG
+    AN-MR18BA» genérico y un cristal «Compatible con Samsung Galaxy Tab Active 2».
+
+    Señal: ANTES del código de modelo hay un «para/compatible/repuesto…» seguido, a ≤3
+    palabras, de la marca, el tipo de producto o el modelo del de origen («filtros para
+    aspiradora Rowenta AC9736»). En el producto real el modelo va delante y lo que sigue
+    a «para» es el uso: «Panasonic ES-WR51 … Depiladora para Mujeres, Afeitadora…»,
+    «Cortapelos para hombre y mujer», «para iPhone».
+    """
+    modelo_l = modelo.lower()
+    palabras = lambda t: [w for w in re.findall(r'\w+', t) if re.search(r'[^\W\d_]{2,}', w)]
+    cand = set()
+    if " - " in titulo_origen:                       # MediaMarkt: «Tipo - Marca Modelo, …»
+        tras = palabras(titulo_origen.split(" - ", 1)[1])
+        if tras:
+            cand.add(tras[0].lower())
+    todas = palabras(titulo_origen)
+    if todas:
+        cand.add(todas[0].lower())                   # primera palabra: marca o tipo
+    i = titulo_origen.upper().find(modelo)
+    if i > 0:
+        antes = palabras(titulo_origen[:i])
+        if antes:
+            cand.add(antes[-1].lower())              # la de justo antes del modelo: marca
+    cand = {c for c in cand if c not in _TITULO_STOP}
+
+    fin = titulo_amazon.upper().rfind(modelo)        # última aparición del modelo
+    if fin < 0:
+        return False
+    spans = list(_TOKEN_RE.finditer(titulo_amazon))
+    toks = [m.group(0) for m in spans]
+    for j, w in enumerate(toks):
+        if spans[j].start() >= fin or not _PARA_OTRO_RE.fullmatch(w):
+            continue
+        for sig in toks[j + 1:j + 5]:
+            s = sig.lower()
+            if s in cand or modelo_l in s:
+                return True
+    return False
 
 
 # Prendas de ropa/moda: se permiten solo si hay marca conocida + descuento ≥50%
@@ -3976,7 +4036,7 @@ async def run_pipeline(modo: str = "completo"):
                                         p.imagen_url = datos["imagen_url"]
                                     p.tienda = "Amazon"
                                     mejorados += 1
-                                    print(f"   💸 {tienda_orig}→Amazon  −{ahorro}€  {p.titulo[:45]}")
+                                    print(f"   💸 {tienda_orig}→Amazon  −{ahorro}€  {p.titulo[:45]}  [{p.asin}]")
                                 else:
                                     # ── Amazon al mismo precio que la «oferta» ───────
                                     # El precio de Amazon ES el precio real de mercado.
