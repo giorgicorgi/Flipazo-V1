@@ -57,6 +57,29 @@ _COLS_CLICKS = {
 }
 
 
+# Plazo de la política de privacidad (10-dic-2026): pasados 12 meses, de cada visita y
+# cada clic se borran la IP, el navegador y el id de sesión; queda solo el recuento
+# (fecha, página, tienda, lugar). Si se cambia aquí, cambiarlo también en /privacidad.
+MESES_DATOS_TECNICOS = 12
+
+
+def anonimizar_antiguos(con: sqlite3.Connection, meses: int = MESES_DATOS_TECNICOS) -> dict:
+    corte = (datetime.now(timezone.utc) - timedelta(days=round(meses * 30.44))).isoformat()
+    n = {}
+    n["clicks"] = con.execute(
+        "UPDATE clicks SET ip = NULL, user_agent = '', sesion = NULL "
+        "WHERE ts < ? AND (ip IS NOT NULL OR COALESCE(user_agent,'') != '' OR sesion IS NOT NULL)", (corte,)).rowcount
+    n["visitas"] = con.execute(
+        "UPDATE visitas SET ip = NULL, user_agent = NULL, sesion = NULL, referer = NULL "
+        "WHERE ts < ? AND (ip IS NOT NULL OR user_agent IS NOT NULL OR sesion IS NOT NULL OR referer IS NOT NULL)", (corte,)).rowcount
+    try:
+        n["ip_geo"] = con.execute("DELETE FROM ip_geo WHERE ts < ?", (corte,)).rowcount
+    except sqlite3.OperationalError:
+        n["ip_geo"] = 0          # tabla aún no creada
+    con.commit()
+    return n
+
+
 def asegurar_esquema(con: sqlite3.Connection) -> None:
     cols = {r[1] for r in con.execute("PRAGMA table_info(clicks)")}
     for c, tipo in _COLS_CLICKS.items():

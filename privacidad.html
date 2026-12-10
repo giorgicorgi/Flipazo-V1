@@ -103,6 +103,19 @@
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 16px 0; }
     .table-wrap > table { margin: 0; min-width: 340px; }
 
+    /* Tablas largas en el móvil: una ficha por fila, cada dato con su etiqueta */
+    @media (max-width: 640px) {
+      .tabla-apilada, .tabla-apilada tbody { display: block; min-width: 0 !important; }
+      .tabla-apilada tr:first-child { display: none; }
+      .tabla-apilada tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--border); }
+      .tabla-apilada td { display: block; border: 0 !important; padding: 2px 0 !important; }
+      .tabla-apilada td::before {
+        content: attr(data-label); display: block; margin-top: 6px;
+        font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim);
+      }
+      .tabla-apilada td:first-child { font-weight: 700; color: var(--ink); }
+      .tabla-apilada td:first-child::before { content: none; }
+    }
     @media (max-width: 640px) {
       /* Header no cabía a 375-390px: logo + 4 enlaces con flex-shrink:0 ~475px
          → scroll horizontal. Se encoge hasta que la fila entra sin desbordar. */
@@ -114,7 +127,7 @@
       .page-header, .content, .footer { padding-left: 18px; padding-right: 18px; }
       .page-header { padding-top: 32px; }
     }
-    @media (max-width: 380px) {
+    @media (max-width: 420px) {
       .site-header__inner { padding: 0 12px; gap: 8px; }
       .site-logo__img { height: 32px; }
       .header-nav { gap: 9px; }
@@ -177,99 +190,133 @@
     </div>
 
     <div class="section">
-      <h2>2. Qué datos recogemos y por qué</h2>
-      <p>Flipazo es un sitio web de consulta de ofertas. <strong>No requiere registro, no almacena contraseñas y no recoge datos de identificación personal de los visitantes</strong> de forma activa.</p>
-      <p>Los únicos datos que pueden tratarse son los siguientes:</p>
-      <div class="table-wrap"><table>
-        <tr><th>Dato</th><th>Origen</th><th>Finalidad</th><th>Base legal</th></tr>
+      <h2>2. Qué datos tratamos y para qué</h2>
+      <p>Para ver las ofertas no hace falta registrarse. Solo tratamos datos personales en estos casos:</p>
+      <div class="table-wrap"><table class="tabla-apilada">
+        <tr><th>Dato</th><th>Cuándo</th><th>Para qué</th><th>Base legal</th></tr>
         <tr>
-          <td>Dirección IP y datos técnicos de navegación</td>
-          <td>Servidor web / herramientas de analítica</td>
-          <td>Seguridad del servicio, estadísticas de visitas agregadas y anónimas</td>
-          <td>Interés legítimo (Art. 6.1.f RGPD)</td>
+          <td data-label="Dato">Visitas y clics: dirección IP, navegador, página vista, de dónde llegas y en qué enlace pulsas</td>
+          <td data-label="Cuándo">Al navegar por flipazo.es</td>
+          <td data-label="Para qué">Estadísticas propias (qué ofertas interesan, desde dónde se llega), distinguir personas de bots, seguridad y atribuir las comisiones de afiliado</td>
+          <td data-label="Base legal">Interés legítimo (art. 6.1.f RGPD)</td>
         </tr>
         <tr>
-          <td>Preferencia de cookies</td>
-          <td>Banner de consentimiento (localStorage)</td>
-          <td>Recordar tu elección de cookies para no volver a preguntarte</td>
-          <td>Consentimiento (Art. 6.1.a RGPD)</td>
+          <td data-label="Dato">Tu elección de cookies</td>
+          <td data-label="Cuándo">Al responder al banner</td>
+          <td data-label="Para qué">No volver a preguntarte</td>
+          <td data-label="Base legal">Obligación legal (LSSI-CE)</td>
         </tr>
         <tr>
-          <td>Datos de contacto (email)</td>
-          <td>Solo si nos escribes a hola@flipazo.es</td>
-          <td>Responder tu consulta</td>
-          <td>Consentimiento / interés legítimo</td>
+          <td data-label="Dato">Datos de tu cuenta: email, nombre y, si entras con Google, tu foto de perfil</td>
+          <td data-label="Cuándo">Si creas una cuenta</td>
+          <td data-label="Para qué">Identificarte y darte las funciones de la cuenta</td>
+          <td data-label="Base legal">Ejecución del servicio que pides (art. 6.1.b RGPD)</td>
+        </tr>
+        <tr>
+          <td data-label="Dato">Favoritos y preferencias «Para ti» (categorías, tiendas, rango de precio)</td>
+          <td data-label="Cuándo">Si los guardas en tu cuenta</td>
+          <td data-label="Para qué">Enseñarte primero las ofertas que te interesan</td>
+          <td data-label="Base legal">Ejecución del servicio (art. 6.1.b RGPD)</td>
+        </tr>
+        <tr>
+          <td data-label="Dato">Email y frecuencia del boletín «Para ti»</td>
+          <td data-label="Cuándo">Solo si lo activas</td>
+          <td data-label="Para qué">Enviarte por correo las ofertas que encajan con tus preferencias</td>
+          <td data-label="Base legal">Consentimiento (art. 6.1.a RGPD)</td>
+        </tr>
+        <tr>
+          <td data-label="Dato">Identificador de chat de Telegram</td>
+          <td data-label="Cuándo">Solo si vinculas el bot @flipazo_bot</td>
+          <td data-label="Para qué">Enviarte por Telegram las ofertas de tus preferencias</td>
+          <td data-label="Base legal">Consentimiento (art. 6.1.a RGPD)</td>
+        </tr>
+        <tr>
+          <td data-label="Dato">Comentarios en las ofertas, con tu nombre y tu foto de perfil</td>
+          <td data-label="Cuándo">Si comentas</td>
+          <td data-label="Para qué">Publicar tu comentario (es público)</td>
+          <td data-label="Base legal">Consentimiento (art. 6.1.a RGPD)</td>
+        </tr>
+        <tr>
+          <td data-label="Dato">Tu mensaje y tu email</td>
+          <td data-label="Cuándo">Si nos escribes a hola@flipazo.es</td>
+          <td data-label="Para qué">Responderte</td>
+          <td data-label="Base legal">Interés legítimo / consentimiento</td>
         </tr>
       </table></div>
+      <p>Los votos («me gusta», «expiró») son anónimos: solo sumamos al contador de la oferta, sin guardar quién votó. El asistente «¿Qué regalar?» no pide datos personales: tus respuestas (ocasión, para quién, edad aproximada, presupuesto y gustos) se usan para elegir regalos y se guardan sin ningún dato que te identifique.</p>
+      <p>De las compras que haces en las tiendas, las redes de afiliados solo nos comunican que hubo una venta, su importe y nuestra comisión. No recibimos tu nombre, tu dirección ni lo que compraste más allá del importe.</p>
     </div>
 
     <div class="section">
-      <h2>3. Cookies y tecnologías de seguimiento</h2>
-      <p>Flipazo utiliza cookies técnicas propias (necesarias para el funcionamiento) y puede utilizar cookies de analítica y de afiliados de terceros, siempre que hayas dado tu consentimiento mediante nuestro banner.</p>
-      <p>Consulta el detalle completo en nuestra <a href="/cookies">Política de Cookies</a>.</p>
+      <h2>3. Tu cuenta</h2>
+      <ul>
+        <li><strong>Cómo entras:</strong> con tu cuenta de Google (Google nos pasa tu nombre, tu email y tu foto de perfil) o con email y contraseña. Si te registras con email, te enviamos un correo para confirmar la dirección.</li>
+        <li><strong>Tu contraseña</strong> nunca se guarda tal cual: solo un resumen cifrado (PBKDF2-SHA256 con sal) del que no se puede recuperar.</li>
+        <li><strong>Tu sesión</strong> se mantiene con una cookie técnica (<code>flipazo_user_jwt</code>) que dura 30 días o hasta que cierras sesión.</li>
+        <li><strong>Boletín y Telegram:</strong> los activas y desactivas en «Para ti», con la sesión iniciada. Cada correo del boletín lleva además un enlace para darte de baja.</li>
+        <li><strong>Borrar tu cuenta:</strong> escríbenos a <a href="mailto:hola@flipazo.es">hola@flipazo.es</a> desde el email de la cuenta y la borramos, con tus favoritos, preferencias, comentarios y vinculación de Telegram, en un plazo máximo de 30 días.</li>
+        <li><strong>Edad:</strong> la cuenta es para mayores de 14 años.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>4. Cookies y almacenamiento en tu navegador</h2>
+      <p>Usamos cookies técnicas propias (la de tu elección de cookies y, si inicias sesión, la de la cuenta) y, solo si las aceptas, las de Google Analytics. Nuestras estadísticas propias no usan cookies: guardan un identificador aleatorio en el almacenamiento de la pestaña, que se borra al cerrarla.</p>
+      <p>Consulta el detalle en nuestra <a href="/cookies">Política de Cookies</a>.</p>
       <div class="highlight-box">
-        <p>Los enlaces a tiendas externas (Amazon, PcComponentes, MediaMarkt, etc.) pueden instalar cookies de seguimiento de afiliado en tu navegador cuando haces clic en ellos. Esas cookies son responsabilidad de cada tienda. Consulta sus políticas de privacidad respectivas.</p>
+        <p>Al pulsar una oferta vas a la web de la tienda (Amazon, MediaMarkt, El Corte Inglés…), que puede instalar sus propias cookies de afiliado para atribuirnos la venta. Esas cookies son responsabilidad de cada tienda; consulta su política de privacidad.</p>
       </div>
     </div>
 
     <div class="section">
-      <h2>4. Servicios de terceros</h2>
-      <p>Para el funcionamiento del sitio utilizamos los siguientes servicios de terceros que pueden tratar datos técnicos:</p>
-      <div class="table-wrap"><table>
-        <tr><th>Servicio</th><th>Proveedor</th><th>Finalidad</th><th>Política</th></tr>
-        <tr>
-          <td>Google Fonts</td>
-          <td>Google LLC (EEUU)</td>
-          <td>Carga de tipografías web (puede transferir IP)</td>
-          <td><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Ver →</a></td>
-        </tr>
-        <tr>
-          <td>Google Analytics (opcional)</td>
-          <td>Google LLC (EEUU)</td>
-          <td>Estadísticas de visitas — solo se activa con consentimiento</td>
-          <td><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Ver →</a></td>
-        </tr>
-        <tr>
-          <td>Amazon Associates</td>
-          <td>Amazon EU S.à r.l.</td>
-          <td>Programa de afiliados — comisiones por compras</td>
-          <td><a href="https://www.amazon.es/gp/help/customer/display.html?nodeId=201909010" target="_blank" rel="noopener">Ver →</a></td>
-        </tr>
-        <tr>
-          <td>Awin</td>
-          <td>Awin AG (Alemania)</td>
-          <td>Red de afiliados — seguimiento de conversiones</td>
-          <td><a href="https://www.awin.com/es/privacidad" target="_blank" rel="noopener">Ver →</a></td>
-        </tr>
+      <h2>5. Con quién compartimos datos</h2>
+      <p>No vendemos ni cedemos tus datos. Estos proveedores los tratan por cuenta nuestra, solo para lo indicado:</p>
+      <div class="table-wrap"><table class="tabla-apilada">
+        <tr><th>Proveedor</th><th>Para qué</th><th>Dónde</th></tr>
+        <tr><td data-label="Proveedor">Hetzner Online GmbH</td><td data-label="Para qué">Servidor donde están la base de datos y las cuentas</td><td data-label="Dónde">UE (Alemania / Finlandia)</td></tr>
+        <tr><td data-label="Proveedor">Vercel Inc.</td><td data-label="Para qué">Alojamiento de la web (registra la IP de cada petición)</td><td data-label="Dónde">EE. UU.</td></tr>
+        <tr><td data-label="Proveedor">Brevo (Sendinblue SAS)</td><td data-label="Para qué">Envío de correos: confirmación de cuenta y boletín</td><td data-label="Dónde">UE (Francia)</td></tr>
+        <tr><td data-label="Proveedor">Google LLC</td><td data-label="Para qué">Inicio de sesión con Google; Google Analytics (solo con tu consentimiento); tipografías web</td><td data-label="Dónde">EE. UU.</td></tr>
+        <tr><td data-label="Proveedor">Telegram</td><td data-label="Para qué">Envío de ofertas, solo si vinculas el bot</td><td data-label="Dónde">Fuera de la UE</td></tr>
+        <tr><td data-label="Proveedor">Anthropic PBC</td><td data-label="Para qué">Elegir regalos en el asistente «¿Qué regalar?» (recibe tus respuestas, nunca datos que te identifiquen)</td><td data-label="Dónde">EE. UU.</td></tr>
+        <tr><td data-label="Proveedor">ip-api.com (Artia International S.R.L.)</td><td data-label="Para qué">País y ciudad aproximados a partir de la IP, para las estadísticas</td><td data-label="Dónde">UE (Rumanía)</td></tr>
+        <tr><td data-label="Proveedor">Amazon, Awin, Tradedoubler y Decathlon</td><td data-label="Para qué">Programas de afiliados: atribuir las compras hechas desde nuestros enlaces</td><td data-label="Dónde">UE</td></tr>
       </table></div>
-      <p>Cuando utilizamos servicios de terceros ubicados fuera de la UE (como Google LLC, en EE.UU.), la transferencia se realiza al amparo de las Cláusulas Contractuales Tipo aprobadas por la Comisión Europea o la certificación del Marco de Privacidad de Datos UE-EE.UU.</p>
+      <p>Cuando un proveedor está en EE. UU., la transferencia se ampara en el Marco de Privacidad de Datos UE-EE. UU. o en las Cláusulas Contractuales Tipo de la Comisión Europea. Telegram solo recibe datos si tú vinculas el bot desde tu cuenta de Telegram.</p>
     </div>
 
     <div class="section">
-      <h2>5. Conservación de los datos</h2>
-      <p>Los datos técnicos de navegación se retienen el tiempo mínimo necesario para garantizar la seguridad del servicio. Las preferencias de cookies se almacenan localmente en tu dispositivo durante un máximo de <strong>12 meses</strong>. Si nos contactas por email, conservamos tu mensaje el tiempo necesario para responder y hasta 3 años si hay alguna relación contractual.</p>
+      <h2>6. Cuánto tiempo guardamos los datos</h2>
+      <ul>
+        <li><strong>Visitas y clics:</strong> 12 meses con la IP, el navegador y el identificador de sesión. Pasado ese plazo los borramos y queda solo el recuento (fecha, página y oferta).</li>
+        <li><strong>Cuenta, favoritos y preferencias:</strong> mientras tengas la cuenta. Al borrarla, se eliminan.</li>
+        <li><strong>Boletín y Telegram:</strong> hasta que te das de baja o los desvinculas.</li>
+        <li><strong>Comentarios:</strong> hasta que nos pidas borrarlos o borres tu cuenta.</li>
+        <li><strong>Tu elección de cookies:</strong> 12 meses, en tu propio navegador.</li>
+        <li><strong>Mensajes a hola@flipazo.es:</strong> el tiempo necesario para responder y, como máximo, 3 años.</li>
+      </ul>
     </div>
 
     <div class="section">
-      <h2>6. Tus derechos</h2>
+      <h2>7. Tus derechos</h2>
       <p>De acuerdo con el RGPD y la LOPDGDD, tienes derecho a:</p>
       <ul>
         <li><strong>Acceso:</strong> saber qué datos tenemos sobre ti.</li>
         <li><strong>Rectificación:</strong> corregir datos inexactos.</li>
-        <li><strong>Supresión («derecho al olvido»):</strong> solicitar que borremos tus datos.</li>
+        <li><strong>Supresión («derecho al olvido»):</strong> que borremos tus datos, incluida tu cuenta.</li>
         <li><strong>Limitación del tratamiento:</strong> restringir el uso de tus datos en determinadas circunstancias.</li>
-        <li><strong>Portabilidad:</strong> recibir tus datos en formato estructurado.</li>
-        <li><strong>Oposición:</strong> oponerte al tratamiento basado en interés legítimo.</li>
-        <li><strong>Retirada del consentimiento:</strong> cuando el tratamiento se base en tu consentimiento, puedes retirarlo en cualquier momento sin que ello afecte a la licitud del tratamiento previo.</li>
+        <li><strong>Portabilidad:</strong> recibir los datos de tu cuenta en un formato estructurado.</li>
+        <li><strong>Oposición:</strong> oponerte al tratamiento basado en interés legítimo, como las estadísticas.</li>
+        <li><strong>Retirada del consentimiento:</strong> darte de baja del boletín, desvincular Telegram o retirar el consentimiento de cookies en cualquier momento, sin que afecte a lo hecho antes.</li>
       </ul>
       <div class="highlight-box">
-        <p>Para ejercer cualquiera de estos derechos, escríbenos a <a href="mailto:hola@flipazo.es">hola@flipazo.es</a> indicando tu solicitud. Responderemos en el plazo máximo de 30 días. Si consideras que no hemos atendido tu solicitud correctamente, puedes presentar una reclamación ante la <a href="https://www.aepd.es" target="_blank" rel="noopener">Agencia Española de Protección de Datos (AEPD)</a>.</p>
+        <p>Para ejercer cualquiera de estos derechos, escríbenos a <a href="mailto:hola@flipazo.es">hola@flipazo.es</a>. Responderemos en un plazo máximo de 30 días. Si consideras que no hemos atendido bien tu solicitud, puedes reclamar ante la <a href="https://www.aepd.es" target="_blank" rel="noopener">Agencia Española de Protección de Datos (AEPD)</a>.</p>
       </div>
     </div>
 
     <div class="section">
-      <h2>7. Actualizaciones de esta política</h2>
-      <p>Podemos actualizar esta política ocasionalmente para reflejar cambios en el servicio o en la normativa. La fecha de última actualización aparece en el encabezado de esta página. Te recomendamos revisarla periódicamente.</p>
+      <h2>8. Seguridad y cambios en esta política</h2>
+      <p>La web y la API funcionan solo por HTTPS, la cookie de sesión no es accesible desde JavaScript y las contraseñas se guardan cifradas. Si cambiamos algo importante de esta política, actualizaremos la fecha del encabezado.</p>
     </div>
 
   </div>

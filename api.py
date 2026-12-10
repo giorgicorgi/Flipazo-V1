@@ -1221,10 +1221,28 @@ def _price_verifier_loop() -> None:
             _indexnow_precios()
         except Exception as e:
             print(f"❌ IndexNow precios error: {e}")
+        try:
+            _anonimizar_registros()
+        except Exception as e:
+            print(f"❌ Anonimizar registros error: {e}")
         time.sleep(_VERIFIER_INTERVAL_S)
 
 
 _ultima_revision_30d = 0.0
+_ultima_anonimizacion = 0.0
+
+
+def _anonimizar_registros() -> None:
+    """Una vez al día: lo que diga /privacidad sobre el plazo de los datos técnicos
+    (IP, navegador) de visitas y clics se cumple aquí. Ver analytics/metricas.py."""
+    global _ultima_anonimizacion
+    if time.time() - _ultima_anonimizacion < 20 * 3600:
+        return
+    _ultima_anonimizacion = time.time()
+    with _get_db() as con:
+        n = _met.anonimizar_antiguos(con)
+    if any(n.values()):
+        print(f"🧹 Datos técnicos de más de {_met.MESES_DATOS_TECNICOS} meses anonimizados: {n}")
 _ultimo_indexnow_precios = 0.0
 _INDEXNOW_KEY = "b18d9ae0f353b8f3b3b91546ee319570"
 
