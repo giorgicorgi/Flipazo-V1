@@ -1525,6 +1525,11 @@
     .vote-btn--like.saved svg { fill: var(--brand); }
     .vote-btn svg { width: 11px; height: 11px; flex-shrink: 0; }
     .vote-count { font-size: 10px; }
+    /* La misma barra en la «Oferta del Día», un punto más grande */
+    .hero__votes .deal__votes { padding: 0; margin-top: 14px; gap: 6px; }
+    .hero__votes .vote-btn { font-size: 10px; padding: 6px 10px; }
+    .hero__votes .vote-btn svg { width: 13px; height: 13px; }
+    .hero__votes .vote-count { font-size: 11px; }
 
     /* ── Card bottom (time + fav) ────────────────────────────────── */
     .deal__bottom {
@@ -4954,40 +4959,7 @@
     const socialHtml   = "";
 
     const dealId    = d.id || "";
-    const flagCount = d.flags_expirado || 0;
-    const likeCount = d.votes_up || 0;
-    const isFlagged = !!(_getFlagged()[dealId]);
-
-    const votesHtml = `
-      <div class="deal__votes" id="votes-${dealId}">
-        <button class="vote-btn vote-btn--like deal__fav" data-id="${dealId}"
-                onclick="toggleFavorite(this,'${dealId}')"
-                aria-label="Me gusta" title="Me gusta">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-          </svg>
-          <span class="vote-count vote-count--like"${likeCount >= 1 ? "" : ' style="display:none"'}>${likeCount}</span>
-        </button>
-        <button class="vote-btn vote-btn--flag${isExpired || isFlagged ? " voted" : ""}"
-                onclick="flagExpired('${dealId}', this)"
-                aria-label="Reportar oferta expirada" title="¿Ya no disponible?">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
-            <line x1="4" y1="22" x2="4" y2="15"/>
-          </svg>
-          <span class="vote-count">${flagCount}</span>
-          <span style="font-size:8px;letter-spacing:.12em">Expiró</span>
-        </button>
-        <button class="vote-btn vote-btn--comment${d.comment_count > 0 ? " vote-btn--con" : ""}" data-comments="${dealId}"
-                onclick="openComments('${dealId}', this)"
-                aria-label="Comentarios" title="Ver comentarios">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-          </svg>
-          ${d.comment_count > 0 ? `<span class="vote-count">${d.comment_count}</span>` : ''}
-          <span style="font-size:8px;letter-spacing:.12em">Comentarios</span>
-        </button>
-      </div>`;
+    const votesHtml = _votosHtml(d, isExpired);
 
     return `
       <article class="deal${hotClass}${isExpired ? ' deal--expirado' : ''}">
@@ -5052,21 +5024,114 @@
     return activeSort === "recientes" && activeCategory === "todas" && !searchQuery && !activeStore && !activeLowCost && !_fselActivo();
   }
 
+  // Barra de «Me gusta · Expiró · Comentarios» de una oferta: la de las tarjetas del
+  // listado y, desde el 10-dic-2026, también la de la «Oferta del Día».
+  function _votosHtml(d, isExpired, conId = true) {
+    const dealId    = d.id || "";
+    let fav = false;
+    try { fav = savedFavs.has(dealId); } catch {}   // los favoritos se cargan en otro <script>
+    const flagCount = d.flags_expirado || 0;
+    const likeCount = d.votes_up || 0;
+    const isFlagged = !!(_getFlagged()[dealId]);
+
+    return `
+      <div class="deal__votes"${conId ? ` id="votes-${dealId}"` : ""}>
+        <button class="vote-btn vote-btn--like deal__fav${fav ? " saved" : ""}" data-id="${dealId}"
+                onclick="toggleFavorite(this,'${dealId}')"
+                aria-label="Me gusta" title="Me gusta">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+          <span class="vote-count vote-count--like"${likeCount >= 1 ? "" : ' style="display:none"'}>${likeCount}</span>
+        </button>
+        <button class="vote-btn vote-btn--flag${isExpired || isFlagged ? " voted" : ""}"
+                onclick="flagExpired('${dealId}', this)"
+                aria-label="Reportar oferta expirada" title="¿Ya no disponible?">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+            <line x1="4" y1="22" x2="4" y2="15"/>
+          </svg>
+          <span class="vote-count">${flagCount}</span>
+          <span style="font-size:8px;letter-spacing:.12em">Expiró</span>
+        </button>
+        <button class="vote-btn vote-btn--comment${d.comment_count > 0 ? " vote-btn--con" : ""}" data-comments="${dealId}"
+                onclick="openComments('${dealId}', this)"
+                aria-label="Comentarios" title="Ver comentarios">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          ${d.comment_count > 0 ? `<span class="vote-count">${d.comment_count}</span>` : ''}
+          <span style="font-size:8px;letter-spacing:.12em">Comentarios</span>
+        </button>
+      </div>`;
+  }
+
+  // ── Oferta del día (10-dic-2026) ─────────────────────────────
+  // El servidor ordena por ATRACTIVO las ofertas vivas y confirmadas en 48 h
+  // (/api/deals/del-dia: nota del pipeline, descuento y ahorro, por el peso de su
+  // categoría en los clics reales; sin nichos como caza o recambios, sin outlets) y
+  // cada navegador sortea una entre las primeras y la guarda hasta medianoche: una por
+  // navegador, como antes. Antes era «la de mayor descuento de lo que hubiera
+  // cargado», sin más, y salía un maletín para armas largas.
+  var _delDia = null;              // null = aún no ha llegado · [] = sin candidatas o sin API
+  const _DEL_DIA_SORTEO = 8;
+
+  function _cargarDelDia() {
+    if (USE_MOCK) { _delDia = []; return; }
+    fetch(API_BASE + "/api/deals/del-dia")
+      .then(r => r.ok ? r.json() : [])
+      .catch(() => [])
+      .then(lista => {
+        _delDia = Array.isArray(lista) ? lista : [];
+        updateHero();
+        // Si el listado ya estaba pintado, que la elegida no salga también ahí (un
+        // destacado por pantalla: renderGrid la quita, pero ya había pasado).
+        if (heroMode && _heroId) {
+          const btn = document.querySelector(`#js-grid .deal__fav[data-id="${_heroId}"]`);
+          const card = btn && btn.closest("article.deal");
+          if (card) card.remove();
+        }
+        if (_isMobileViewport() && typeof _mhomeActive !== "undefined" && _mhomeActive
+            && _mhomeDeals.length) renderMobileHome(_mhomeDeals);
+      });
+  }
+
+  // Sin la API (local, o si falla): el criterio de antes sobre lo que haya cargado.
+  function _delDiaRespaldo(deals) {
+    const now = Date.now();
+    const ok = deals.filter(d => !d.expirado && (d.precio_actual || 0) >= 25
+                                 && d.tienda !== "Esdemarca" && d.tienda !== "Desigual");
+    const recientes = ok.filter(d => (now - new Date(d.timestamp || 0).getTime()) < 24 * 3600 * 1000);
+    return [...(recientes.length ? recientes : ok)].sort((a, b) => (b.descuento_pct || 0) - (a.descuento_pct || 0));
+  }
+
   function getDealOfDay(deals) {
-    if (!deals.length) return null;
+    if (_delDia === null) return null;                 // esperando a /api/deals/del-dia
+    deals = deals || [];
+    const todas = _delDia.length ? _delDia : _delDiaRespaldo(deals);
+    // Que se reconozca la marca y el título esté limpio: «Trail Glove 8 ZapatillasMujer»
+    // (unas Merrell sin marca) o «Apple - Sony - TV 43&quot;» no lucen como destacado.
+    const limpias = todas.filter(d => _detectarMarca(d.titulo || "") && !/&[a-z]+;/i.test(d.titulo || ""));
+    const lista = limpias.length >= 3 ? limpias : todas;
+    if (!lista.length) return null;
+    // El objeto del listado, si está, para que likes y banderas vayan a la par
+    const delListado = d => deals.find(x => String(x.id) === String(d.id)) || d;
     const todayKey = new Date().toLocaleDateString("es-ES");
     try {
       const saved = JSON.parse(localStorage.getItem("flipazo_deal_dia") || "{}");
       if (saved.date === todayKey && saved.id) {
-        const found = deals.find(d => String(d.id) === String(saved.id));
-        if (found) return found;
+        const found = lista.find(d => String(d.id) === String(saved.id));
+        if (found) return delListado(found);
       }
     } catch {}
-    const now  = Date.now();
-    const pool = deals.filter(d => (now - new Date(d.timestamp||0).getTime()) < 24*3600*1000);
-    const best = ([...(pool.length ? pool : deals)]).sort((a,b)=>(b.descuento_pct||0)-(a.descuento_pct||0))[0];
-    if (best) { try { localStorage.setItem("flipazo_deal_dia", JSON.stringify({ date: todayKey, id: String(best.id) })); } catch {} }
-    return best || deals[0];
+    // Sorteo ponderado entre las primeras: la 1ª pesa 8 veces lo que la 8ª
+    const top = lista.slice(0, _DEL_DIA_SORTEO);
+    let total = 0;
+    top.forEach((_, i) => { total += top.length - i; });
+    let x = Math.random() * total, best = top[0];
+    for (let i = 0; i < top.length; i++) { x -= top.length - i; if (x < 0) { best = top[i]; break; } }
+    try { localStorage.setItem("flipazo_deal_dia", JSON.stringify({ date: todayKey, id: String(best.id) })); } catch {}
+    return delListado(best);
   }
 
   // ── Hero ──────────────────────────────────────────────────────
@@ -5296,6 +5361,7 @@
               ? `<a href="${wallapopUrl}" target="_blank" rel="noopener" class="btn btn--secondary">Ver en Wallapop →</a>`
               : ""}
           </div>
+          <div class="hero__votes">${_votosHtml(d, !!d.expirado, false)}</div>
         </div>
       </div>`;
   }
@@ -5332,17 +5398,9 @@
     if (!shouldShowHero() || allDeals.length === 0) {
       hero.style.display = "none"; heroMode = false; _heroId = null; return;
     }
-    // Excluir tiendas con catálogo de "outlet permanente" que no aportan al hero
-    const HERO_BLACKLIST = new Set(["Esdemarca", "Desigual"]);
-    const eligible = allDeals.filter(d =>
-      (d.precio_actual || 0) >= 25 && !HERO_BLACKLIST.has(d.tienda)
-    );
-    // Si aún no hay deals normales pero hay más páginas, esperar
-    if (eligible.length === 0 && hasMore) {
-      hero.style.display = "none"; heroMode = false; _heroId = null; return;
-    }
+    // Candidatas y elegibilidad: /api/deals/del-dia (o _delDiaRespaldo sin API)
     heroMode = true;
-    const dealOfDay = getDealOfDay(eligible.length ? eligible : allDeals);
+    const dealOfDay = getDealOfDay(allDeals);
     if (!dealOfDay) { hero.style.display = "none"; heroMode = false; _heroId = null; return; }
     _heroId = dealOfDay.id;
     document.getElementById("js-hero-main").innerHTML = buildHeroMain(dealOfDay);
@@ -8765,11 +8823,9 @@
     if (!mh) return;
     if (_ocultarExpiradas) deals = deals.filter(d => !d.expirado);
 
-    // Mismo "Deal del momento" que la vista Todos: getDealOfDay con idéntico filtro
-    // de elegibilidad (precio ≥25€, sin tiendas outlet) → ambos coinciden vía localStorage.
-    const HERO_BLACKLIST = new Set(["Esdemarca", "Desigual"]);
-    const heroEligible = deals.filter(d => (d.precio_actual || 0) >= 25 && !HERO_BLACKLIST.has(d.tienda));
-    const featured = getDealOfDay(heroEligible.length ? heroEligible : deals);
+    // Mismo "Deal del momento" que la «Oferta del Día» de desktop: getDealOfDay, que
+    // guarda la elegida del día en localStorage → coinciden.
+    const featured = getDealOfDay(deals);
     const lcDeals      = deals.filter(d => (d.precio_actual || 0) > 0 && (d.precio_actual || 0) < 25).slice(0, 40);
     // Mayores descuentos: solo deals recientes (máx 3 días) para no mostrar chollos viejos
     const _maxAntiguedadMs = 3 * 24 * 3600 * 1000;
@@ -9755,6 +9811,7 @@
   }
 
   // ── Init ──────────────────────────────────────────────────────
+  _cargarDelDia();       // candidatas a «Oferta del día», en paralelo con el listado
   fetchTotalCount();
   _cargarTiendasVivas();
   loadPromos();
