@@ -336,6 +336,7 @@
           <div class="puente__ctas">
             <a class="btn btn--brand" id="js-home" href="${urlHome()}">Ver todas las ofertas de hoy →</a>
             <a class="btn btn--ghost" id="js-tg" href="https://t.me/flipazo" target="_blank" rel="noopener">Recibirlas en Telegram</a>
+            <a class="btn btn--ghost" id="js-th" href="https://www.threads.net/@flipazo.es" target="_blank" rel="noopener">Más historias en Threads</a>
           </div>
           <p class="puente__note">Gratis. Solo publicamos bajadas de al menos un 40 % frente a su precio habitual.</p>
         </section>`;
@@ -355,6 +356,7 @@
       };
       $('#js-home').onclick = () => ev('web');
       $('#js-tg').onclick = () => ev('telegram');
+      $('#js-th').onclick = () => ev('threads');
       $('#js-bar-cta').onclick = () => ev('barra');
       const rb = $('#js-recap-btn');
       if (rb) rb.onclick = () => { $('#js-recap').classList.remove('is-closed'); ev('principio'); };
