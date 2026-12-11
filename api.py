@@ -6015,6 +6015,12 @@ def _rg_clase(t: str, cat: str) -> dict:
     juguete = not videojuego and (cat == "juguetes" or bool(_NAV_JUGUETE.search(t) and not _NAV_NO.search(t)))
     infantil = bool(_RG_INFANTIL.search(t))
     m, h = bool(_RG_MUJER.search(t)), bool(_RG_HOMBRE.search(t))
+    if not m and not h and "(zapatillas)" in t.lower():
+        # Padel Market marca el género con una M o una W suelta: «ADIZERO UBERSONIC 5 M
+        # Lucid Pink (Zapatillas)» es de hombre y se proponía a una mujer (11-dic-2026)
+        pm = _re.search(r"(?<=\s)([MW])(?=\s|$)", t)
+        if pm:
+            m, h = pm.group(1) == "W", pm.group(1) == "M"
     if not m and not h:                  # sin decirlo: afeitadora de barba, vestido…
         m, h = bool(_RG_MUJER_IMPL.search(t)), bool(_RG_HOMBRE_IMPL.search(t))
     c = {
