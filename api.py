@@ -5970,9 +5970,11 @@ _RG_HOMBRE = _re.compile(r"\bhombres?\b|\bmen'?s?\b|\bman\b|\bmasculin[oa]\b|\bc
                          r"\bpara niño\b(?! y)|\bboys?\b|\bchico\b", _re.I)   # "niños" a secas es genérico
 # Sin decirlo, el producto ya tiene género: a una abuela no se le regala una afeitadora de barba
 _RG_MUJER_IMPL = _re.compile(r"\bvestidos?\b|\bfalda|tac[oó]n|tacones|maquillaje|pintalabios|labial|"
-                             r"r[ií]mel|sujetador|bikini|braguita|\blady\b", _re.I)
+                             r"r[ií]mel|sujetador|bikini|braguita|\blady\b|\bfemme\b|\bwoman\b", _re.I)
+# Perfumes: «Davidoff Cwm» (Cool Water Man) salía para una madre (11-dic-2026)
 _RG_HOMBRE_IMPL = _re.compile(r"\bbarbas?\b|afeitadora(?! (?:femenina|para mujer|corporal))|cortapelos|"
-                              r"barbero|bigote|after ?shave|calzoncillo|\bboxer\b", _re.I)
+                              r"barbero|bigote|after ?shave|calzoncillo|\bboxer\b|\bhomme\b|\bcwm\b|"
+                              r"cool water (?:man|men)\b|\bpour lui\b", _re.I)
 _RG_HOGAR_TECH = _re.compile(r"\bring\b|\bblink\b|c[aá]mara (?:exterior|interior|ip|de seguridad)|"
                              r"vigilancia|alarma|cerradura|enchufe inteligente|bombilla inteligente|"
                              r"dom[oó]tic|termostato|videoportero|intercom|echo (?:dot|show|pop)", _re.I)
