@@ -5861,7 +5861,7 @@ def _rg_coinciden(t: str, cat: str, gustos: list) -> list:
 # (volante Logitech G29, teclado y ratón gaming, fuente de alimentación, router, microondas)
 # y la IA acabó proponiendo el volante y un altavoz.
 _RG_MIN_CON_GUSTO = 8
-_RG_RELLENO_MAX = 12
+_RG_RELLENO_MAX = 16
 _RG_CLASICO = _re.compile(
     r"perfume|eau de|colonia|fragancia|\breloj|smartwatch|auricular|earbuds|\bbolso|cartera|"
     r"bufanda|gafas de sol|\bjoya|pendientes|collar|kindle|instax|c[aá]mara instant[aá]nea|"
@@ -6406,7 +6406,12 @@ def _regalo_candidatos(b: RegaloBody, filas: list | None = None) -> list[dict]:
                 orden += [x for x in con if g in x[2]][:cupo]
         orden += con
         if len(con) < _RG_MIN_CON_GUSTO:
-            orden += [x for x in puntuados if not x[2] and _RG_CLASICO.search(x[1]["titulo"] or "")
+            # Relleno: a un adulto, solo regalos personales de los de siempre; a un niño o a
+            # una pareja, lo que su segmento ya da por apto (juguetes de su edad, cosas
+            # para los dos): para «niño de 6-9 + lectura» no hay ni un libro en oferta
+            clasico = seg in ("adulto", "mayor", "teen")
+            orden += [x for x in puntuados
+                      if not x[2] and (not clasico or _RG_CLASICO.search(x[1]["titulo"] or ""))
                       ][:_RG_RELLENO_MAX]
     else:
         orden = puntuados
