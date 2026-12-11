@@ -5807,20 +5807,23 @@ _REGALO_PRESUPUESTO = {"20": (0, 20), "50": (20, 50), "100": (50, 100), "200": (
 # Gustos → cómo reconocerlos en una oferta (título, en minúsculas) y/o su categoría
 _REGALO_GUSTOS = {
     "tecnologia": (r"port[aá]til|tablet|ipad|m[oó]vil|smartphone|smartwatch|auricular|altavoz|kindle|monitor|televisor|\btv\b|c[aá]mara", {"tecnologia"}),
-    "videojuegos": (r"nintendo|switch|\bps[45]\b|playstation|xbox|videojuego|consola|mando|gaming", set()),
+    # «mando» sin el de la tele: «Mando TV One For All» encajaba con videojuegos
+    "videojuegos": (r"nintendo|switch|\bps[45]\b|playstation|xbox|videojuego|consola|gaming|"
+                    r"\bmando\b(?![^,]{0,15}\b(?:tv|televisi[oó]n|a distancia|universal)\b)", set()),
     "deporte": (r"deport|f[uú]tbol|bal[oó]n|raqueta|zapatilla", {"deportes"}),
-    "running": (r"running|\btrail\b|garmin|forerunner|puls[oó]metro|correr", set()),
+    "running": (r"running|\btrail\b|garmin|forerunner|puls[oó]metro|correr|polar\b|suunto|coros\b|reloj[^,]{0,30}\bgps\b", set()),
     "padel": (r"p[aá]del|\bpala\b", set()),
     "montana": (r"monta[ñn]|trekking|senderismo|forro polar|plum[ií]fero|gore-?tex|softshell|esqu[ií]", set()),
     "ciclismo": (r"\bbici|ciclismo|maillot|culotte|\bcasco\b", set()),   # \b: "Cascos Bluetooth" son auriculares
     "fitness": (r"fitness|mancuerna|kettlebell|esterilla|yoga|pesas|gimnasio", set()),
-    "cocina": (r"freidora|batidora|robot de cocina|sart[eé]n|olla|horno|microondas|kitchenaid|tostadora|hervidor|\bcuchillos?\b|cocina|amasadora|heladera|creami", set()),
+    "cocina": (r"freidora|batidora|robot de cocina|sart[eé]n|\bollas?\b|horno|microondas|kitchenaid|tostadora|hervidor|\bcuchillos?\b|cocina|amasadora|heladera|creami", set()),
     "cafe": (r"cafetera|nespresso|caf[eé]\b|dolce.?gusto|molinillo|espresso|barista", set()),
     "hogar": (r"l[aá]mpara|manta|coj[ií]n|vela|decoraci|aspirador|robot aspirador|purificador|edred[oó]n|s[aá]bana|toalla", set()),
     "belleza": (r"perfume|eau de|colonia|maquillaje|crema|s[eé]rum|labial|neceser", {"belleza"}),
     "cuidado": (r"afeitadora|depiladora|cepillo el[eé]ctrico|secador|plancha de pelo|moldeador|oral-?b|sonicare|cortapelos|barbero|oneblade|masajeador", set()),
     "moda": (r"bolso|cartera|bufanda|gorro|guantes|sudadera|chaqueta|abrigo|jersey|camisa|vestido", {"moda"}),
-    "zapatillas": (r"zapatilla|sneaker", {"calzado"}),
+    # Solo zapatillas: con la categoría «calzado» entraban botas y botines (11-dic-2026)
+    "zapatillas": (r"zapatilla|sneaker|deportivas\b|trainers?\b", set()),
     "relojes": (r"\breloj|smartwatch|\bwatch\b", set()),
     "musica": (r"auricular|altavoz|cascos|tocadiscos|barra de sonido|guitarra|ukelele|micr[oó]fono|\bdj\b", set()),
     "lectura": (r"kindle|e-?reader|libro|l[aá]mpara de lectura", set()),
@@ -5833,6 +5836,45 @@ _REGALO_GUSTOS = {
     "juegosmesa": (r"juego de mesa|puzzle|puzle|monopoly|cartas|juego de dados|\d\s*jugadores", set()),
 }
 _REGALO_GUSTO_RX = {k: _re.compile(rx, _re.I) for k, (rx, _c) in _REGALO_GUSTOS.items()}
+# «Deporte» a secas incluye cada deporte concreto (un reloj Polar «Fitness GPS» no contaba)
+# pero no los deportes electrónicos (unos auriculares gaming Razer sí contaban).
+_RG_SUBDEPORTES = ("running", "padel", "montana", "ciclismo", "fitness")
+_RG_NO_DEPORTE = _re.compile(r"deportes? electr[oó]nic|e-?sports|gaming|gamer", _re.I)
+
+
+def _rg_coinciden(t: str, cat: str, gustos: list) -> list:
+    """Gustos de la persona con los que encaja un producto."""
+    out = []
+    for g in gustos:
+        si = bool(_REGALO_GUSTO_RX[g].search(t)) or cat in _REGALO_GUSTOS[g][1]
+        if g == "deporte":
+            si = ((si or any(_REGALO_GUSTO_RX[x].search(t) for x in _RG_SUBDEPORTES))
+                  and not _RG_NO_DEPORTE.search(t))
+        if si:
+            out.append(g)
+    return out
+
+
+# Con gustos elegidos, lo que no encaja con ninguno solo entra si faltan ideas (menos de
+# _RG_MIN_CON_GUSTO) y si es un regalo personal de los de siempre. El 11-dic-2026, para
+# «pareja, mujer, deporte + café + zapatillas», 41 de 54 candidatas no tenían nada que ver
+# (volante Logitech G29, teclado y ratón gaming, fuente de alimentación, router, microondas)
+# y la IA acabó proponiendo el volante y un altavoz.
+_RG_MIN_CON_GUSTO = 8
+_RG_RELLENO_MAX = 12
+_RG_CLASICO = _re.compile(
+    r"perfume|eau de|colonia|fragancia|\breloj|smartwatch|auricular|earbuds|\bbolso|cartera|"
+    r"bufanda|gafas de sol|\bjoya|pendientes|collar|kindle|instax|c[aá]mara instant[aá]nea|"
+    r"set de regalo|estuche de regalo", _re.I)
+# Piezas y aparatos que no son un regalo para nadie (salvo que encajen con un gusto)
+_RG_NO_PERSONAL = _re.compile(
+    r"router|repetidor|\bmesh\b|fuente de alimentaci|tarjeta gr[aá]fica|placa base|memoria ram|"
+    r"procesador|impresora|t[oó]ner|\bnas\b|switch de red|\bsai\b|cubierta|integrable", _re.I)
+# Nichos que no tienen gusto en el cuestionario y se colaban por «deportivo»: un visor de
+# caza o un casco de equitación para una «pareja deportista»
+_RG_NICHO = _re.compile(
+    r"\barmas?\b|rifle|escopeta|carabina|\bcaza\b|tiro deportivo|munici[oó]n|solognac|"
+    r"\bpesca\b|caperlan|\bcarretes?\b|señuelo|equitaci[oó]n|fouganza", _re.I)
 # ── Mapa de coherencia del asistente (3-dic-2026) ─────────────────────────────────
 # Cada ruta del cuestionario acaba en un SEGMENTO y el segmento decide qué productos son
 # aptos (filtro duro); gustos y estilo solo ordenan. Antes eran reglas sueltas y se
@@ -6308,25 +6350,37 @@ def _regalo_candidatos(b: RegaloBody, filas: list | None = None) -> list[dict]:
         gustos += [g for g in ("hogar", "cocina", "cafe") if g not in gustos]
     genero = b.genero if b.genero in ("hombre", "mujer") and not b.plural else ""
     boost = _RG_ESTILO_BOOST.get(b.estilo)
+    # El presupuesto manda por arriba; por abajo, si encaja con un gusto, vale algo más
+    # barato: con 100-200 € y «café» no había ni una cafetera (las ofertas iban de 49 a 79 €).
+    pmin_gusto = pmin * 0.6 if gustos else pmin
+    # A la pareja no se le regala un centro de planchado ni un robot friegasuelos, salvo
+    # que le guste la casa, la cocina o el café
+    sin_tareas = b.para == "pareja" and not ({"hogar", "cocina", "cafe"} & set(gustos))
     if filas is None:
-        filas = _regalo_filas(pmin, pmax)
+        filas = _regalo_filas(pmin_gusto, pmax)
     puntuados = []
     for r in filas:
         precio = float(r["precio_actual"] or 0)
-        if not (max(pmin, 5) <= precio <= pmax):
+        if not (max(pmin_gusto, 5) <= precio <= pmax):
             continue
         t = r["titulo"] or ""
         cat = r["categoria"]
         c = _rg_clase(t, cat)
-        if c["no_regalo"]:
+        if c["no_regalo"] or _RG_NICHO.search(t):
             continue
-        coinciden = [g for g in gustos if _REGALO_GUSTO_RX[g].search(t) or cat in _REGALO_GUSTOS[g][1]]
+        coinciden = _rg_coinciden(t, cat, gustos)
+        if precio < max(pmin, 5) and not coinciden:
+            continue
+        if not coinciden and (_RG_NO_PERSONAL.search(t) or (sin_tareas and c["tareas"]) or c["gaming"]):
+            continue                     # lo gaming, solo si pide videojuegos o tecnología
         if not _rg_apto(seg, c, t, gustos, coinciden, genero, emin, emax):
             continue
         punt = int(r["deal_score"] or 0) + min(int(r["descuento_pct"] or 0), 80) // 4
         if gustos and not coinciden:
             punt -= 60                   # sin ningún gusto en común: solo de relleno
         punt += 35 * len(coinciden)
+        if precio < pmin:
+            punt -= 20                   # por debajo del presupuesto: vale, pero detrás
         if boost and boost(c):
             punt += 50
         if c["talla"] and seg not in ("bebe", "peque", "nino"):
@@ -6335,8 +6389,21 @@ def _regalo_candidatos(b: RegaloBody, filas: list | None = None) -> list[dict]:
             punt += 40
         puntuados.append((punt, r, coinciden))
     puntuados.sort(key=lambda x: -x[0])
+    if gustos:
+        con = [x for x in puntuados if x[2]]
+        orden = []
+        if len(gustos) > 1:              # cupo por gusto: que el café no quede bajo 60 palas
+            cupo = max(12, 120 // len(gustos))
+            for g in gustos:
+                orden += [x for x in con if g in x[2]][:cupo]
+        orden += con
+        if len(con) < _RG_MIN_CON_GUSTO:
+            orden += [x for x in puntuados if not x[2] and _RG_CLASICO.search(x[1]["titulo"] or "")
+                      ][:_RG_RELLENO_MAX]
+    else:
+        orden = puntuados
     out, por_tienda, por_tipo, familias = [], {}, {}, set()
-    for punt, r, coinciden in puntuados:
+    for punt, r, coinciden in orden:
         fam = _re.sub(r"[^a-z0-9 ]", "", (r["titulo"] or "").lower())[:28]
         tipo = _regalo_tipo(r["titulo"], r["categoria"])
         if (fam in familias or por_tienda.get(r["tienda"], 0) >= 18
@@ -6349,6 +6416,7 @@ def _regalo_candidatos(b: RegaloBody, filas: list | None = None) -> list[dict]:
         d["_gustos"] = coinciden
         d["_tipo"] = tipo
         d["_segmento"] = seg
+        d["_bajo"] = float(r["precio_actual"] or 0) < pmin
         out.append(d)
         if len(out) >= 120:
             break
@@ -6362,6 +6430,9 @@ Reglas:
 - Prioriza que sea un buen regalo (algo que haga ilusión, que se pueda envolver, apropiado para la ocasión y la relación) por encima del descuento.
 - Evita la ropa con talla salvo que encaje mucho; nada inapropiado para la edad o la relación (p. ej. nada íntimo para un compañero de trabajo).
 - Variedad: como mucho 2 productos del mismo tipo (p. ej. 2 auriculares o 2 cafeteras). Mejor si son tipos distintos: un buen surtido de ideas.
+- Si la persona tiene gustos, cada oferta trae "encaja_con" (sus gustos con los que encaja). Elige de las que encajan y reparte entre sus gustos: al menos una idea por gusto si hay alguna buena. Las de "encaja_con": "ninguno" son comodines: solo si faltan ideas. Nunca algo que no tenga nada que ver con ella (un volante de videojuegos o un altavoz para quien le gusta el deporte y el café, no).
+- Si el perfil dice el género, nada pensado para el otro.
+- "bajo_presupuesto": cuesta menos de lo previsto; vale si es un buen regalo para sus gustos.
 - Si en la lista hay pocas cosas adecuadas, elige menos. Mejor 4 buenas que 8 regulares.
 - "razon": una frase corta (máx. 110 caracteres), en español de España, cálida y concreta para ESTA persona. No repitas el precio ni el descuento.
 - "resumen": una frase (máx. 90 caracteres) que resuma la idea de regalo, p. ej. "Para un padre runner que lo mide todo"."""
@@ -6385,6 +6456,35 @@ _REGALO_SCHEMA = {
 }
 
 
+def _regalo_cubre_gustos(elegidas: list, cands: list, gustos: list) -> list:
+    """Tras la IA: si hay al menos 4 que encajan con sus gustos, fuera las que no; y si un
+    gusto se ha quedado sin ninguna idea teniendo candidatas, entra la mejor de ese gusto."""
+    if not gustos:
+        return elegidas
+    con = [x for x in elegidas if x[0].get("_gustos")]
+    if len(con) >= 4:
+        elegidas = con
+    ids = {d["id"] for d, _ in elegidas}
+    for g in gustos:
+        if any(g in (d.get("_gustos") or []) for d, _ in elegidas):
+            continue
+        extra = next((d for d in cands if g in (d.get("_gustos") or []) and d["id"] not in ids), None)
+        if not extra:
+            continue
+        if len(elegidas) >= 8:           # hace sitio quitando una de un gusto ya repetido
+            for i in range(len(elegidas) - 1, -1, -1):
+                otros = [x for j, x in enumerate(elegidas) if j != i]
+                if all(any(h in (x[0].get("_gustos") or []) for x in otros)
+                       for h in (elegidas[i][0].get("_gustos") or [])):
+                    elegidas = otros
+                    break
+            else:
+                continue
+        elegidas = elegidas + [(extra, "")]
+        ids.add(extra["id"])
+    return elegidas
+
+
 def _regalo_ia(b: RegaloBody, cands: list[dict]) -> dict | None:
     if not os.getenv("ANTHROPIC_API_KEY") or not cands:
         return None
@@ -6399,8 +6499,11 @@ def _regalo_ia(b: RegaloBody, cands: list[dict]) -> dict | None:
         "es_para": _REGALO_SEGMENTOS_TXT.get(cands[0].get("_segmento", ""), ""),
     }
     # "Lego - PS4 Jurassic World" es un videojuego, no un LEGO para montar: se le dice a la IA
+    gustos = [g for g in b.gustos if g in _REGALO_GUSTOS]
     lista = [{"id": f"c{i}", "producto": (d["titulo"] or "")[:110], "tienda": d["tienda"],
               "precio": round(float(d["precio_actual"] or 0), 2), "categoria": d["categoria"],
+              **({"encaja_con": d.get("_gustos") or "ninguno"} if gustos else {}),
+              **({"bajo_presupuesto": True} if d.get("_bajo") else {}),
               **({"es": "videojuego o accesorio de consola"}
                  if _rg_clase(d["titulo"] or "", d["categoria"])["pantallas"] else {})}
              for i, d in enumerate(cands, 1)]
@@ -6429,6 +6532,7 @@ def _regalo_ia(b: RegaloBody, cands: list[dict]) -> dict | None:
                 if d and d["id"] not in vistos:
                     vistos.add(d["id"])
                     elegidas.append((d, str(s.get("razon") or "")[:140]))
+            elegidas = _regalo_cubre_gustos(elegidas, cands, gustos)
             elegidas = _regalo_variado(elegidas)
             if elegidas:
                 return {"resumen": str(data.get("resumen") or "")[:120], "elegidas": elegidas}
